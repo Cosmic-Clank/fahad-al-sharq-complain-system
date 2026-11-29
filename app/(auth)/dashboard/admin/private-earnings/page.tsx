@@ -101,7 +101,7 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 										</TableCell>
 										<TableCell>{r.customerName}</TableCell>
 										<TableCell className='text-sm'>
-											{r.buildingName} · {r.apartmentNumber}
+											{r.buildingName || "No building"} · {r.apartmentNumber}
 										</TableCell>
 										<TableCell className='text-right font-medium'>
 											{r.charged !== null ? (

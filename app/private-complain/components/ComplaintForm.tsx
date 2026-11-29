@@ -14,7 +14,6 @@ import { useRouter } from "next/navigation";
 import { BuildingsCombobox } from "../../../components/BuildingsCombobox";
 import { formSchema } from "@/lib/constants";
 import ComplaintEvidenceUpload from "@/components/ComplaintEvidenceUpload";
-import { EVIDENCE_MESSAGES, MIN_IMAGES } from "@/lib/complaint-evidence";
 import { uploadComplaintVideo, VideoUploadError } from "@/lib/upload-complaint-video";
 
 // IMPORTANT: This Zod schema should match the one in your server action for client-side validation
@@ -58,22 +57,10 @@ function ComplaintForm({ buildings }: { buildings: string[] }) {
 	const onSubmit = async (values: z.infer<typeof formSchema>) => {
 		setSubmitError(null); // Clear previous errors
 
-		// Evidence is mandatory: at least one photo and one video
-		if (images.length < MIN_IMAGES) {
-			setSubmitError(translateMessage(EVIDENCE_MESSAGES.photoRequired));
-			return;
-		}
-		if (!video) {
-			setSubmitError(translateMessage(EVIDENCE_MESSAGES.videoRequired));
-			return;
-		}
+		// Private complaints: building, photos and video are all optional
 		// Same rules as /api/complaints, checked before the (slow) video upload so nobody uploads only to be rejected
 		const problemText = (selectedProblem ? `${selectedProblem}
 ${values.description ?? ""}` : values.description ?? "").trim();
-		if (!values.buildingName) {
-			setSubmitError(translateMessage("Please select your building."));
-			return;
-		}
 		if (problemText.length < 10) {
 			setSubmitError(translateMessage("Please choose the problem or describe it (at least 10 characters)."));
 			return;
@@ -85,16 +72,19 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 
 		setIsSubmitting(true);
 		try {
-			// Upload the video straight to storage first (too large for the API request body)
-			setVideoProgress(0);
-			const videoPath = await uploadComplaintVideo(video, { buildingName: values.buildingName, apartmentNumber: values.apartmentNumber }, setVideoProgress);
+			// Upload the video (if any) straight to storage first (too large for the API request body)
+			let videoPath: string | null = null;
+			if (video) {
+				setVideoProgress(0);
+				videoPath = await uploadComplaintVideo(video, { buildingName: values.buildingName ?? "", apartmentNumber: values.apartmentNumber }, setVideoProgress);
+			}
 
 			const formData = new FormData();
 			formData.append("fullname", values.fullname);
 			formData.append("email", values.email || ""); // Handle optional email
 			formData.append("phoneNumber", values.phoneNumber);
 			formData.append("address", values.address);
-			formData.append("buildingName", values.buildingName);
+			formData.append("buildingName", values.buildingName ?? "");
 			formData.append("apartmentNumber", values.apartmentNumber);
 			formData.append("convenientTime", values.convenientTime);
 			formData.append("isPrivate", "true");
@@ -104,7 +94,7 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 			formData.append("description", fullDescription || "");
 
 			images.forEach((file) => formData.append("images", file));
-			formData.append("videoPath", videoPath);
+			if (videoPath) formData.append("videoPath", videoPath);
 
 			const res = await fetch("/api/complaints", { method: "POST", body: formData });
 			const data = await res.json();
@@ -197,7 +187,9 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 					name='buildingName' // This name must match the schema and formData key
 					render={({ field }) => (
 						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-orange-500'>
-							<FormLabel>Building Name</FormLabel>
+							<FormLabel>
+								Building Name <span className='text-gray-400 font-normal'>(optional)</span>
+							</FormLabel>
 							<FormControl>
 								<BuildingsCombobox options={buildings.map((b) => ({ value: b, label: b }))} value={field.value} onChange={field.onChange} placeholder='Select Building' />
 							</FormControl>
@@ -315,7 +307,7 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 						</FormItem>
 					)}
 				/>
-				<ComplaintEvidenceUpload images={images} onImagesChange={setImages} video={video} onVideoChange={setVideo} onError={setSubmitError} disabled={isSubmitting} videoProgress={videoProgress} />
+				<ComplaintEvidenceUpload optional images={images} onImagesChange={setImages} video={video} onVideoChange={setVideo} onError={setSubmitError} disabled={isSubmitting} videoProgress={videoProgress} />
 
 				{submitError && <p className='text-red-500 text-sm mt-2'>{submitError}</p>}
 

@@ -170,7 +170,7 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 		{ name: "Cust Name", selector: (row: RowData) => row.customerName, sortable: true },
 		{ name: "Cust Email", selector: (row: RowData) => row.customerEmail, sortable: true },
 		{ name: "Cust Phone", selector: (row: RowData) => row.customerPhone, sortable: true },
-		{ name: "Bldg Name", selector: (row: RowData) => row.buildingName, sortable: true },
+		{ name: "Bldg Name", selector: (row: RowData) => row.buildingName || "—", sortable: true },
 		{ name: "Apt Number", selector: (row: RowData) => row.apartmentNumber, sortable: true },
 		{ name: "Convenient Time", selector: (row: RowData) => row.convenientTime, sortable: true },
 		{

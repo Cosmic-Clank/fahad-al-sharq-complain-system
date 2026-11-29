@@ -17,10 +17,12 @@ interface ComplaintEvidenceUploadProps {
 	disabled?: boolean;
 	/** 0–100 while the video is uploading, otherwise null. */
 	videoProgress?: number | null;
+	/** Private complaints: photos and video may be left out. */
+	optional?: boolean;
 }
 
-/** Required photo + video evidence inputs for the customer complaint forms. */
-export default function ComplaintEvidenceUpload({ images, onImagesChange, video, onVideoChange, onError, disabled, videoProgress }: ComplaintEvidenceUploadProps) {
+/** Photo + video evidence inputs for the customer complaint forms (required unless `optional`). */
+export default function ComplaintEvidenceUpload({ images, onImagesChange, video, onVideoChange, onError, disabled, videoProgress, optional = false }: ComplaintEvidenceUploadProps) {
 	const videoUrl = useMemo(() => (video ? URL.createObjectURL(video) : null), [video]);
 	useEffect(() => () => (videoUrl ? URL.revokeObjectURL(videoUrl) : undefined), [videoUrl]);
 
@@ -57,9 +59,11 @@ export default function ComplaintEvidenceUpload({ images, onImagesChange, video,
 			{/* Photos */}
 			<div className='p-4 border border-gray-200 dark:border-gray-700 rounded-sm bg-white dark:bg-gray-800'>
 				<Label className='flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-					<Camera className='w-4 h-4' /> Upload Photos <span className='text-red-500'>*</span>
+					<Camera className='w-4 h-4' /> Upload Photos {optional ? <span className='text-gray-400 font-normal'>(optional)</span> : <span className='text-red-500'>*</span>}
 				</Label>
-				<p className='text-xs text-gray-500 mb-2'>Required — 1 to {MAX_IMAGES} photos of the problem (JPEG or PNG, max 5MB each).</p>
+				<p className='text-xs text-gray-500 mb-2'>
+					{optional ? "Optional" : "Required"} — {optional ? "up to" : `1 to`} {MAX_IMAGES} photos of the problem (JPEG or PNG, max 5MB each).
+				</p>
 				<Input accept='image/jpeg,image/png' type='file' multiple name='images' onChange={handleImages} disabled={disabled} className='w-full' />
 				{images.length > 0 ? (
 					<div className='mt-2'>
@@ -80,9 +84,11 @@ export default function ComplaintEvidenceUpload({ images, onImagesChange, video,
 			{/* Video */}
 			<div className='p-4 border border-gray-200 dark:border-gray-700 rounded-sm bg-white dark:bg-gray-800'>
 				<Label className='flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-					<Video className='w-4 h-4' /> Upload Video <span className='text-red-500'>*</span>
+					<Video className='w-4 h-4' /> Upload Video {optional ? <span className='text-gray-400 font-normal'>(optional)</span> : <span className='text-red-500'>*</span>}
 				</Label>
-				<p className='text-xs text-gray-500 mb-2'>Required — 1 video showing the problem (MP4, MOV, WebM or 3GP, max {MAX_VIDEO_BYTES / (1024 * 1024)}MB).</p>
+				<p className='text-xs text-gray-500 mb-2'>
+					{optional ? "Optional" : "Required"} — 1 video showing the problem (MP4, MOV, WebM or 3GP, max {MAX_VIDEO_BYTES / (1024 * 1024)}MB).
+				</p>
 				<Input accept='video/mp4,video/quicktime,video/webm,video/3gpp,.mp4,.mov,.m4v,.webm,.3gp' type='file' name='video' onChange={handleVideo} disabled={disabled} className='w-full' />
 				{video && videoUrl ? (
 					<div className='mt-2 space-y-1'>

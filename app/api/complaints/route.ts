@@ -5,7 +5,7 @@ import prismaClient from "@/lib/prisma"; // Your Prisma client singleton
 import path from "path"; // Import Node.js path module
 import { nanoid } from "nanoid"; // For unique file names
 import supabaseAdminClient from "@/lib/supabaseAdmin";
-import { EVIDENCE_MESSAGES, IMAGE_BUCKET, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGES, MIN_IMAGES, VIDEO_BUCKET, VIDEO_PATH_PATTERN } from "@/lib/complaint-evidence";
+import { EVIDENCE_MESSAGES, IMAGE_BUCKET, IMAGE_TYPES, isEvidenceRequired, MAX_IMAGE_BYTES, MAX_IMAGES, MIN_IMAGES, VIDEO_BUCKET, VIDEO_PATH_PATTERN } from "@/lib/complaint-evidence";
 
 // IMPORTANT: Re-define your Zod schema on the server for validation!
 // Match this with your client-side formSchema, but enforce server-side validation.
@@ -20,7 +20,8 @@ const serverFormSchema = z.object({
 			message: "Enter a valid UAE mobile (e.g., 0501234567 or +971501234567)",
 		}),
 	address: z.string({ required_error: "Address is required" }).min(5, { message: "Address must be at least 5 characters long" }).max(100, { message: "Address must be at most 100 characters long" }),
-	buildingName: z.string({ required_error: "Building name is required" }).trim().min(1, { message: "Building name is required" }),
+	// May be empty on private complaints only (checked below, once isPrivate is known)
+	buildingName: z.string({ required_error: "Building name is required" }).trim(),
 	// trimmed so "101" and "101 " count as the same apartment in the 24h duplicate check
 	apartmentNumber: z.string({ required_error: "Apartment Number is required" }).trim().min(1, { message: "Minimum 1 character" }),
 	convenientTime: z.enum(["EIGHT_AM_TO_TEN_AM", "TEN_AM_TO_TWELVE_PM", "TWELVE_PM_TO_TWO_PM", "TWO_PM_TO_FOUR_PM", "FOUR_PM_TO_SIX_PM", "SIX_PM_TO_EIGHT_PM", "EIGHT_PM_TO_TEN_PM", "TEN_PM_TO_TWELVE_AM", "TWELVE_AM_TO_TWO_AM", "TWO_AM_TO_FOUR_AM", "FOUR_AM_TO_SIX_AM", "SIX_AM_TO_EIGHT_AM"], {
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
 
 	const isPrivateRaw = formData.get("isPrivate");
 	const isPrivate = isPrivateRaw === "true" ? true : null;
+	const evidenceRequired = isEvidenceRequired(isPrivate === true);
 
 	// The video was uploaded directly to storage by the browser; only its path arrives here
 	const videoPathRaw = formData.get("videoPath");
@@ -75,27 +77,34 @@ export async function POST(req: NextRequest) {
 
 	const { fullname, email, phoneNumber, address, buildingName, apartmentNumber, convenientTime, description } = validatedFields.data;
 
+	// Normal complaints must name a building; private ones may leave it empty
+	if (!buildingName && !isPrivate) {
+		await discardVideo();
+		return NextResponse.json({ errors: { buildingName: ["Building name is required"] }, message: "Building name is required" }, { status: 400 });
+	}
+
 	// A building deactivated after the form was opened
-	if (await prismaClient.buildings.findFirst({ where: { buildingName, isActive: false }, select: { id: true } })) {
+	if (buildingName && (await prismaClient.buildings.findFirst({ where: { buildingName, isActive: false }, select: { id: true } }))) {
 		await discardVideo();
 		return NextResponse.json({ message: "This building is no longer available. Please reload the page and choose again." }, { status: 400 });
 	}
 
 	// 3. Check for duplicate complaint from same building + apartment within 24 hours
+	// (no building given: same phone number instead, so different customers don't block each other)
 	const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 	const existing = await prismaClient.complaint.findFirst({
-		where: {
-			buildingName,
-			apartmentNumber,
-			createdAt: { gte: since },
-		},
+		where: buildingName ? { buildingName, apartmentNumber, createdAt: { gte: since } } : { buildingName: "", customerPhone: phoneNumber, createdAt: { gte: since } },
 		select: { id: true },
 	});
 
 	if (existing) {
 		await discardVideo();
 		return NextResponse.json(
-			{ message: "A complaint for this building and apartment was already submitted in the last 24 hours. Please wait before submitting another one." },
+			{
+				message: buildingName
+					? "A complaint for this building and apartment was already submitted in the last 24 hours. Please wait before submitting another one."
+					: "A complaint with this phone number was already submitted in the last 24 hours. Please wait before submitting another one.",
+			},
 			{ status: 429 }
 		);
 	}
@@ -115,20 +124,23 @@ export async function POST(req: NextRequest) {
 		return NextResponse.json({ message: `You can upload a maximum of ${maxImages} images.` }, { status: 400 });
 	}
 
-	// Evidence is mandatory: at least one photo and one (already uploaded) video
-	if (files.length < MIN_IMAGES) {
+	// Normal complaints need at least one photo and one (already uploaded) video; private ones may skip both
+	if (evidenceRequired && files.length < MIN_IMAGES) {
 		await discardVideo();
 		return NextResponse.json({ message: EVIDENCE_MESSAGES.photoRequired }, { status: 400 });
 	}
-	if (!videoPath) {
+	if (evidenceRequired && !videoPath) {
 		return NextResponse.json({ message: EVIDENCE_MESSAGES.videoRequired }, { status: 400 });
 	}
-	if (videoInUse) {
-		return NextResponse.json({ message: EVIDENCE_MESSAGES.videoMissing }, { status: 400 });
-	}
-	const { data: videoExists } = await supabaseAdminClient.storage.from(VIDEO_BUCKET).exists(videoPath);
-	if (!videoExists) {
-		return NextResponse.json({ message: EVIDENCE_MESSAGES.videoMissing }, { status: 400 });
+	// A video that was attached must be a fresh, really uploaded one
+	if (videoPath) {
+		if (videoInUse) {
+			return NextResponse.json({ message: EVIDENCE_MESSAGES.videoMissing }, { status: 400 });
+		}
+		const { data: videoExists } = await supabaseAdminClient.storage.from(VIDEO_BUCKET).exists(videoPath);
+		if (!videoExists) {
+			return NextResponse.json({ message: EVIDENCE_MESSAGES.videoMissing }, { status: 400 });
+		}
 	}
 
 	// Check every photo before uploading any, so a bad 3rd photo doesn't leave the first two behind
@@ -182,7 +194,7 @@ export async function POST(req: NextRequest) {
 				convenientTime: convenientTime,
 				description: description,
 				imagePaths: uploadedImagePaths, // Assign the array of paths directly
-				videoPaths: [videoPath],
+				videoPaths: videoPath ? [videoPath] : [],
 			},
 		});
 	} catch (dbError) {

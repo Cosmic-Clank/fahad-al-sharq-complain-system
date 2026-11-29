@@ -1,6 +1,8 @@
 /**
  * Evidence rules for customer complaints: at least one photo AND exactly one video.
- * Shared by the complaint forms (client) and /api/complaints (server).
+ * Private complaints (/private-complain) may skip both; anything they do attach
+ * is checked the same way. Shared by the complaint forms (client) and
+ * /api/complaints (server).
  *
  * Photos go through /api/complaints as multipart (small). The video is too big
  * for a request body, so the browser uploads it straight to Supabase Storage via
@@ -13,6 +15,11 @@ export const VIDEO_BUCKET = "complaint-videos";
 
 export const MIN_IMAGES = 1;
 export const MAX_IMAGES = 5;
+
+/** Photos and video are mandatory on normal complaints, optional on private ones. */
+export function isEvidenceRequired(isPrivate: boolean): boolean {
+	return !isPrivate;
+}
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/jpg"];
 

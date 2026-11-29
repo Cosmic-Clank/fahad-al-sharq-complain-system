@@ -221,7 +221,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 				</p>
 				<p className='text-xs text-gray-500 flex items-center'>
 					<FileText className='w-3.5 h-3.5 mr-1 text-gray-400' />
-					Building Name: <span className='font-medium text-gray-700 ml-1'>{complaint.buildingName}</span>
+					Building Name: <span className='font-medium text-gray-700 ml-1'>{complaint.buildingName || "—"}</span>
 				</p>
 				<p className='text-xs text-gray-500 flex items-center'>
 					<House className='w-3.5 h-3.5 mr-1 text-gray-400' />

@@ -8,7 +8,8 @@ import { EVIDENCE_MESSAGES, MAX_VIDEO_BYTES, VIDEO_BUCKET, VIDEO_TYPES } from "@
 const requestSchema = z.object({
 	contentType: z.string(),
 	size: z.number().int().positive(),
-	buildingName: z.string().min(1),
+	// Empty on private complaints without a building; /api/complaints enforces the real rules
+	buildingName: z.string().trim(),
 	apartmentNumber: z.string().min(1),
 });
 
@@ -29,16 +30,19 @@ export async function POST(req: NextRequest) {
 	}
 
 	// A building deactivated after the form was opened
-	if (await prismaClient.buildings.findFirst({ where: { buildingName, isActive: false }, select: { id: true } })) {
+	if (buildingName && (await prismaClient.buildings.findFirst({ where: { buildingName, isActive: false }, select: { id: true } }))) {
 		return NextResponse.json({ message: "This building is no longer available. Please reload the page and choose again." }, { status: 400 });
 	}
 
-	// Same 24h duplicate rule as /api/complaints — checked up front so nobody uploads a large video for nothing
+	// Same 24h building+apartment duplicate rule as /api/complaints — checked up front so nobody uploads a
+	// large video for nothing (without a building, /api/complaints checks the phone number instead)
 	const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-	const existing = await prismaClient.complaint.findFirst({
-		where: { buildingName, apartmentNumber, createdAt: { gte: since } },
-		select: { id: true },
-	});
+	const existing = buildingName
+		? await prismaClient.complaint.findFirst({
+				where: { buildingName, apartmentNumber, createdAt: { gte: since } },
+				select: { id: true },
+			})
+		: null;
 	if (existing) {
 		return NextResponse.json(
 			{ message: "A complaint for this building and apartment was already submitted in the last 24 hours. Please wait before submitting another one." },

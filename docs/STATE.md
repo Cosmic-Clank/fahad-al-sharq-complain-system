@@ -9,8 +9,9 @@ _Last updated: 2026-11-29_
 
 ## Snapshot
 
-- **Branch:** `master` is the live line; `chore/code-audit` currently points at the
-  same commit (`95a02f6`). Older feature branches (`feature/hr-system`,
+- **Branch:** `master` is the live line. Current work is on `chore/code-audit`,
+  which is ahead of `master` (optional private-complaint fields + these docs) and
+  not pushed or merged yet. Older feature branches (`feature/hr-system`,
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to

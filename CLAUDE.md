@@ -1,5 +1,26 @@
 # Fahad Al-Sharq Complaint System
 
+Maintenance-complaint, inventory and HR system for one UAE facilities company
+(live at fahadalsharq.com). Roles: ADMIN, EMPLOYEE (technician), INVENTORY_MANAGER,
+HR_MANAGER.
+
+## Start here
+
+1. This file — rules, commands, gotchas (always loaded).
+2. [docs/STATE.md](docs/STATE.md) — what's live, what just shipped, known issues, what's next.
+3. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how each area works (complaints,
+   inventory, HR, storage, conventions). Read the section for the area you touch.
+
+## Keeping the docs current
+
+Every session that changes behaviour, data models, routes or conventions finishes by:
+- updating `docs/STATE.md` (snapshot, "Recently shipped", known issues, next up —
+  replace stale lines, keep it short) and the "Last updated" date;
+- updating `docs/ARCHITECTURE.md` if a flow, model or convention changed;
+- updating this file only for new rules, commands or gotchas;
+- committing the doc changes together with the code they describe.
+The repo is **public**: no credentials, customer data or staff names in docs.
+
 ## Stack
 - **Next.js 15** (App Router) with React 19
 - **NextAuth v5** (beta) — credentials provider, JWT strategy
@@ -58,10 +79,12 @@ app/
         customers/          # Customer list
         employees/          # Employee management
         reports/            # PDF report generation
-        inventory/          # Items, requests, transactions, usage reports
-        hr/                 # Attendance, leave, salary summary (ADMIN + HR_MANAGER)
+        *IsPrivate/         # "Private Complaints" nav pages (list all complaints, by design)
+        private-earnings/   # Amounts charged on private jobs, per month
+        inventory/          # Items, restock (+costs), requests, transactions, usage report
+        hr/                 # Attendance, alerts, leave, salary summary (+ hrReportActions PDFs)
         employees/[slug]/   # HR profile tabs: hr, documents, penalties, handovers, letters, activity…
-        components/         # Sidebar, header, logout
+        components/         # Sidebar (= nav map), header, logout
       employee/             # EMPLOYEE role only (+ inventory, leave, passport)
         complaint/[slug]/   # View/respond to a complaint
         complete/
@@ -71,12 +94,16 @@ app/
         components/
       inventory_manager/    # INVENTORY_MANAGER role only
       hr_manager/           # HR_MANAGER role only
-      components/           # Shared dashboard components (data-table, AssignmentForm, etc.)
+      components/           # Shared dashboard components + most server actions
+                            #   (complaints, inventory, reports — reportActions.ts is ~143 KB: grep, never read whole)
+  (landing)/page.tsx        # Public marketing home page
   complain/                 # Public complaint submission form
-  private-complain/         # Private complaint submission form
+  private-complain/         # Private complaint submission form (isPrivate = true)
   api/
+    complaints/route.ts     # Public complaint intake (validation, 24h duplicate check, uploads)
+    complaints/video-upload-url/  # Signed URL for direct browser → Supabase video upload
     buildings/route.ts      # Buildings API endpoint
-  generated/prisma/         # Prisma client output (do not edit)
+  generated/prisma/         # Prisma client output (do not edit, gitignored)
 
 lib/
   prisma.ts                 # Singleton Prisma client with Accelerate
@@ -84,7 +111,13 @@ lib/
   authz.ts                  # getActor / requireRole / requireHrAccess for server actions
   page-guard.tsx            # withRole(roles, Page) for dashboard pages
   dubai-time.ts             # Dubai-time formatting for server-rendered dates
+  hr-*.ts                   # HR dates (Dubai strings), payroll, leave, roles, salary summary
+  inventory-*.ts            # Units/formatQty/QTY_EPSILON, bills, request-building mapping
   messages-ar.ts            # English→Arabic message dictionary (translateMessage)
+  notify.ts                 # toast / showAlert / askConfirm — translated; use instead of sonner/alert
+  activity-log.ts           # logActivity — call after every successful write
+  signature-server.ts       # isValidSignature for base64 PNG signatures
+  xlsx-reports.ts           # Excel workbook builders (exceljs)
   utils.ts                  # cn() utility
 
 auth.ts                     # NextAuth config (root level)
@@ -99,7 +132,10 @@ components/ui/              # shadcn/ui components
 - **ComplaintResponse** — employee/admin replies to a complaint
 - **WorkTimes** — tracks when employees work on complaints; stores digital signatures (base64)
 - **Buildings** — list of buildings with emirate
-- **Inventory / InventoryTransaction / InventoryRequest** — inventory management for INVENTORY_MANAGER role
+- **Inventory / InventoryTransaction / InventoryRequest / EmployeeInventory / ComplaintInventoryUsage** — stock, restocks, requests, technicians' own stock, usage per complaint
+- **HR:** EmployeeProfile, AttendanceRecord, EmployeeDocument, AirlineTicket, Penalty, Bonus,
+  PassportHandover, LeaveRequest, JointLetter, ActivityLog — see docs/ARCHITECTURE.md
+- Complaint **status is computed** from WorkTimes, never stored
 
 ## Auth & Role Guarding
 
@@ -117,7 +153,9 @@ components/ui/              # shadcn/ui components
 
 - **Prisma client output** is at `app/generated/prisma` (non-standard location) — import from there, not `@prisma/client`
 - **Server Actions body size limit** is 5mb (set in next.config.ts) — needed for image uploads
-- **Supabase is storage only** — images uploaded to Supabase bucket `koxptzqfmeasndsaecyo.supabase.co`
+- **Supabase is storage only** — project `koxptzqfmeasndsaecyo.supabase.co`; buckets listed in docs/ARCHITECTURE.md
+- Every new user-facing message string needs its Arabic in `MESSAGES_AR` (`lib/messages-ar.ts`)
+- No automated tests — verify in the browser (`.claude/launch.json` → `dev`) and say what you checked in the commit
 - `NEXT_PRIVATE_SUPABASE_SECRET_DEFAULT_KEY` must never be exposed to the client (server-only)
 - The server runs in UTC — format server-rendered dates with `lib/dubai-time.ts`, not `toLocaleString()`
 - pdf-lib uses Helvetica (WinAnsi): pass text through `toWinAnsi` (`lib/pdf-text.ts`) and check signatures with `isValidSignature` before `embedPng` (a corrupt PNG hangs pdf-lib)

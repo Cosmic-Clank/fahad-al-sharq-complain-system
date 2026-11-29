@@ -1,0 +1,182 @@
+# Architecture
+
+How the system works, domain by domain. `CLAUDE.md` has the rules and commands;
+`docs/STATE.md` has what is happening right now. Update this file when a flow,
+model or convention changes.
+
+The app serves one facilities-maintenance company in the UAE (Dubai/Sharjah):
+customers file maintenance complaints, technicians work them, a storekeeper runs
+inventory, and HR runs attendance/payroll paperwork. Live at `fahadalsharq.com`.
+
+## Roles and dashboards
+
+| Role | Dashboard | Can do |
+|---|---|---|
+| `ADMIN` | `/dashboard/admin` | Everything: complaints, employees, customers, buildings, reports, inventory, HR, private-job earnings |
+| `EMPLOYEE` (technician) | `/dashboard/employee` | Work complaints, reports, request stock, own stock, own leave, own passport request |
+| `INVENTORY_MANAGER` | `/dashboard/inventory_manager` | Items, restock (+costs), transactions, usage report, approve requests |
+| `HR_MANAGER` | `/dashboard/hr_manager` | HR only: employee profiles (read-only list), attendance, alerts, salary summary, leave |
+
+`/dashboard` redirects by role. Each role has its own `layout.tsx` (sidebar +
+header) and `components/app-sidebar.tsx` (the nav map — the quickest way to see a
+role's features). HR_MANAGER pages re-use the admin HR pages through
+`ProfileShell` / `AlertsView` / `SalarySummaryView` with a role-aware base path.
+
+**Guards (three layers, all required):** role layout → `withRole([...], Page)` on
+every page (`lib/page-guard.tsx`) → `requireRole` / `requireHrAccess` at the top
+of every server action (`lib/authz.ts`). The role is read from the DB per
+request, not trusted from the JWT. Unauthenticated exceptions by design: the
+public complaint API routes, `buildingActions.ts` (building lists for the public
+forms) and `login/actions.ts`.
+
+## Complaints
+
+**Intake (public, no login):**
+- `/complain` (normal) and `/private-complain` (private job, sets `isPrivate=true`)
+  post to `app/api/complaints/route.ts` — an API route, not a server action.
+- Validation: Zod, UAE phone regex, inactive buildings refused, one complaint per
+  building+apartment per 24h (429).
+- **Private complaints may leave out the building, photos and video** (since
+  2026-11-29). With no building, `buildingName` is stored as `""` (shown as "—"),
+  and the 24h duplicate check uses the phone number instead. Anything a private
+  complaint does attach is validated the same way. `isPrivate` comes from the form
+  itself, so anyone posting to the API with `isPrivate=true` gets the relaxed rules.
+- Evidence rules (`lib/complaint-evidence.ts`, `isEvidenceRequired`): normal
+  complaints need ≥1 photo + exactly 1 video. Photos
+  go through the API to bucket `complaint-images`. The video goes browser →
+  Supabase directly via a signed URL from `/api/complaints/video-upload-url`
+  (`lib/upload-complaint-video.ts`, XHR progress); only the path is posted, the
+  API checks it exists and deletes it if the complaint is rejected.
+
+**Status is computed, never stored** (`components/ComplaintsTable.tsx`):
+no `WorkTimes` → Incomplete; latest work time has `endTime` → Completed;
+otherwise In Progress (labelled **"Pending"** in the nav).
+
+**Lists:** `ComplaintsTable` (server) → `data-table.tsx` (client,
+react-data-table-component, URL-synced pagination/filters). It only loads
+complaints created **on/after 2026-01-01**. Employees see all complaints; the ones
+assigned to them sort first. The "Private Complaints" nav pages (`*IsPrivate`)
+intentionally list all complaints, same as the normal pages (client's choice,
+2026-11-01) — private rows carry a badge.
+
+**Working a complaint** (`ComplaintDetailPage.tsx`, actions in
+`dashboard/components/actions.ts`): admin assigns (`assignComplaintToUser`);
+technician starts work (`addStartWorkTime`), ends it with worker + customer
+signatures (`addEndWorkTime`, PNGs validated by `isValidSignature`), adds
+responses with photos, and logs stock used from their own stock
+(`addComplaintInventoryUsage`). Admin-only on private complaints: "Amount charged
+to customer" (`ComplaintChargeCard` / `complaint-charge-actions.ts`) feeding the
+**Earnings** page (`admin/private-earnings`; a job counts in the month it was
+completed, else filed).
+
+**Reports:** `dashboard/components/reportActions.ts` builds complaint PDFs
+(by filter / id / date range). It is ~143 KB with embedded base64 assets —
+**never read it whole**; grep for the function and read line ranges.
+
+## Inventory
+
+- `Inventory` items have `unit` `PIECES | METERS`; all quantities are `Float`.
+  PIECES must be whole numbers, METERS may be decimal — `isValidQtyForUnit()` on
+  client and server. Display with `formatQty(qty, unit)` (`lib/inventory-units.ts`);
+  any `select` for display must include `unit`. Compare with `QTY_EPSILON`.
+- **Request → approve flow:** employee creates `InventoryRequest` (building
+  dropdown, `location` = flat, `technicianName`) → admin/inventory manager
+  approves in a transaction: conditional `updateMany` decrements stock (fails if
+  insufficient), writes a `REQUEST` transaction, upserts `EmployeeInventory`
+  (the technician's own stock) → technician logs usage per complaint.
+- In practice one storekeeper account makes nearly all requests on behalf of
+  technicians. `buildingName` `""` = technician stock, `null` = legacy row whose
+  building was typed into `reason`; `lib/inventory-request-building.ts` maps
+  legacy text (aliases) for the **Usage by Building** report
+  (`UsageByBuildingReport.tsx` + `inventory-report-actions.ts`).
+- **Restock** requires total cost (AED) + bill (photo/PDF, shrunk in browser by
+  `lib/shrink-image.ts`). Bills go to the PRIVATE bucket `inventory-bills`, shown
+  only via 1-hour signed links (`lib/inventory-bills.ts`). **Restock Costs**
+  report lists them; restocks before 2026-11-07 have no cost/bill.
+- Buildings are deactivated, never deleted (`Buildings.isActive`): hidden from new
+  complaints/requests, still shown in history and reports.
+
+## HR
+
+Models: `EmployeeProfile` (1:1 User), `AttendanceRecord`, `EmployeeDocument`,
+`AirlineTicket`, `Penalty`, `Bonus`, `PassportHandover`, `LeaveRequest`,
+`JointLetter`, `ActivityLog`. Staff for HR purposes = `HR_STAFF_ROLES`
+(EMPLOYEE, INVENTORY_MANAGER, HR_MANAGER) in `lib/hr-roles.ts`. Account
+create/delete/credential edits stay admin-only.
+
+- **Dates/months are Dubai-local strings** (`"YYYY-MM-DD"`, `"YYYY-MM"`) via
+  `lib/hr-dates.ts` (`todayYmdDubai`) — never `toISOString().slice`.
+- **Employee profile** = route-segment tabs under `admin/employees/[slug]/`
+  (`layout.tsx` + `ProfileTabs.tsx`; there is no Radix Tabs component): Overview,
+  HR, Documents, Attendance, Tickets, Penalties, Handovers, Payslips, Leave,
+  Activity, Letters. HR_MANAGER has the same tabs under `hr_manager/employees/`.
+- **Payroll** (`lib/hr-payroll.ts`, always `round2`): payslip = basic + allowances
+  + bonuses(month) − SALARY_DEDUCTION penalties(effectiveMonth); TICKET_REMOVAL is
+  informational. Leave salary = override ?? basic × completed years −
+  LEAVE_SALARY_DEDUCTION penalties. Salary Summary (`lib/hr-salary-summary.ts`) is
+  computed on demand (no month-end close — client declined).
+- **OTHER×3 rule:** every 3rd "Other" early leave in a month auto-creates a
+  penalty of `round2(basic/30*2)` with `autoKey` `OTHER3-{userId}-{month}-{n}`;
+  `syncOtherDeductions` (attendance actions) recomputes and removes extras on edit.
+- **Leave** (`lib/hr-leave.ts`, `lib/hr-leave-server.ts`): employee requests at
+  `/dashboard/employee/leave`; signature required at ≥2 completed years or unknown
+  joining date. Admin/HR approves with their signature, or records leave on the
+  employee's behalf. Approved leave shows as "V" on attendance sheets. Overlap
+  checks run under `withLeaveLock`.
+- **Joint letters** = official letters signed by employee + company
+  (WARNING/PENALTY/NOTICE, templates in `lib/joint-letters.ts`); signed letters
+  can't be deleted.
+- **Passport handovers:** employee requests, admin approves, both sign at handover
+  and at return.
+- Documents/letters upload to bucket `employee-documents`; expiry alerts on the
+  Document Alerts page.
+- PDFs in `admin/hr/hrReportActions.ts`; Excel workbooks in `lib/xlsx-reports.ts`
+  (exceljs, pure builders). `DownloadPdfButton` honours `result.mime`.
+
+## Cross-cutting conventions
+
+- **Activity log:** call `logActivity` (`lib/activity-log.ts`, never throws) after
+  every successful HR / inventory / complaint write; put name snapshots in
+  `details` so entries survive user deletion.
+- **Arabic:** the language toggle (`components/LanguageToggle.tsx`) uses the
+  Google Translate cookie. On top of that, messages are translated
+  deterministically: `lib/messages-ar.ts` (`translateMessage`, exact-match dict +
+  regex patterns). Use `toast` / `showAlert` / `askConfirm` from `lib/notify.ts` —
+  never raw sonner / `alert` / `confirm`. **Every new user-facing server message
+  needs its Arabic added to `MESSAGES_AR`.** Elements whose text depends on the
+  language get `translate="no"` (Google Translate rewriting React-managed nodes
+  crashes React).
+- **Signatures:** `components/SignaturePad.tsx` (responsive); validate server-side
+  with `isValidSignature` (`lib/signature-server.ts`) before storing or embedding.
+- **PDF text:** Helvetica/WinAnsi only — `toWinAnsi` (`lib/pdf-text.ts`) strips
+  non-Latin (keeps — – ·).
+- **Optional numeric form fields:** use
+  `z.preprocess(v => v === "" ? undefined : v, z.coerce.number().optional())` —
+  `z.coerce.number().optional().or(z.literal(""))` turns `""` into 0.
+- **Dates on the server:** `lib/dubai-time.ts` (server runs in UTC).
+
+## Storage (Supabase)
+
+Buckets: `complaint-images` (public), `complaint-videos` (public, 50 MB, video
+MIME only), `inventory-images`, `employee-documents` (public, full URL stored),
+`inventory-bills` (PRIVATE, 5 MB, jpeg/png/pdf, signed links only). Bucket
+definitions live in the database (`storage.buckets`), so a DB restore can erase
+them — after any restore, check `listBuckets()` and recreate missing ones.
+The project-wide upload cap is 50 MB (Supabase spend cap is kept on).
+
+## Gotchas found the hard way
+
+- **Never call `window.history.replaceState` while Next restores a back/forward
+  navigation** — it deadlocks the router's action queue. react-data-table-component
+  echoes `onChangePage` on remount, so URL-sync handlers in `data-table.tsx` no-op
+  when the value didn't change. RDT `onRowClicked` only fires on cells with
+  `data-tag="allowRowEvents"`.
+- Folders starting with `_` under `app/` are not routable — handy for a throwaway
+  debug page.
+- The running dev server (and stray `tsx`/`next` node processes) lock Prisma's
+  query-engine DLL on Windows — stop them before `prisma generate`.
+- Login page in browser tests: Google Translate injects extra text inputs; target
+  `input[name="username"]` / `input[name="password"]`. The form is
+  react-hook-form, so set values with a real fill/type, not `.value =`.
+- `deleteComplaint` deletes work times/responses by hand even though the schema
+  cascades.

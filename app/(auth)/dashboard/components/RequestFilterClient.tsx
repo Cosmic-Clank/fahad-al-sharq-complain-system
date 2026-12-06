@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { RequestDateFilter, useRequestDateRange } from "./RequestDateFilter";
 import { isInRange } from "@/lib/request-date-range";
+import { RequestGroupCard } from "./RequestGroupCard";
+import { buildRequestEntries, countEntries } from "@/lib/inventory-request-groups";
 
 interface RequestFilterClientProps {
 	allRequests: any[];
@@ -20,16 +22,15 @@ export function RequestFilterClient({ allRequests, approverId }: RequestFilterCl
 	const [selectedFilter, setSelectedFilter] = useState<"ALL" | string>("PENDING");
 	const range = useRequestDateRange();
 
-	// Date range first (Dubai days, from the URL); the status tabs and counts work inside it.
-	const inRange = useMemo(() => allRequests.filter((r) => isInRange(r.createdAt, range)), [allRequests, range]);
-	const count = (status: string) => inRange.filter((r) => r.status === status).length;
-	const pendingCount = count("PENDING");
-	const approvedCount = count("APPROVED");
-	const rejectedCount = count("REJECTED");
+	// Rows -> requests (several items for one apartment form one request), then the date range
+	// (Dubai days, from the URL); the status tabs and counts work inside it.
+	const entries = useMemo(() => buildRequestEntries(allRequests), [allRequests]);
+	const inRange = useMemo(() => entries.filter((e) => isInRange(e.createdAt, range)), [entries, range]);
+	const counts = useMemo(() => countEntries(inRange), [inRange]);
 
 	const requests = useMemo(() => {
 		if (selectedFilter === "ALL") return inRange;
-		return inRange.filter((r) => r.status === selectedFilter);
+		return inRange.filter((e) => e.status === selectedFilter);
 	}, [inRange, selectedFilter]);
 
 	const handleApprovalChange = () => {
@@ -37,15 +38,17 @@ export function RequestFilterClient({ allRequests, approverId }: RequestFilterCl
 	};
 
 	const filterButtons = [
-		{ label: "All Requests", value: "ALL" as const, count: inRange.length },
-		{ label: "Pending", value: "PENDING" as const, count: pendingCount, icon: Clock },
-		{ label: "Approved", value: "APPROVED" as const, count: approvedCount, icon: CheckCircle },
-		{ label: "Rejected", value: "REJECTED" as const, count: rejectedCount, icon: XCircle },
+		{ label: "All Requests", value: "ALL" as const, count: counts.requests },
+		{ label: "Pending", value: "PENDING" as const, count: counts.pending, icon: Clock },
+		{ label: "Approved", value: "APPROVED" as const, count: counts.approved, icon: CheckCircle },
+		{ label: "Rejected", value: "REJECTED" as const, count: counts.rejected, icon: XCircle },
+		// only shown once a multi-item request has been decided line by line
+		...(counts.partial > 0 ? [{ label: "Partly approved", value: "PARTIAL" as const, count: counts.partial, icon: CheckCircle }] : []),
 	];
 
 	return (
 		<>
-			<RequestDateFilter counts={{ requests: inRange.length, pending: pendingCount, approved: approvedCount, rejected: rejectedCount }} />
+			<RequestDateFilter counts={counts} />
 
 			{/* Filter Buttons */}
 			<div className='flex gap-2 flex-wrap'>
@@ -82,14 +85,13 @@ export function RequestFilterClient({ allRequests, approverId }: RequestFilterCl
 				</Card>
 			) : (
 				<div className='space-y-3'>
-					{requests.map((request) => (
-						<RequestApprovalCard
-							key={request.id}
-							request={request}
-							approverId={approverId}
-							onApprovalChange={handleApprovalChange}
-						/>
-					))}
+					{requests.map((entry) =>
+						entry.groupId === null ? (
+							<RequestApprovalCard key={entry.key} request={entry.lines[0]} approverId={approverId} onApprovalChange={handleApprovalChange} />
+						) : (
+							<RequestGroupCard key={entry.key} groupId={entry.groupId} lines={entry.lines} onApprovalChange={handleApprovalChange} />
+						),
+					)}
 				</div>
 			)}
 		</>

@@ -79,7 +79,7 @@ completed, else filed).
   PIECES must be whole numbers, METERS may be decimal — `isValidQtyForUnit()` on
   client and server. Display with `formatQty(qty, unit)` (`lib/inventory-units.ts`);
   any `select` for display must include `unit`. Compare with `QTY_EPSILON`.
-- **Request → approve flow:** employee creates `InventoryRequest` (building
+- **Request → approve flow** (several items per request: see "Request groups" below): employee creates `InventoryRequest` (building
   dropdown, `location` = flat, `technicianName`) → admin/inventory manager
   approves in a transaction: conditional `updateMany` decrements stock (fails if
   insufficient), writes a `REQUEST` transaction, upserts `EmployeeInventory`
@@ -168,6 +168,33 @@ via `ItemGroupsPage` → `ItemGroupsClient`; `GroupSelect.tsx` = tree-aware pick
   `minQuantity`. `moveItemsToGroup` (≤500 ids) backs the bulk bar on All Items.
 - All Items filters client-side (all items are loaded anyway): a group includes its
   subgroups; `?group=<id>` / `?group=none` set the initial filter (the tree page links there).
+
+**Request groups and date filter** (`lib/inventory-request-groups.ts`, `lib/inventory-request-schema.ts`,
+`lib/request-date-range.ts`; UI `RequestInventoryForm.tsx`, `RequestGroupCard.tsx`, `RequestDateFilter.tsx`,
+`RequestFilterClient.tsx`, employee page `employee/inventory/page.tsx`):
+- One submission may hold several items for the same building/flat. **Every item is still its own
+  `InventoryRequest` row**, carrying its own copy of `buildingName`/`location`/`technicianName`/`reason`/`notes`;
+  rows submitted together share a nullable `groupId` → `InventoryRequestGroup` (id, employeeId, createdAt only;
+  `onDelete: SetNull`). So approval, stock movement, the usage report and old requests are unchanged. One line =
+  a plain request with no group; a group exists only for 2+ lines (max 30). The same item can't be on two lines.
+- `createInventoryRequestBatch` (EMPLOYEE) validates everything first (stock check is only early feedback, approval
+  re-checks), then creates group + lines in one transaction. One `INVENTORY_REQUEST_CREATE` log per line.
+- Group status is **derived**, never stored (`entryStatus`): any line PENDING → PENDING; else all approved → APPROVED,
+  all rejected → REJECTED, mixed → PARTIAL ("Partly approved"). `buildRequestEntries(rows)` turns the flat row list
+  into entries (group or single); lists, counts and the technician's view all go through it.
+- Approvers: `approveLineInTx` (claim PENDING → conditional stock `updateMany` → REQUEST transaction → upsert
+  `EmployeeInventory`) is shared. `approveInventoryRequest(lineId)` = one line (single request or one line of a group).
+  `approveInventoryRequestGroup(groupId)` = **all-or-nothing** over the still-pending lines in ONE transaction: if any
+  line is short (`InsufficientStockError`) or was decided meanwhile, nothing changes and the message names the short
+  items. `rejectInventoryRequestGroup` rejects all pending lines (same reason appended to each line's notes).
+  Per-line `INVENTORY_REQUEST_APPROVE/REJECT` logs plus one `INVENTORY_REQUEST_GROUP_APPROVE/REJECT` log;
+  `checkLowStock` runs for every approved item. Two approvers racing: exactly one wins.
+- Date filter: `?range=today|yesterday|week|month|custom&from=YYYY-MM-DD&to=YYYY-MM-DD` (Dubai calendar days; week =
+  Monday–Sunday; custom with only one date = that single day; invalid → all time). Applied to the **request's
+  submission time** (earliest line). Approver lists filter client-side (all rows are loaded) via
+  `useRequestDateRange`; the technician page filters on the server from `searchParams`. The summary counts
+  **requests** (a group counts once) per status and shows "Items in these requests" (lines) when different.
+  The Usage by Building report is unaffected: it reads APPROVED rows individually, and each row keeps its building.
 
 ## HR
 

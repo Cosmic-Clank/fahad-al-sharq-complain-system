@@ -7,118 +7,102 @@ import { isValidQtyForUnit, QTY_EPSILON, unitLabel } from "@/lib/inventory-units
 import { logActivity } from "@/lib/activity-log";
 import { STOCK_VALUE } from "@/lib/inventory-request-building";
 import { getActor, requireRole } from "@/lib/authz";
+import { requestBatchSchema, type RequestBatchInput } from "@/lib/inventory-request-schema";
 
-const createInventoryRequestSchema = z.object({
-	inventoryId: z.string().min(1, "Please select an item"),
-	quantity: z.coerce.number().finite().positive("Quantity must be greater than 0"),
-	buildingName: z.string().min(1, "Please select a building (or Stock)"),
-	location: z.string().max(100).optional().or(z.literal("")),
-	technicianName: z.string().max(100).optional().or(z.literal("")),
-	reason: z.string().max(500).optional().or(z.literal("")),
-	notes: z.string().max(1000).optional().or(z.literal("")),
-});
-
-export async function createInventoryRequest(formData: FormData, _employeeId?: number) {
+/**
+ * Create an inventory request with one or more item lines for the same building / flat.
+ * One line = a plain request (as before). Two or more lines share an InventoryRequestGroup, and every
+ * line is still its own InventoryRequest row (with its own copy of building, flat, technician, reason
+ * and notes) so approval, stock movement and the usage report keep working per item. All lines are
+ * saved together or not at all. The stock check here is only early feedback — approval re-checks it atomically.
+ */
+export async function createInventoryRequestBatch(input: RequestBatchInput) {
 	const actor = await requireRole(["EMPLOYEE"]);
 	if (!actor) return { success: false, message: "Unauthorized. Please log in." };
 	try {
-		const rawData = {
-			inventoryId: formData.get("inventoryId"),
-			quantity: formData.get("quantity"),
-			buildingName: formData.get("buildingName") ?? "",
-			location: formData.get("location") ?? "",
-			technicianName: formData.get("technicianName") ?? "",
-			reason: formData.get("reason") ?? "",
-			notes: formData.get("notes"),
-		};
-
-		const validatedData = createInventoryRequestSchema.parse(rawData);
-		const itemId = Number(validatedData.inventoryId);
+		const data = requestBatchSchema.parse(input);
 		const empId = actor.id;
 
 		// Building must be an official one, or the stock option ("" is stored for stock)
-		const isStock = validatedData.buildingName === STOCK_VALUE;
+		const isStock = data.buildingName === STOCK_VALUE;
 		if (!isStock) {
-			const building = await prismaClient.buildings.findFirst({ where: { buildingName: validatedData.buildingName, isActive: true }, select: { id: true } });
+			const building = await prismaClient.buildings.findFirst({ where: { buildingName: data.buildingName, isActive: true }, select: { id: true } });
 			if (!building) {
 				return { success: false, message: "Please select a building (or Stock)" };
 			}
 		}
 
-		// Get the inventory item
-		const item = await prismaClient.inventory.findUnique({
-			where: { id: itemId },
-		});
-
-		if (!item) {
-			return {
-				success: false,
-				message: "Item not found",
-			};
+		const lines = data.lines.map((l) => ({ itemId: Number(l.inventoryId), quantity: l.quantity }));
+		if (lines.some((l) => !Number.isInteger(l.itemId))) return { success: false, message: "Item not found" };
+		if (new Set(lines.map((l) => l.itemId)).size !== lines.length) {
+			return { success: false, message: "The same item is listed more than once. Combine the quantities into one line." };
 		}
 
-		if (!isValidQtyForUnit(validatedData.quantity, item.unit)) {
-			return {
-				success: false,
-				message: "Quantity must be a whole number for items counted in pieces.",
-			};
+		const items = await prismaClient.inventory.findMany({ where: { id: { in: lines.map((l) => l.itemId) } } });
+		const itemById = new Map(items.map((i) => [i.id, i]));
+		for (const line of lines) {
+			const item = itemById.get(line.itemId);
+			if (!item) return { success: false, message: "Item not found" };
+			if (!isValidQtyForUnit(line.quantity, item.unit)) {
+				return { success: false, message: "Quantity must be a whole number for items counted in pieces." };
+			}
+			if (line.quantity > item.quantity + QTY_EPSILON) {
+				return {
+					success: false,
+					message: `Insufficient inventory. Available: ${Number(item.quantity.toFixed(3))} ${unitLabel(item.unit)}, Requested: ${line.quantity} ${unitLabel(item.unit)} (${item.itemName})`,
+				};
+			}
 		}
 
-		// Validate requested quantity
-		if (validatedData.quantity > item.quantity + QTY_EPSILON) {
-			return {
-				success: false,
-				message: `Insufficient inventory. Available: ${Number(item.quantity.toFixed(3))} ${unitLabel(item.unit)}, Requested: ${validatedData.quantity} ${unitLabel(item.unit)}`,
-			};
+		const shared = {
+			employeeId: empId,
+			reason: data.reason || null,
+			notes: data.notes || null,
+			buildingName: isStock ? "" : data.buildingName,
+			location: data.location?.trim() || null,
+			technicianName: data.technicianName?.trim() || null,
+		};
+
+		const created = await prismaClient.$transaction(async (tx) => {
+			const group = lines.length > 1 ? await tx.inventoryRequestGroup.create({ data: { employeeId: empId }, select: { id: true } }) : null;
+			const requests = [];
+			for (const line of lines) {
+				requests.push(
+					await tx.inventoryRequest.create({
+						data: { ...shared, inventoryId: line.itemId, quantity: line.quantity, groupId: group?.id ?? null },
+						select: { id: true },
+					}),
+				);
+			}
+			return { groupId: group?.id ?? null, requests };
+		});
+
+		for (const [i, line] of lines.entries()) {
+			const item = itemById.get(line.itemId)!;
+			await logActivity({
+				actorId: empId,
+				targetUserId: empId,
+				action: "INVENTORY_REQUEST_CREATE",
+				entityType: "InventoryRequest",
+				entityId: created.requests[i].id,
+				details: `${actor.name} requested ${line.quantity} ${unitLabel(item.unit)} of "${item.itemName}"${created.groupId ? ` (request group #${created.groupId}, ${lines.length} items)` : ""}`,
+			});
 		}
 
-		// Create the inventory request
-		const request = await prismaClient.inventoryRequest.create({
-			data: {
-				inventoryId: itemId,
-				employeeId: empId,
-				quantity: validatedData.quantity,
-				reason: validatedData.reason || null,
-				notes: validatedData.notes || null,
-				buildingName: isStock ? "" : validatedData.buildingName,
-				location: validatedData.location?.trim() || null,
-				technicianName: validatedData.technicianName?.trim() || null,
-			},
-			include: {
-				inventory: true,
-				employee: true,
-			},
-		});
-
-		await logActivity({
-			actorId: empId,
-			targetUserId: empId,
-			action: "INVENTORY_REQUEST_CREATE",
-			entityType: "InventoryRequest",
-			entityId: request.id,
-			details: `${request.employee.fullName} requested ${validatedData.quantity} ${unitLabel(item.unit)} of "${item.itemName}"`,
-		});
-
-		// Revalidate relevant paths
 		revalidatePath("/dashboard/employee/inventory");
 		revalidatePath("/dashboard/inventory_manager/employees/requests");
 		revalidatePath("/dashboard/admin/inventory/requests");
 
 		return {
 			success: true,
-			message: "Inventory request created successfully!",
-			requestId: request.id,
+			message: lines.length > 1 ? "Inventory request with several items created successfully!" : "Inventory request created successfully!",
+			requestId: created.requests[0].id,
+			groupId: created.groupId,
 		};
 	} catch (error) {
 		if (error instanceof z.ZodError) {
-			const fieldErrors = error.flatten().fieldErrors;
-			const errorMessages = Object.entries(fieldErrors)
-				.map(([field, messages]) => `${field}: ${messages?.join(", ")}`)
-				.join("; ");
-			return {
-				success: false,
-				message: `Validation error: ${errorMessages}`,
-			};
+			const first = error.issues[0];
+			return { success: false, message: first ? first.message : "Please check the form and try again." };
 		}
 
 		console.error("Error creating inventory request:", error);

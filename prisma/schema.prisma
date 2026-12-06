@@ -27,6 +27,7 @@ model User {
   workTimes WorkTimes[]
   complaintsAssigned Complaint[] @relation("AssignedComplaints")
   inventoryRequests InventoryRequest[]
+  inventoryRequestGroups InventoryRequestGroup[]
   inventoryTransactions InventoryTransaction[]
   approvedRequests InventoryRequest[] @relation("ApprovedRequests")
   employeeInventory EmployeeInventory[] @relation("EmployeeInventoryItems")
@@ -350,9 +351,11 @@ model InventoryRequest {
   technicianName    String? // who the items are for, when requested by the storekeeper
   approvedBy        Int?
   approvedAt        DateTime?
+  groupId           Int? // set when several items were requested together for one apartment; null = a single-item request
   createdAt         DateTime                  @default(now())
   updatedAt         DateTime                  @updatedAt
 
+  group             InventoryRequestGroup?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
   inventory         Inventory                 @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
   employee          User                      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   approver          User?                     @relation("ApprovedRequests", fields: [approvedBy], references: [id], onDelete: SetNull)
@@ -360,6 +363,21 @@ model InventoryRequest {
   @@index([employeeId])
   @@index([inventoryId])
   @@index([status])
+  @@index([groupId])
+}
+
+// One submission of several items for the same building/flat. The per-item InventoryRequest rows
+// (each with its own copy of building/location/technician/reason/notes) point here; approval and stock
+// logic stay per line. Status is derived from the lines, never stored.
+model InventoryRequestGroup {
+  id         Int      @id @default(autoincrement())
+  employeeId Int
+  createdAt  DateTime @default(now())
+
+  employee User             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  requests InventoryRequest[]
+
+  @@index([employeeId])
 }
 
 model EmployeeInventory {

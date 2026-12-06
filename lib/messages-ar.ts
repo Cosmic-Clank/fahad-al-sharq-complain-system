@@ -185,6 +185,12 @@ const MESSAGES_AR: Record<string, string> = {
 	"Inventory item created successfully!": "تم إنشاء صنف المخزون بنجاح!",
 	"Inventory item updated successfully!": "تم تحديث صنف المخزون بنجاح!",
 	"Inventory request created successfully!": "تم إنشاء طلب المخزون بنجاح!",
+	"Inventory request with several items created successfully!": "تم إنشاء طلب المخزون بعدة أصناف بنجاح!",
+	"The same item is listed more than once. Combine the quantities into one line.": "الصنف نفسه مذكور أكثر من مرة. اجمع الكميات في سطر واحد.",
+	"Please fix the items marked in red.": "يرجى تصحيح الأصناف المحددة باللون الأحمر.",
+	"Add at least one item": "أضف صنفاً واحداً على الأقل",
+	"Please check the form and try again.": "يرجى مراجعة النموذج والمحاولة مرة أخرى.",
+	"Not enough stock to approve this request. Nothing was approved.": "المخزون غير كافٍ للموافقة على هذا الطلب. لم تتم الموافقة على أي بند.",
 	"Only admins can create employees.": "يمكن للمسؤولين فقط إنشاء الموظفين.",
 	"Only admins can manage buildings.": "يمكن للمسؤولين فقط إدارة المباني.",
 	"Inventory request not found.": "طلب المخزون غير موجود.",
@@ -413,6 +419,11 @@ const ATTENDANCE_STATUS_AR: Record<string, string> = { present: "حاضر", late
 const ROLE_AR: Record<string, string> = { Employee: "الموظف", "Inventory Manager": "مدير المخزون", "HR Manager": "مدير الموارد البشرية" };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+	[/^Approved all (\d+) items of the request\.$/, (m) => `تمت الموافقة على جميع الأصناف (${m[1]}) في الطلب.`],
+	[/^Rejected all (\d+) items of the request\.$/, (m) => `تم رفض جميع الأصناف (${m[1]}) في الطلب.`],
+	[/^Not enough stock to approve: (.+). Nothing was approved. Approve the other items one by one, or reject these.$/, (m) => `المخزون غير كافٍ للموافقة: ${m[1].replace(/available/g, "المتوفر").replace(/requested/g, "المطلوب")}. لم تتم الموافقة على أي بند. وافق على بقية الأصناف واحداً تلو الآخر، أو ارفض هذه.`],
+	[/^Cannot request more than (.+) available$/, (m) => `لا يمكن طلب أكثر من ${m[1]} المتوفر`],
+	[/^A request can have at most (\d+) items$/, (m) => `يمكن أن يحتوي الطلب على ${m[1]} أصناف كحد أقصى`],
 	[/^Validation error: ([\s\S]+)$/, (m) => `خطأ في التحقق من البيانات: ${m[1].split("; ").map(translateAr).join("؛ ")}`],
 	[/^Error: ([\s\S]+)$/, (m) => `خطأ: ${translateAr(m[1])}`],
 	[/^You can upload a maximum of (\d+) images\.$/, (m) => `يمكنك رفع ${m[1]} صور كحد أقصى.`],

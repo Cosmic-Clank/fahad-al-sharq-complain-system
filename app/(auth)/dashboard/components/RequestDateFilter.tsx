@@ -14,6 +14,8 @@ export interface RequestCounts {
 	pending: number;
 	approved: number;
 	rejected: number;
+	/** Multi-item requests decided line by line (some approved, some rejected). */
+	partial?: number;
 	/** Item lines in the range, shown only when it differs from `requests` (grouped requests). */
 	lines?: number;
 }
@@ -94,8 +96,9 @@ export function RequestDateFilter({ counts }: { counts: RequestCounts }) {
 					<span className='text-yellow-700'>Pending <b>{counts.pending}</b></span>
 					<span className='text-green-700'>Approved <b>{counts.approved}</b></span>
 					<span className='text-red-700'>Rejected <b>{counts.rejected}</b></span>
+					{!!counts.partial && <span className='text-blue-700'>Partly approved <b>{counts.partial}</b></span>}
 					{counts.lines !== undefined && counts.lines !== counts.requests && (
-						<span className='text-gray-600'>Item lines <b>{counts.lines}</b></span>
+						<span className='text-gray-600'>Items in these requests <b>{counts.lines}</b></span>
 					)}
 				</div>
 			</div>

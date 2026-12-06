@@ -12,7 +12,112 @@ import { requestBuildingLabel, splitRejection } from "@/lib/inventory-requests";
 import { withRole } from "@/lib/page-guard";
 import { dubaiDateString } from "@/lib/dubai-time";
 import { isInRange, resolveRange } from "@/lib/request-date-range";
+import { buildRequestEntries, countEntries, entryStatus, STATUS_LABEL, STATUS_STYLE } from "@/lib/inventory-request-groups";
 import { RequestDateFilter } from "../../components/RequestDateFilter";
+
+type RequestRow = Awaited<ReturnType<typeof getEmployeeInventoryRequests>>[number];
+
+const statusColor = (status: string) => (STATUS_STYLE as Record<string, string>)[status] ?? "bg-gray-100 text-gray-800";
+
+function ItemThumb({ item }: { item: RequestRow["inventory"] }) {
+	return item.imageUrl ? (
+		<div className='relative h-14 w-14 overflow-hidden rounded border bg-white shrink-0'>
+			<Image src={item.imageUrl} alt={item.itemName} fill sizes='56px' className='object-cover' />
+		</div>
+	) : (
+		<Package className='h-5 w-5 text-primary flex-shrink-0 mt-1' />
+	);
+}
+
+/** A request with a single item. */
+function SingleRequestCard({ request }: { request: RequestRow }) {
+	const { notes, rejection } = splitRejection(request.notes);
+	return (
+		<Card className='p-6'>
+			<div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
+				{/* Left Column */}
+				<div className='space-y-2'>
+					<div className='flex items-start gap-3'>
+						<ItemThumb item={request.inventory} />
+						<div>
+							<h3 className='font-semibold text-lg'>{request.inventory.itemName}</h3>
+							{request.inventory.itemCode && <p className='text-sm text-gray-500'>{request.inventory.itemCode}</p>}
+						</div>
+					</div>
+					<div className='space-y-1 text-sm ml-7'>
+						<p><span className='font-medium'>Quantity Requested:</span> {formatQty(request.quantity, request.inventory.unit)}</p>
+						{requestBuildingLabel(request) && <p><span className='font-medium'>Building:</span> {requestBuildingLabel(request)}</p>}
+						{request.reason && <p><span className='font-medium'>Reason:</span> {request.reason}</p>}
+						{notes && <p><span className='font-medium'>Notes:</span> {notes}</p>}
+						{rejection && <p className='text-red-700'><span className='font-medium'>Rejection reason:</span> {rejection}</p>}
+					</div>
+				</div>
+
+				{/* Right Column */}
+				<div className='space-y-3'>
+					<div>
+						<p className='text-sm font-medium text-gray-600'>Status</p>
+						<Badge className={`${statusColor(request.status)} mt-1`}>{request.status}</Badge>
+					</div>
+					<div>
+						<p className='text-sm font-medium text-gray-600'>Created</p>
+						<p className='text-sm'>{dubaiDateString(new Date(request.createdAt))}</p>
+					</div>
+					{request.approvedAt && (
+						<div>
+							<p className='text-sm font-medium text-gray-600'>{request.status === "REJECTED" ? "Rejected By" : "Approved By"}</p>
+							<p className='text-sm'>{request.approver?.fullName}</p>
+						</div>
+					)}
+				</div>
+			</div>
+		</Card>
+	);
+}
+
+/** Several items requested together for one apartment: one card, one row per item. */
+function GroupRequestCard({ lines, groupId }: { lines: RequestRow[]; groupId: number }) {
+	const first = lines[0];
+	const status = entryStatus(lines);
+	const { notes } = splitRejection(first.notes);
+	return (
+		<Card className='p-6 space-y-3' data-testid='my-request-group'>
+			<div className='flex flex-wrap items-start justify-between gap-2'>
+				<div className='space-y-1 text-sm'>
+					<h3 className='font-semibold text-lg flex items-center gap-2'>
+						<Package className='h-5 w-5 text-primary' />
+						{lines.length} items{requestBuildingLabel(first) ? ` · ${requestBuildingLabel(first)}` : ""}
+					</h3>
+					{first.technicianName && <p><span className='font-medium'>For:</span> {first.technicianName}</p>}
+					{first.reason && <p><span className='font-medium'>Reason:</span> {first.reason}</p>}
+					{notes && <p><span className='font-medium'>Notes:</span> {notes}</p>}
+					<p className='text-xs text-gray-500'>Created {dubaiDateString(new Date(first.createdAt))} · request group #{groupId}</p>
+				</div>
+				<Badge className={STATUS_STYLE[status]}>{STATUS_LABEL[status]}</Badge>
+			</div>
+			<div className='divide-y rounded border'>
+				{lines.map((line) => {
+					const { rejection } = splitRejection(line.notes);
+					return (
+						<div key={line.id} className='flex flex-wrap items-center gap-3 p-3'>
+							<ItemThumb item={line.inventory} />
+							<div className='min-w-[10rem] flex-1'>
+								<p className='font-medium'>{line.inventory.itemName}</p>
+								{line.inventory.itemCode && <p className='text-xs text-gray-500'>{line.inventory.itemCode}</p>}
+							</div>
+							<p className='text-sm'>{formatQty(line.quantity, line.inventory.unit)}</p>
+							<div className='text-xs space-y-1 min-w-[8rem]'>
+								<Badge className={statusColor(line.status)}>{line.status}</Badge>
+								{line.approvedAt && line.approver && <p className='text-gray-500'>{line.approver.fullName}</p>}
+								{rejection && <p className='text-red-700'>Rejection reason: {rejection}</p>}
+							</div>
+						</div>
+					);
+				})}
+			</div>
+		</Card>
+	);
+}
 
 async function page({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
 	const sp = await searchParams;
@@ -24,23 +129,11 @@ async function page({ searchParams }: { searchParams: Promise<{ range?: string; 
 	}
 
 	const allRequests = await getEmployeeInventoryRequests(employeeId);
-	// Date range (Dubai days) from the URL; counts cover the whole range
+	// Date range (Dubai days) from the URL. Several items requested together for one apartment
+	// form one request; the range and the counts apply to those.
 	const range = resolveRange(sp);
-	const requests = allRequests.filter((r) => isInRange(r.createdAt, range));
-	const countOf = (status: string) => requests.filter((r) => r.status === status).length;
-
-	const getStatusColor = (status: string) => {
-		switch (status) {
-			case "PENDING":
-				return "bg-yellow-100 text-yellow-800";
-			case "APPROVED":
-				return "bg-green-100 text-green-800";
-			case "REJECTED":
-				return "bg-red-100 text-red-800";
-			default:
-				return "bg-gray-100 text-gray-800";
-		}
-	};
+	const entries = buildRequestEntries(allRequests).filter((e) => isInRange(e.createdAt, range));
+	const counts = countEntries(entries);
 
 	return (
 		<div className='p-4 space-y-4'>
@@ -61,9 +154,7 @@ async function page({ searchParams }: { searchParams: Promise<{ range?: string; 
 				<p className='text-gray-600'>View and manage your inventory requests</p>
 			</div>
 
-			{allRequests.length > 0 && (
-				<RequestDateFilter counts={{ requests: requests.length, pending: countOf("PENDING"), approved: countOf("APPROVED"), rejected: countOf("REJECTED") }} />
-			)}
+			{allRequests.length > 0 && <RequestDateFilter counts={counts} />}
 
 			{/* Request List */}
 			{allRequests.length === 0 ? (
@@ -77,76 +168,20 @@ async function page({ searchParams }: { searchParams: Promise<{ range?: string; 
 						</Button>
 					</Link>
 				</Card>
-			) : requests.length === 0 ? (
+			) : entries.length === 0 ? (
 				<Card className='p-8 text-center'>
 					<Package className="h-12 w-12 text-gray-300 mx-auto mb-4" />
 					<p className='text-gray-500'>No requests in this period</p>
 				</Card>
 			) : (
 				<div className='space-y-3'>
-					{requests.map((request: any) => (
-						<Card key={request.id} className='p-6'>
-							<div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-								{/* Left Column */}
-								<div className='space-y-2'>
-									<div className='flex items-start gap-3'>
-										{request.inventory.imageUrl ? (
-											<div className='relative h-14 w-14 overflow-hidden rounded border bg-white'>
-												<Image
-													src={request.inventory.imageUrl}
-													alt={request.inventory.itemName}
-													fill
-													sizes='56px'
-													className='object-cover'
-												/>
-											</div>
-										) : (
-											<Package className='h-5 w-5 text-primary flex-shrink-0 mt-1' />
-										)}
-										<div>
-											<h3 className='font-semibold text-lg'>{request.inventory.itemName}</h3>
-											{request.inventory.itemCode && (
-												<p className='text-sm text-gray-500'>{request.inventory.itemCode}</p>
-											)}
-										</div>
-									</div>
-									<div className='space-y-1 text-sm ml-7'>
-										<p><span className='font-medium'>Quantity Requested:</span> {formatQty(request.quantity, request.inventory.unit)}</p>
-										{requestBuildingLabel(request) && (
-											<p><span className='font-medium'>Building:</span> {requestBuildingLabel(request)}</p>
-										)}
-										{request.reason && <p><span className='font-medium'>Reason:</span> {request.reason}</p>}
-										{splitRejection(request.notes).notes && (
-											<p><span className='font-medium'>Notes:</span> {splitRejection(request.notes).notes}</p>
-										)}
-										{splitRejection(request.notes).rejection && (
-											<p className='text-red-700'><span className='font-medium'>Rejection reason:</span> {splitRejection(request.notes).rejection}</p>
-										)}
-									</div>
-								</div>
-
-								{/* Right Column */}
-								<div className='space-y-3'>
-									<div>
-										<p className='text-sm font-medium text-gray-600'>Status</p>
-										<Badge className={`${getStatusColor(request.status)} mt-1`}>
-											{request.status}
-										</Badge>
-									</div>
-									<div>
-										<p className='text-sm font-medium text-gray-600'>Created</p>
-										<p className='text-sm'>{dubaiDateString(new Date(request.createdAt))}</p>
-									</div>
-									{request.approvedAt && (
-										<div>
-											<p className='text-sm font-medium text-gray-600'>{request.status === "REJECTED" ? "Rejected By" : "Approved By"}</p>
-											<p className='text-sm'>{request.approver?.fullName}</p>
-										</div>
-									)}
-								</div>
-							</div>
-						</Card>
-					))}
+					{entries.map((entry) =>
+						entry.groupId === null ? (
+							<SingleRequestCard key={entry.key} request={entry.lines[0]} />
+						) : (
+							<GroupRequestCard key={entry.key} lines={entry.lines} groupId={entry.groupId} />
+						),
+					)}
 				</div>
 			)}
 		</div>

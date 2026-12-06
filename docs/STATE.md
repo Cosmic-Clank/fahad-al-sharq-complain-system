@@ -14,7 +14,7 @@ _Last updated: 2026-12-06_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261206210000_add_item_groups`.
+  `20261206270000_add_inventory_request_groups`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -23,6 +23,25 @@ _Last updated: 2026-12-06_
 
 ## Recently shipped (newest first)
 
+- 2026-12-06 — **Inventory requests: date filter + several items per request** (admin, inventory
+  manager, technician; branch `claude/inventory-requests-6f8e81`). (1) Every request list has a date filter —
+  Today / Yesterday / This week (Mon–Sun) / This month / custom range or single day, in Dubai days, kept in the
+  URL — with a big request count and counts per status. (2) The technician form takes building/flat once and any
+  number of item lines; 2+ lines form an `InventoryRequestGroup` of per-item `InventoryRequest` rows (1 line =
+  plain request, as before). Approvers see one card per group: approve/reject the whole group (**all-or-nothing**;
+  a short item blocks it and is named) or individual lines; a group decided line by line becomes "Partly
+  approved". Migration `20261206270000_add_inventory_request_groups` is applied to production (1 table, 1
+  nullable column). Tested as admin (browser) with temporary items/requests made as the technician account by a
+  scratch script with the login stubbed (all since deleted, incl. their audit-log rows and 3 low-stock
+  notifications): date presets and custom/single/reversed/invalid ranges against the real list (counts checked
+  independently per Dubai day); 3-line request, group approve (stock, technician stock, transactions, one
+  low-stock notification per recipient), group reject with reason, line reject + line approve + "approve
+  remaining" → partly approved, a short line blocking a group approve (nothing changed), two approvers racing
+  (one wins), validation refusals (duplicate item, over stock, fractional pieces, empty, 31 lines, bad
+  building), an old single request approved through the unchanged card, the technician's own list and the
+  Usage by Building report (+ Excel/PDF export) with grouped rows. Not checked: the form submitted by an actual
+  EMPLOYEE login (no password; only its client-side behaviour as admin, where the action refuses), the
+  inventory-manager page opened as `INVENTORY_MANAGER`, Arabic display (dictionary entries checked by script).
 - 2026-12-06 — **Stock adjustments + full item edit** (admin + inventory manager, on branch
   `claude/inventory-adjustment-8e8491`): "Adjust stock" button on All Items
   and the item page (counted quantity, required reason, date not in the future, shows system → counted
@@ -112,6 +131,6 @@ _Last updated: 2026-12-06_
 ## Next up
 
 - Client fills in minimum levels (Low Stock → Set minimums).
-- Next inventory request from the client's list (#3 onward).
+- Next inventory request from the client's list (the orchestrating session knows the numbering).
 - Decide which existing events should also notify (new inventory request,
   leave requests, request approved/rejected, …).

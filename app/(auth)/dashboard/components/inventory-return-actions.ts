@@ -120,7 +120,7 @@ async function moveReturnStock(
 }
 
 /** "4 m of Cable accepted (the rest stays in your stock)" per item, for the technician's notification. */
-function acceptedSummary(items: { quantity: number; inventory: { itemName: string; unit: string } }[], accepted: Map<number, number>, inventoryIdOf: (i: any) => number): string {
+function acceptedSummary<T extends { quantity: number; inventory: { itemName: string; unit: string } }>(items: T[], accepted: Map<number, number>, inventoryIdOf: (i: T) => number): string {
 	const parts = items.map((i) => {
 		const got = accepted.get(inventoryIdOf(i)) ?? 0;
 		return `${formatQty(got, i.inventory.unit)} of ${i.inventory.itemName}${got < i.quantity - QTY_EPSILON ? ` (of ${formatQty(i.quantity, i.inventory.unit)} handed back)` : ""}`;

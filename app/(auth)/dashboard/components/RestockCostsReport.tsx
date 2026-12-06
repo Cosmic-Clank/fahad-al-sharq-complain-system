@@ -7,6 +7,7 @@ import { ExternalLink, Receipt } from "lucide-react";
 import DownloadPdfButton from "@/app/(auth)/dashboard/admin/hr/components/DownloadPdfButton";
 import { exportRestockCostsXlsx, getRestockCostReport, getVoidedRestocks, type RestockCostFilters, type RestockCostRow } from "./restock-cost-actions";
 import RestockEditButtons from "./RestockEditButtons";
+import InventoryExportButtons from "./InventoryExportButtons";
 import { formatQty } from "@/lib/inventory-units";
 import { currentMonthDubai, daysInMonth, monthLabel } from "@/lib/hr-dates";
 import { inventoryBasePath } from "@/lib/inventory-paths";
@@ -80,8 +81,9 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 							All time
 						</Link>
 					</div>
-					<div className='ml-auto'>
-						<DownloadPdfButton getPdf={exportRestockCostsXlsx.bind(null, filters)} label='Export Excel' />
+					<div className='ml-auto flex flex-wrap gap-2'>
+						<InventoryExportButtons pdfOnly request={{ kind: "restock-costs", from: filters.from, to: filters.to }} />
+						<DownloadPdfButton getPdf={exportRestockCostsXlsx.bind(null, filters)} label='Download Excel' />
 					</div>
 				</form>
 			</Card>

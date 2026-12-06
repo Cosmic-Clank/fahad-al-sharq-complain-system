@@ -329,6 +329,28 @@ INVENTORY_MANAGER, "Purchase Returns" in both sidebars):
   day, never later than now). The Excel has a "Type" column and a note line with the amount deducted. The PO PDF shows "Returned to supplier: x of y
   received" under a line that has returns.
 - List page: date range (`?from&to`, filters on `returnDate`), count and Credited / Net / VAT cards (voided ones are listed, marked, and excluded).
+### List downloads (PDF / Excel)
+
+One shared path for "this list as a file" (`Download PDF` / `Download Excel` next to a list's filters):
+
+- `lib/table-export.ts` — the shared helper (server only). A list is described as an `ExportTable` (title, filter lines,
+  columns with weight / align / `money`, rows of plain values); `tableToXlsxBase64` and `tableToPdfBase64` render it. Excel: title,
+  filter lines, generated-at (Dubai), frozen header, autofilter, real numbers for money columns (`#,##0.00`), Arabic as is. PDF
+  (pdf-lib, Helvetica): wrapped cells (max 4 lines, then "..."), header row repeated on every page, "Page x of y", landscape for wide
+  tables. Helvetica cannot draw Arabic: each run of undrawable characters becomes one "?" and the PDF footer says so — the Excel file
+  has the full text. Add a list by writing one builder in `lib/inventory-export-tables.ts` + one `kind` in `lib/inventory-export.ts`.
+- `lib/inventory-export.ts` (client-safe) — Zod schema of the request (`kind` + page filters + `format`), messages, caps.
+  `lib/inventory-export-tables.ts` — one builder per list: filters → `ExportTable`. Pages that filter in the browser (All Items search /
+  group, Requests / Returns status tab + date range) are filtered again on the server with the **same** helpers (`matchesItemSearch`,
+  `descendantIds`, `resolveRange`/`isInRange`, `buildRequestEntries`), so the file holds every matching row, not just the visible page.
+- `exportInventoryList(input)` in `dashboard/components/inventory-export-actions.ts` — `requireRole(["ADMIN","INVENTORY_MANAGER"])`, Zod
+  parse (dates must be real calendar days), builder, then file. Returns the existing `PdfResult` (base64 + mime) that
+  `DownloadPdfButton` downloads. `InventoryExportButtons` is the two-button client component; give it the page's current filters.
+- Limits: Excel ≤ 20,000 rows, PDF ≤ 5,000 rows (a 5,000-row PDF takes ~15 s to build and is ~1.2 MB); over the limit the user gets a
+  message ("use Excel / narrow the filters"). Nothing is streamed — the file comes back in the action response (Vercel's 4.5 MB limit is
+  far above these sizes).
+- Covered: All Items, Low Stock (low tab), Transactions (type filter), Requests, Returns, Purchase Orders (status + supplier), Restock Costs
+  PDF (its Excel is the older `exportRestockCostsXlsx`). Usage report already had both. Not covered: Suppliers, "Set minimums" tab, item groups.
 
 ## HR
 

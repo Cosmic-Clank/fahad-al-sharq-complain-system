@@ -11,6 +11,7 @@ import { RequestDateFilter, useRequestDateRange } from "./RequestDateFilter";
 import { isInRange } from "@/lib/request-date-range";
 import { RequestGroupCard } from "./RequestGroupCard";
 import { buildRequestEntries, countEntries } from "@/lib/inventory-request-groups";
+import InventoryExportButtons from "./InventoryExportButtons";
 
 interface RequestFilterClientProps {
 	allRequests: any[];
@@ -51,7 +52,7 @@ export function RequestFilterClient({ allRequests, approverId }: RequestFilterCl
 			<RequestDateFilter counts={counts} />
 
 			{/* Filter Buttons */}
-			<div className='flex gap-2 flex-wrap'>
+			<div className='flex gap-2 flex-wrap items-center'>
 				{filterButtons.map((btn) => {
 					const Icon = btn.icon;
 					return (
@@ -69,6 +70,9 @@ export function RequestFilterClient({ allRequests, approverId }: RequestFilterCl
 						</Button>
 					);
 				})}
+				<div className='ml-auto'>
+					<InventoryExportButtons request={{ kind: "requests", status: selectedFilter as "ALL" | "PENDING" | "APPROVED" | "REJECTED" | "PARTIAL", range: range.key, from: range.key === "custom" ? (range.from ?? undefined) : undefined, to: range.key === "custom" ? (range.to ?? undefined) : undefined }} />
+				</div>
 			</div>
 
 			{/* Requests List */}

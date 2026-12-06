@@ -7,6 +7,7 @@ import { inventoryBasePath } from "@/lib/inventory-paths";
 import { getLowStockRows, getMinimumRows } from "./low-stock-actions";
 import LowStockTable from "./LowStockTable";
 import MinimumStockTable from "./MinimumStockTable";
+import InventoryExportButtons from "./InventoryExportButtons";
 
 export type LowStockTab = "low" | "minimums";
 
@@ -49,6 +50,11 @@ export default async function LowStockPage({ role, tab }: { role: "admin" | "inv
 					className={cn("rounded-full border px-3 py-1 text-sm", tab === "minimums" ? "bg-primary text-primary-foreground border-primary" : "bg-white hover:bg-gray-50")}>
 					Set minimums
 				</Link>
+				{tab === "low" && (
+					<div className='ml-auto'>
+						<InventoryExportButtons request={{ kind: "low-stock" }} />
+					</div>
+				)}
 			</div>
 
 			{tab === "low" ? <LowStockTable rows={low} role={role} /> : <MinimumStockTable rows={all ?? []} />}

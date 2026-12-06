@@ -122,6 +122,11 @@ const MESSAGES_AR: Record<string, string> = {
 	"Invalid file. Max size is 5MB, supported types are JPEG, PNG.": "ملف غير صالح. الحد الأقصى للحجم 5 ميجابايت، والأنواع المدعومة هي JPEG و PNG.",
 	"Failed to generate PDF. Check server logs.": "فشل إنشاء ملف PDF. يرجى مراجعة سجلات الخادم.",
 	"Failed to generate the PDF. Please try again.": "فشل إنشاء ملف PDF. يرجى المحاولة مرة أخرى.",
+	"Not authorized to export this list.": "غير مصرح لك بتصدير هذه القائمة.",
+	"These filters can't be exported. Reload the page and try again.": "لا يمكن تصدير هذه التصفية. أعد تحميل الصفحة وحاول مرة أخرى.",
+	"Failed to export the list. Please try again.": "فشل تصدير القائمة. يرجى المحاولة مرة أخرى.",
+	"Too many rows for a PDF (the limit is 5000). Use Download Excel, or narrow the filters.": "عدد الصفوف كبير جداً لملف PDF (الحد الأقصى 5000). استخدم تنزيل Excel أو قلّل نطاق التصفية.",
+	"Too many rows to export (the limit is 20000). Narrow the filters.": "عدد الصفوف كبير جداً للتصدير (الحد الأقصى 20000). قلّل نطاق التصفية.",
 	"Failed to fetch buildings": "فشل جلب المباني",
 
 	// ── Complaint evidence (photos + video) ──

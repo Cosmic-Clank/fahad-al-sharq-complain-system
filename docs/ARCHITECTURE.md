@@ -160,6 +160,12 @@ opened from All Items and the item page):
   aren't counted there. Older "Manual adjustment via edit" rows are plain ADD/REMOVE.
 - Transactions page filters by `?type=`; item names are not unique (never were).
 
+**Item search** (`lib/item-search.ts` + `components/ItemSearchBox.tsx`): `?q=` is parsed with Zod (`parseItemSearch`:
+trimmed, max 100) on the server page and passed to the table as `initialQuery`; filtering is client-side with
+`matchesItemSearch` (every word must appear in name or code, case-insensitive; a "-" placeholder code is ignored). The
+table writes `q`/`group` back with `history.replaceState` (no refetch). Reuse `ItemSearchBox` + `matchesItemSearch`
+for any new item list.
+
 **Item groups** (`lib/item-groups.ts` = tree helpers + messages, client-safe; actions in
 `dashboard/components/item-group-actions.ts`; page `…/groups` for ADMIN and INVENTORY_MANAGER
 via `ItemGroupsPage` → `ItemGroupsClient`; `GroupSelect.tsx` = tree-aware picker):

@@ -126,7 +126,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 									<TableCell>
 										<Badge variant={getTypeBadgeVariant(txn.transactionType)}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType}</Badge>
 									</TableCell>
-									<TableCell className='font-medium'>
+									<TableCell className={txn.voidedAt ? "font-medium line-through text-gray-400" : "font-medium"}>
 										{getSignedQty(txn.transactionType, txn.quantity, txn.inventory?.unit)}
 									</TableCell>
 									<TableCell>
@@ -142,6 +142,18 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 											)}
 										</TableCell>
 										<TableCell className='text-sm text-gray-500'>
+											{txn.voidedAt && (
+												<div className='text-xs text-red-700'>
+													Voided {formatDubaiDateTime(txn.voidedAt)} by {txn.voidedByName ?? "—"}
+													{txn.voidReason ? ` — ${txn.voidReason}` : ""}
+												</div>
+											)}
+											{txn.editedAt && !txn.voidedAt && (
+												<div className='text-xs text-amber-700'>
+													Corrected {formatDubaiDateTime(txn.editedAt)} by {txn.editedByName ?? "—"}
+													{txn.originalQuantity !== null ? ` (quantity was ${formatQty(txn.originalQuantity, txn.inventory?.unit)})` : ""}
+												</div>
+											)}
 											{txn.transactionType === "ADJUST" ? (
 												<div className='space-y-0.5'>
 													{txn.quantityBefore !== null && txn.quantityAfter !== null && (

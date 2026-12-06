@@ -169,6 +169,34 @@ via `ItemGroupsPage` → `ItemGroupsClient`; `GroupSelect.tsx` = tree-aware pick
 - All Items filters client-side (all items are loaded anyway): a group includes its
   subgroups; `?group=<id>` / `?group=none` set the initial filter (the tree page links there).
 
+**Admin corrections of warehouse records** (`lib/warehouse-edit.ts` = shared Zod rules, messages, date helpers;
+actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButtons.tsx` (Restock Costs rows),
+`DeliveryEditButtons.tsx` (PO deliveries); PO-after-delivery edit is `updateAfterDelivery` in `purchase-order-actions.ts`):
+- **ADMIN only** (`requireRole(["ADMIN"])`); the inventory manager records restocks/deliveries and edits drafts/ordered
+  orders but can't change them afterwards. Restock Costs shows Edit/Void only to `role === "admin"`.
+- A restock = an `ADD` `InventoryTransaction` whose notes aren't the opening-stock/old-edit notes. It is **corrected in
+  place** (so Restock Costs, PO totals and history show the new numbers): `editedAt/editedByName`, the first quantity
+  recorded in `originalQuantity`, free-text `supplierName` (non-PO restocks; PO deliveries use the PO's supplier),
+  date = `createdAt` moved to the chosen Dubai day keeping the time of day. Every old → new value goes to the activity
+  log (`RESTOCK_EDIT`, `PO_DELIVERY_EDIT`). No `ADJUST` row is written for these.
+- **Void** (`voidedAt/voidedByName/voidReason`): the row stays but is excluded from Restock Costs, Excel and PO received
+  cost (listed in a "Voided restocks" card); its stock is taken back. Every report/query of restocks must filter
+  `voidedAt: null`.
+- Stock moves by the difference inside one interactive transaction: the row is claimed with a conditional `updateMany`
+  (`id`, not voided, quantity = what the admin saw → "changed meanwhile" otherwise), then `moveStock` does a conditional
+  `updateMany` (`quantity >= take`) and refuses with a "would make the stock negative" message. `checkLowStock` runs after.
+- **PO deliveries**: one delivery = the ADD rows of one PO sharing the same `billPath`. `updatePurchaseOrderDelivery`
+  locks the PO row, edits all lines (date/note/bill apply to the whole delivery; quantity 0 voids a line), updates
+  `PurchaseOrderItem.quantityReceived` by the same deltas (never above the ordered quantity) and re-derives the status with
+  `derivePoStatus` (nothing left → Ordered, or Cancelled for a Closed order; a Closed order stays Closed; else Partly
+  received / Received). `voidPurchaseOrderDelivery` voids all lines. A restock that is a PO delivery is edited on the PO page
+  (the Restock Costs row links there).
+- **Bills**: a replaced bill is uploaded first and the old file deleted only after the save and only if no row refers to it any
+  more (voided rows keep theirs).
+- **PO edit after delivery** (`updatePurchaseOrder` → `updateAfterDelivery`, admin only, statuses Partly received / Received /
+  Closed / Cancelled): supplier, expected date, notes, prices always; quantities not below what was received; no removing items
+  with deliveries; new items only while the order is not Closed/Cancelled; status re-derived (e.g. Received → Partly received).
+
 **Request groups and date filter** (`lib/inventory-request-groups.ts`, `lib/inventory-request-schema.ts`,
 `lib/request-date-range.ts`; UI `RequestInventoryForm.tsx`, `RequestGroupCard.tsx`, `RequestDateFilter.tsx`,
 `RequestFilterClient.tsx`, employee page `employee/inventory/page.tsx`):

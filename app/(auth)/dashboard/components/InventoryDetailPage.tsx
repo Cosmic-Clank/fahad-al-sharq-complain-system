@@ -66,6 +66,10 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 			reason: txn.reason || "",
 			adjustmentDate: txn.adjustmentDate || "",
 			recordedByName: txn.recordedByName || "",
+			voided: !!txn.voidedAt,
+			voidReason: txn.voidReason || "",
+			originalQuantity: txn.originalQuantity,
+			editedNote: txn.editedAt ? `corrected ${formatDubaiDateTime(txn.editedAt)} by ${txn.editedByName ?? "—"}` : "",
 		})),
 	};
 

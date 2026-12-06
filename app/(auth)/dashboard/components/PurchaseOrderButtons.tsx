@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import DownloadPdfButton from "@/app/(auth)/dashboard/admin/hr/components/DownloadPdfButton";
-import { canEditPurchaseOrder, type PurchaseOrderStatus } from "@/lib/purchase-orders";
+import { ADMIN_ONLY_EDIT_STATUSES, canEditPurchaseOrder, type PurchaseOrderStatus } from "@/lib/purchase-orders";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { cancelPurchaseOrder, closePurchaseOrder, deletePurchaseOrder, markPurchaseOrderOrdered } from "./purchase-order-actions";
 import { exportPurchaseOrderPdf } from "./purchase-order-pdf-actions";
@@ -35,7 +35,7 @@ export default function PurchaseOrderButtons({ id, number, status, role }: { id:
 	return (
 		<div className='flex flex-wrap gap-2'>
 			<DownloadPdfButton getPdf={exportPurchaseOrderPdf.bind(null, id)} label='Download PDF' />
-			{canEditPurchaseOrder(status) && (
+			{(canEditPurchaseOrder(status) || (role === "admin" && ADMIN_ONLY_EDIT_STATUSES.includes(status))) && (
 				<Button asChild size='sm' variant='outline' className='gap-1'>
 					<Link href={`${base}/${id}/edit`}>
 						<Pencil className='h-3.5 w-3.5' />

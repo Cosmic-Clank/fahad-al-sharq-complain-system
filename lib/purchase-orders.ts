@@ -5,6 +5,8 @@
 // adds the stock and records its cost + bill, exactly like a restock.
 // CLOSED = part was delivered and the rest is not coming; CANCELLED = nothing was delivered.
 
+import { QTY_EPSILON } from "./inventory-units";
+
 export type PurchaseOrderStatus = "DRAFT" | "ORDERED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED" | "CANCELLED";
 
 export const PO_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
@@ -111,3 +113,22 @@ export const SUPPLIER_MESSAGES = {
 	deactivated: "Supplier deactivated.",
 	reactivated: "Supplier reactivated.",
 } as const;
+
+/** Orders whose deliveries an admin may correct or void. */
+export const DELIVERY_EDITABLE_STATUSES: PurchaseOrderStatus[] = ["PARTIALLY_RECEIVED", "RECEIVED", "CLOSED"];
+
+/** Statuses an admin can still edit after the inventory manager's window (DRAFT/ORDERED) has passed. */
+export const ADMIN_ONLY_EDIT_STATUSES: PurchaseOrderStatus[] = ["PARTIALLY_RECEIVED", "RECEIVED", "CLOSED", "CANCELLED"];
+
+/**
+ * The status an order should have after its lines or deliveries were corrected.
+ * Nothing delivered any more: Partly received / Received go back to Ordered, Closed becomes Cancelled.
+ * A Closed order stays Closed while something is still delivered (the rest is not coming).
+ */
+export function derivePoStatus(current: PurchaseOrderStatus, lines: { quantity: number; quantityReceived: number }[], epsilon = QTY_EPSILON): PurchaseOrderStatus {
+	if (current === "DRAFT" || current === "CANCELLED") return current;
+	const received = lines.reduce((s, l) => s + l.quantityReceived, 0);
+	if (received <= epsilon) return current === "CLOSED" ? "CANCELLED" : "ORDERED";
+	if (current === "CLOSED") return "CLOSED";
+	return lines.every((l) => l.quantityReceived >= l.quantity - epsilon) ? "RECEIVED" : "PARTIALLY_RECEIVED";
+}

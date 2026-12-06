@@ -253,6 +253,16 @@ model InventoryTransaction {
   reason            String?
   /// Dubai calendar day the count refers to, "YYYY-MM-DD" (createdAt = when it was saved)
   adjustmentDate    String?
+  /// Restocks the admin corrected later: who/when, and the quantity first recorded (set on the first quantity correction)
+  editedAt          DateTime?
+  editedByName      String?
+  originalQuantity  Float?
+  /// Free-text supplier of a restock made without a purchase order (PO deliveries use the PO's supplier)
+  supplierName      String?
+  /// A restock the admin voided: its stock was taken back out and it no longer counts in Restock Costs / PO totals
+  voidedAt          DateTime?
+  voidedByName      String?
+  voidReason        String?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 

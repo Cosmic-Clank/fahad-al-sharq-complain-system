@@ -17,6 +17,7 @@ import { ItemsCombobox } from "@/components/ItemsCombobox";
 import { formatQty, isValidQtyForUnit, qtyStep, unitLabel } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { MAX_PO_LINES, PO_MESSAGES } from "@/lib/purchase-orders";
+import { WAREHOUSE_EDIT_MESSAGES } from "@/lib/warehouse-edit";
 import { createPurchaseOrder, updatePurchaseOrder, type PoInput } from "./purchase-order-actions";
 import { SupplierDialog } from "./SuppliersClient";
 
@@ -33,7 +34,8 @@ export interface PoFormInitial {
 	supplierId: string;
 	expectedDate: string;
 	notes: string;
-	lines: { inventoryId: string; quantity: string; unitPrice: string }[];
+	/** `received` > 0 only when an admin edits an order that already had deliveries */
+	lines: { inventoryId: string; quantity: string; unitPrice: string; received?: number }[];
 }
 
 interface Line {
@@ -41,6 +43,8 @@ interface Line {
 	inventoryId: string;
 	quantity: string;
 	unitPrice: string;
+	/** Already delivered: the item can't be removed or changed and the quantity can't go below this */
+	received: number;
 }
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -52,6 +56,7 @@ export default function PurchaseOrderForm({
 	suppliers: initialSuppliers,
 	items,
 	initial,
+	afterDelivery,
 }: {
 	role: "admin" | "inventory_manager";
 	/** Set when editing an existing order */
@@ -60,18 +65,20 @@ export default function PurchaseOrderForm({
 	suppliers: { id: number; name: string; isActive: boolean }[];
 	items: PoFormItemOption[];
 	initial?: PoFormInitial;
+	/** Admin editing an order that already had deliveries (or is closed / cancelled). `frozenLines`: only prices, supplier, dates and notes may change */
+	afterDelivery?: { frozenLines: boolean };
 }) {
 	const router = useRouter();
 	const base = `${inventoryBasePath(role)}/purchase-orders`;
 	const nextKey = React.useRef(1);
-	const newLine = (inventoryId = "", unitPrice = ""): Line => ({ key: nextKey.current++, inventoryId, quantity: "1", unitPrice });
+	const newLine = (inventoryId = "", unitPrice = ""): Line => ({ key: nextKey.current++, inventoryId, quantity: "1", unitPrice, received: 0 });
 
 	const [suppliers, setSuppliers] = React.useState(initialSuppliers);
 	const [supplierId, setSupplierId] = React.useState(initial?.supplierId ?? "");
 	const [expectedDate, setExpectedDate] = React.useState(initial?.expectedDate ?? "");
 	const [notes, setNotes] = React.useState(initial?.notes ?? "");
 	const [lines, setLines] = React.useState<Line[]>(() =>
-		initial?.lines.length ? initial.lines.map((l) => ({ key: nextKey.current++, ...l })) : [{ key: nextKey.current++, inventoryId: "", quantity: "1", unitPrice: "" }]
+		initial?.lines.length ? initial.lines.map((l) => ({ key: nextKey.current++, ...l, received: l.received ?? 0 })) : [{ key: nextKey.current++, inventoryId: "", quantity: "1", unitPrice: "", received: 0 }]
 	);
 	const [addingSupplier, setAddingSupplier] = React.useState(false);
 	const [saving, setSaving] = React.useState(false);
@@ -111,6 +118,7 @@ export default function PurchaseOrderForm({
 			const quantity = Number(l.quantity);
 			if (!Number.isFinite(quantity) || quantity <= 0) return setError(PO_MESSAGES.quantityInvalid);
 			if (item && !isValidQtyForUnit(quantity, item.unit)) return setError(PO_MESSAGES.quantityWhole);
+			if (l.received > 0 && quantity < l.received) return setError(WAREHOUSE_EDIT_MESSAGES.poReceivedLine);
 			let unitPrice: number | null = null;
 			if (l.unitPrice.trim() !== "") {
 				unitPrice = Number(l.unitPrice);
@@ -149,7 +157,13 @@ export default function PurchaseOrderForm({
 					<h1 className='text-2xl font-bold'>{poId ? `Edit ${poNumberLabel ?? "Purchase Order"}` : "New Purchase Order"}</h1>
 				</div>
 				<p className='text-gray-600 mt-1'>
-					{poId ? "Change the supplier, items or dates. Not possible once anything has been delivered." : "It is saved as a draft. Mark it as ordered once you have sent it to the supplier."}
+					{poId
+						? afterDelivery
+							? afterDelivery.frozenLines
+								? "This order is closed or cancelled: only the supplier, dates, notes and prices can change."
+								: "This order already had deliveries. You can change the supplier, dates, notes, prices and quantities (never below what was delivered) and add items. Delivered items can't be removed."
+							: "Change the supplier, items or dates. Not possible once anything has been delivered."
+						: "It is saved as a draft. Mark it as ordered once you have sent it to the supplier."}
 				</p>
 			</div>
 
@@ -211,8 +225,13 @@ export default function PurchaseOrderForm({
 					return (
 						<div key={l.key} className='grid gap-2 sm:grid-cols-[1fr_120px_140px_110px_40px] items-start border-b sm:border-0 pb-3 sm:pb-0'>
 							<div>
-								<ItemsCombobox options={options} value={l.inventoryId} onChange={(v) => chooseItem(l.key, v)} placeholder='Search and select an item...' />
+								{l.received > 0 || afterDelivery?.frozenLines ? (
+									<p className='text-sm font-medium pt-2'>{item ? `${item.itemName}${item.itemCode ? ` (${item.itemCode})` : ""}` : "Item"}</p>
+								) : (
+									<ItemsCombobox options={options} value={l.inventoryId} onChange={(v) => chooseItem(l.key, v)} placeholder='Search and select an item...' />
+								)}
 								{item && <p className='text-xs text-gray-500 mt-1'>In stock: {formatQty(item.quantity, item.unit)}</p>}
+								{l.received > 0 && item && <p className='text-xs text-amber-700'>Already delivered: {formatQty(l.received, item.unit)}</p>}
 							</div>
 							<div className='relative'>
 								<Input
@@ -222,7 +241,7 @@ export default function PurchaseOrderForm({
 									inputMode='decimal'
 									value={l.quantity}
 									onChange={(e) => updateLine(l.key, { quantity: e.target.value })}
-									disabled={saving}
+									disabled={saving || afterDelivery?.frozenLines}
 									aria-label='Quantity'
 									className='pr-9'
 								/>
@@ -246,7 +265,7 @@ export default function PurchaseOrderForm({
 								size='icon'
 								title='Remove item'
 								onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : [newLine()]))}
-								disabled={saving}>
+								disabled={saving || l.received > 0 || afterDelivery?.frozenLines}>
 								<Trash2 className='h-4 w-4 text-gray-500' />
 							</Button>
 						</div>
@@ -254,7 +273,7 @@ export default function PurchaseOrderForm({
 				})}
 
 				<div className='flex flex-wrap items-center justify-between gap-2 pt-2'>
-					<Button type='button' variant='outline' size='sm' className='gap-1' onClick={() => setLines((ls) => [...ls, newLine()])} disabled={saving || lines.length >= MAX_PO_LINES}>
+					<Button type='button' variant='outline' size='sm' className='gap-1' onClick={() => setLines((ls) => [...ls, newLine()])} disabled={saving || lines.length >= MAX_PO_LINES || afterDelivery?.frozenLines}>
 						<Plus className='h-4 w-4' />
 						Add item
 					</Button>

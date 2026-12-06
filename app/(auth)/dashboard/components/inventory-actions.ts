@@ -336,6 +336,7 @@ const restockSchema = z.object({
 			.max(MAX_RESTOCK_COST, BILL_MESSAGES.costTooHigh)
 	),
 	notes: z.string().max(1000).optional().or(z.literal("")),
+	supplierName: z.string().trim().max(120).optional().or(z.literal("")),
 });
 
 export async function restockInventoryItem(formData: FormData) {
@@ -350,6 +351,7 @@ export async function restockInventoryItem(formData: FormData) {
 			quantityToAdd: formData.get("quantityToAdd"),
 			cost: formData.get("cost"),
 			notes: formData.get("notes"),
+			supplierName: formData.get("supplierName") ?? "",
 		};
 
 		const validatedData = restockSchema.parse(rawData);
@@ -402,6 +404,7 @@ export async function restockInventoryItem(formData: FormData) {
 					notes: validatedData.notes || "Restocked via restock form",
 					cost,
 					billPath,
+					supplierName: validatedData.supplierName || null,
 					recordedByName: actor.name,
 				},
 			}),

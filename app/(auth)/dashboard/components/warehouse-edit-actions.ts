@@ -1,0 +1,498 @@
+"use server";
+
+// Admin-only corrections of saved warehouse records: restocks and purchase-order deliveries.
+// How they are stored is described in lib/warehouse-edit.ts. Every function here starts with
+// requireRole(["ADMIN"]) — the inventory manager can record restocks and deliveries but not change them.
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import prismaClient from "@/lib/prisma";
+import type { Prisma } from "@/app/generated/prisma";
+import { requireRole } from "@/lib/authz";
+import { logActivity } from "@/lib/activity-log";
+import { round2 } from "@/lib/hr-payroll";
+import { checkLowStock } from "@/lib/low-stock";
+import { BILL_MESSAGES } from "@/lib/inventory-bill-rules";
+import { removeBill, uploadBill } from "@/lib/inventory-bills";
+import { formatQty, isValidQtyForUnit, QTY_EPSILON } from "@/lib/inventory-units";
+import { DELIVERY_EDITABLE_STATUSES, derivePoStatus, MAX_PO_LINE_COST, poNumber } from "@/lib/purchase-orders";
+import {
+	DEFAULT_RESTOCK_NOTE,
+	dubaiDayOf,
+	moveToDubaiDay,
+	NOT_RESTOCK_NOTES,
+	restockDateField,
+	restockEditSchema,
+	voidReasonSchema,
+	WAREHOUSE_EDIT_MESSAGES as M,
+} from "@/lib/warehouse-edit";
+
+type Result = { success: boolean; message: string };
+type Tx = Prisma.TransactionClient;
+
+/** A rule broken inside a transaction: thrown to roll it back, its message shown to the user. */
+class EditError extends Error {}
+
+const TX_OPTIONS = { maxWait: 5000, timeout: 15000 };
+
+function revalidateWarehouse() {
+	for (const base of ["/dashboard/admin/inventory", "/dashboard/inventory_manager"]) {
+		revalidatePath(base);
+		revalidatePath(`${base}/transactions`);
+		revalidatePath(`${base}/restock-costs`);
+		revalidatePath(`${base}/low-stock`);
+		revalidatePath(`${base}/item/[id]`, "page");
+		revalidatePath(`${base}/purchase-orders`, "layout");
+	}
+}
+
+const num = (n: number) => Number(n.toFixed(3));
+const unitWord = (u: string) => (u === "METERS" ? "m" : "pcs");
+
+// ─────────────────────────── shared pieces ───────────────────────────
+
+interface Row {
+	id: number;
+	inventoryId: number;
+	quantity: number;
+	cost: number | null;
+	notes: string | null;
+	billPath: string | null;
+	createdAt: Date;
+	originalQuantity: number | null;
+	supplierName: string | null;
+	purchaseOrderId: number | null;
+	inventory: { itemName: string; unit: "PIECES" | "METERS" };
+}
+
+const ROW_SELECT = {
+	id: true,
+	inventoryId: true,
+	quantity: true,
+	cost: true,
+	notes: true,
+	billPath: true,
+	createdAt: true,
+	originalQuantity: true,
+	supplierName: true,
+	purchaseOrderId: true,
+	inventory: { select: { itemName: true, unit: true } },
+} as const;
+
+/** The restock the admin clicked, plus — for a PO delivery — the other lines of that delivery (same bill). */
+async function loadGroup(tx: Tx, anchorId: number, expectPo: boolean): Promise<{ anchor: Row; rows: Row[]; po: { id: number; status: Parameters<typeof derivePoStatus>[0]; supplierName: string } | null }> {
+	const anchor = await tx.inventoryTransaction.findUnique({
+		where: { id: anchorId },
+		select: { ...ROW_SELECT, transactionType: true, voidedAt: true },
+	});
+	if (!anchor) throw new EditError(M.notFound);
+	if (anchor.transactionType !== "ADD" || (anchor.notes !== null && NOT_RESTOCK_NOTES.includes(anchor.notes))) throw new EditError(M.notRestock);
+	if (anchor.voidedAt) throw new EditError(M.alreadyVoided);
+	if (expectPo && anchor.purchaseOrderId === null) throw new EditError(M.notDelivery);
+	if (!expectPo && anchor.purchaseOrderId !== null) throw new EditError(M.isDelivery);
+	if (anchor.purchaseOrderId === null) return { anchor, rows: [anchor], po: null };
+
+	// Lock the order row first: receiving, editing and cancelling on it wait for us (and we for them)
+	const locked = await tx.purchaseOrder.updateMany({ where: { id: anchor.purchaseOrderId, status: { in: DELIVERY_EDITABLE_STATUSES } }, data: { updatedAt: new Date() } });
+	if (locked.count === 0) throw new EditError(M.deliveryNotEditable);
+	const po = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: anchor.purchaseOrderId }, select: { id: true, status: true, supplier: { select: { name: true } } } });
+	const rows = await tx.inventoryTransaction.findMany({
+		where: { purchaseOrderId: po.id, transactionType: "ADD", voidedAt: null, ...(anchor.billPath ? { billPath: anchor.billPath } : { createdAt: anchor.createdAt }) },
+		select: ROW_SELECT,
+		orderBy: { id: "asc" },
+	});
+	return { anchor, rows, po: { id: po.id, status: po.status, supplierName: po.supplier.name } };
+}
+
+/** Changes the store quantity of an item by `delta`; a decrease is refused if it would make the stock negative. */
+async function moveStock(tx: Tx, row: Row, delta: number): Promise<void> {
+	if (Math.abs(delta) <= QTY_EPSILON) return;
+	if (delta > 0) {
+		await tx.inventory.update({ where: { id: row.inventoryId }, data: { quantity: { increment: delta } } });
+		return;
+	}
+	const take = -delta;
+	const done = await tx.inventory.updateMany({ where: { id: row.inventoryId, quantity: { gte: take - QTY_EPSILON } }, data: { quantity: { decrement: take } } });
+	if (done.count === 0) {
+		const current = await tx.inventory.findUnique({ where: { id: row.inventoryId }, select: { quantity: true } });
+		throw new EditError(`This change would make the stock negative: only ${formatQty(current?.quantity ?? 0, row.inventory.unit)} in stock, ${formatQty(take, row.inventory.unit)} would be taken out.`);
+	}
+}
+
+/** Changes what the order says was received on the line of this item, and re-derives the order's status. */
+async function syncPurchaseOrder(tx: Tx, po: { id: number; status: Parameters<typeof derivePoStatus>[0] }, receivedDeltas: Map<number, number>, actorName: string, now: Date): Promise<{ from: string; to: string }> {
+	const items = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: po.id } });
+	for (const [inventoryId, delta] of receivedDeltas) {
+		if (Math.abs(delta) <= QTY_EPSILON) continue;
+		const line = items.find((i) => i.inventoryId === inventoryId);
+		if (!line) throw new EditError(M.poLineLost);
+		const next = Number((line.quantityReceived + delta).toFixed(3));
+		if (next < -QTY_EPSILON) throw new EditError(M.deliveryLinesInvalid);
+		if (next > line.quantity + QTY_EPSILON) throw new EditError(M.deliveryTooMuch);
+		await tx.purchaseOrderItem.update({ where: { id: line.id }, data: { quantityReceived: Math.max(0, next) } });
+		line.quantityReceived = Math.max(0, next);
+	}
+	const status = derivePoStatus(po.status, items);
+	if (status !== po.status) {
+		const finished = status === "RECEIVED" ? { finishedAt: now, finishedByName: actorName } : status === "CANCELLED" || status === "CLOSED" ? {} : { finishedAt: null, finishedByName: null, finishReason: null };
+		await tx.purchaseOrder.update({ where: { id: po.id }, data: { status, ...finished } });
+	}
+	return { from: po.status, to: status };
+}
+
+/** Marks one restock row voided (only if still live and unchanged) and takes its stock back. */
+async function voidRow(tx: Tx, row: Row, reason: string, actorName: string, now: Date): Promise<void> {
+	const claimed = await tx.inventoryTransaction.updateMany({ where: { id: row.id, voidedAt: null, quantity: row.quantity }, data: { voidedAt: now, voidedByName: actorName, voidReason: reason } });
+	if (claimed.count === 0) throw new EditError(M.changedMeanwhile);
+	await moveStock(tx, row, -row.quantity);
+}
+
+async function replaceBill(oldPaths: (string | null)[], newPath: string | null): Promise<void> {
+	if (!newPath) return;
+	for (const old of new Set(oldPaths.filter((p): p is string => !!p && p !== newPath))) {
+		// A bill file is shared by all lines of one delivery: delete it only when nothing refers to it any more
+		const stillUsed = await prismaClient.inventoryTransaction.count({ where: { billPath: old } });
+		if (stillUsed === 0) await removeBill(old);
+	}
+}
+
+/** First problem of a zod parse, as a message. */
+function firstMessage(error: z.ZodError): string {
+	return error.errors[0]?.message ?? M.failed;
+}
+
+// ─────────────────────────── single restock (no purchase order) ───────────────────────────
+
+/**
+ * Corrects a restock: quantity, total cost (unit price = cost / quantity), date, supplier, note and bill file.
+ * A changed quantity moves the item's stock by the difference, atomically; it is refused if the stock would go negative.
+ * FormData: id, expectedQuantity (what the admin saw), quantity, cost, date, supplierName, notes, bill (optional replacement file).
+ */
+export async function updateRestock(formData: FormData): Promise<Result> {
+	const actor = await requireRole(["ADMIN"]);
+	if (!actor) return { success: false, message: M.notAuthorized };
+
+	const id = Number(formData.get("id"));
+	const expectedQuantity = Number(formData.get("expectedQuantity"));
+	if (!Number.isInteger(id) || id <= 0 || !Number.isFinite(expectedQuantity)) return { success: false, message: M.notFound };
+
+	const before = await prismaClient.inventoryTransaction.findUnique({
+		where: { id },
+		select: { cost: true, billPath: true, purchaseOrderId: true, voidedAt: true, transactionType: true, notes: true, inventory: { select: { unit: true } } },
+	});
+	if (!before) return { success: false, message: M.notFound };
+	if (before.transactionType !== "ADD" || (before.notes !== null && NOT_RESTOCK_NOTES.includes(before.notes))) return { success: false, message: M.notRestock };
+	if (before.voidedAt) return { success: false, message: M.alreadyVoided };
+	if (before.purchaseOrderId !== null) return { success: false, message: M.isDelivery };
+
+	// Restocks made before costs were required have none; those may stay without (everything else needs one)
+	const parsed = restockEditSchema(before.inventory.unit, { costOptional: before.cost === null }).safeParse({
+		quantity: formData.get("quantity"),
+		cost: formData.get("cost"),
+		date: formData.get("date"),
+		supplierName: formData.get("supplierName") ?? "",
+		notes: formData.get("notes") ?? "",
+	});
+	if (!parsed.success) return { success: false, message: firstMessage(parsed.error) };
+	const input = parsed.data;
+	const cost = input.cost === undefined ? null : round2(input.cost);
+
+	const file = formData.get("bill");
+	let newBillPath: string | null = null;
+	if (file instanceof File && file.size > 0) {
+		const uploaded = await uploadBill(file);
+		if ("error" in uploaded) return { success: false, message: uploaded.error === "invalid" ? BILL_MESSAGES.invalidBill : BILL_MESSAGES.billUploadFailed };
+		newBillPath = uploaded.path;
+	}
+
+	try {
+		const now = new Date();
+		const outcome = await prismaClient.$transaction(async (tx) => {
+			const { anchor: row } = await loadGroup(tx, id, false);
+			if (Math.abs(row.quantity - expectedQuantity) > QTY_EPSILON) throw new EditError(M.changedMeanwhile);
+
+			const userNote = input.notes ?? "";
+			const notes = userNote || DEFAULT_RESTOCK_NOTE;
+			const supplierName = input.supplierName ? input.supplierName : null;
+			const date = dubaiDayOf(row.createdAt) !== input.date ? moveToDubaiDay(row.createdAt, input.date) : row.createdAt;
+			const quantity = Number(input.quantity.toFixed(3));
+			const quantityChanged = Math.abs(quantity - row.quantity) > QTY_EPSILON;
+
+			const changes: string[] = [];
+			const u = unitWord(row.inventory.unit);
+			if (quantityChanged) changes.push(`quantity ${num(row.quantity)} → ${quantity} ${u}`);
+			if ((cost ?? null) !== row.cost) changes.push(`cost ${row.cost ?? "none"} → ${cost ?? "none"} AED`);
+			if (date.getTime() !== row.createdAt.getTime()) changes.push(`date ${dubaiDayOf(row.createdAt)} → ${input.date}`);
+			if (supplierName !== row.supplierName) changes.push(`supplier "${row.supplierName ?? ""}" → "${supplierName ?? ""}"`);
+			if (notes !== (row.notes ?? DEFAULT_RESTOCK_NOTE)) changes.push(`note "${row.notes ?? ""}" → "${notes}"`);
+			if (newBillPath) changes.push("bill replaced");
+			if (changes.length === 0) return { kind: "same" as const };
+
+			const claimed = await tx.inventoryTransaction.updateMany({
+				where: { id: row.id, voidedAt: null, quantity: row.quantity },
+				data: {
+					quantity,
+					cost,
+					notes,
+					supplierName,
+					createdAt: date,
+					...(newBillPath ? { billPath: newBillPath } : {}),
+					...(quantityChanged && row.originalQuantity === null ? { originalQuantity: row.quantity } : {}),
+					editedAt: now,
+					editedByName: actor.name,
+				},
+			});
+			if (claimed.count === 0) throw new EditError(M.changedMeanwhile);
+			if (quantityChanged) await moveStock(tx, row, quantity - row.quantity);
+			const stock = await tx.inventory.findUniqueOrThrow({ where: { id: row.inventoryId }, select: { quantity: true } });
+			return { kind: "done" as const, row, changes, stock: stock.quantity, oldBill: row.billPath };
+		}, TX_OPTIONS);
+
+		if (outcome.kind === "same") {
+			if (newBillPath) await removeBill(newBillPath);
+			return { success: false, message: M.nothingChanged };
+		}
+		await replaceBill([outcome.oldBill], newBillPath);
+		newBillPath = null; // saved — keep the file
+
+		await logActivity({
+			actorId: actor.id,
+			action: "RESTOCK_EDIT",
+			entityType: "InventoryTransaction",
+			entityId: id,
+			details: `${actor.name} corrected restock #${id} of "${outcome.row.inventory.itemName}": ${outcome.changes.join("; ")} (stock now ${num(outcome.stock)} ${unitWord(outcome.row.inventory.unit)})`,
+		});
+		await checkLowStock(outcome.row.inventoryId);
+		revalidateWarehouse();
+		return { success: true, message: M.saved };
+	} catch (error) {
+		if (newBillPath) await removeBill(newBillPath);
+		if (error instanceof EditError) return { success: false, message: error.message };
+		console.error("Error editing restock:", error);
+		return { success: false, message: M.failed };
+	}
+}
+
+/** Voids a restock that should never have been recorded: its stock is taken back out and it drops out of every total. */
+export async function voidRestock(input: { id: number; reason: string }): Promise<Result> {
+	const actor = await requireRole(["ADMIN"]);
+	if (!actor) return { success: false, message: M.notAuthorized };
+	const reason = voidReasonSchema.safeParse(input.reason);
+	if (!reason.success) return { success: false, message: firstMessage(reason.error) };
+	if (!Number.isInteger(input.id) || input.id <= 0) return { success: false, message: M.notFound };
+
+	try {
+		const now = new Date();
+		const row = await prismaClient.$transaction(async (tx) => {
+			const { anchor } = await loadGroup(tx, input.id, false);
+			await voidRow(tx, anchor, reason.data, actor.name, now);
+			return anchor;
+		}, TX_OPTIONS);
+
+		await logActivity({
+			actorId: actor.id,
+			action: "RESTOCK_VOID",
+			entityType: "InventoryTransaction",
+			entityId: row.id,
+			details: `${actor.name} voided restock #${row.id} of "${row.inventory.itemName}" (${num(row.quantity)} ${unitWord(row.inventory.unit)}${row.cost !== null ? `, ${row.cost} AED` : ""}). Reason: ${reason.data}`,
+		});
+		await checkLowStock(row.inventoryId);
+		revalidateWarehouse();
+		return { success: true, message: M.voided };
+	} catch (error) {
+		if (error instanceof EditError) return { success: false, message: error.message };
+		console.error("Error voiding restock:", error);
+		return { success: false, message: M.failed };
+	}
+}
+
+// ─────────────────────────── purchase-order deliveries ───────────────────────────
+
+const deliveryLinesSchema = z
+	.array(
+		z.object({
+			transactionId: z.number().int().positive(),
+			expectedQuantity: z.number().finite(),
+			/** 0 = this item did not actually arrive: the line is voided */
+			quantity: z.number({ invalid_type_error: M.quantityInvalid }).finite(M.quantityInvalid).min(0, M.quantityInvalid).max(1_000_000, M.quantityInvalid),
+			cost: z.number({ invalid_type_error: M.costInvalid }).finite(M.costInvalid).min(0, M.costInvalid).max(MAX_PO_LINE_COST, M.costTooHigh),
+		})
+	)
+	.min(1)
+	.max(50);
+
+/**
+ * Corrects a received delivery on a purchase order: quantity and cost per item, date, note and the bill file.
+ * Quantities move the stock and the order's received totals (and status) by the same difference, atomically.
+ * An item set to quantity 0 is voided. FormData: anchorId (any line of the delivery), lines (JSON), date, notes, bill (optional).
+ */
+export async function updatePurchaseOrderDelivery(formData: FormData): Promise<Result> {
+	const actor = await requireRole(["ADMIN"]);
+	if (!actor) return { success: false, message: M.notAuthorized };
+
+	const anchorId = Number(formData.get("anchorId"));
+	if (!Number.isInteger(anchorId) || anchorId <= 0) return { success: false, message: M.notFound };
+
+	let rawLines: unknown;
+	try {
+		rawLines = JSON.parse(String(formData.get("lines") ?? "[]"));
+	} catch {
+		return { success: false, message: M.deliveryLinesInvalid };
+	}
+	const parsedLines = deliveryLinesSchema.safeParse(rawLines);
+	if (!parsedLines.success) return { success: false, message: parsedLines.error.errors[0]?.message ?? M.deliveryLinesInvalid };
+	const lines = parsedLines.data;
+	if (new Set(lines.map((l) => l.transactionId)).size !== lines.length) return { success: false, message: M.deliveryLinesInvalid };
+	if (lines.every((l) => l.quantity <= QTY_EPSILON)) return { success: false, message: M.deliveryAllZero };
+	const totalCost = round2(lines.filter((l) => l.quantity > QTY_EPSILON).reduce((s, l) => s + l.cost, 0));
+	if (totalCost <= 0) return { success: false, message: M.deliveryCostTotalZero };
+
+	const date = restockDateField.safeParse(formData.get("date"));
+	if (!date.success) return { success: false, message: firstMessage(date.error) };
+	const note = z.string().trim().max(500, "Must be at most 500 characters long").safeParse(formData.get("notes") ?? "");
+	if (!note.success) return { success: false, message: firstMessage(note.error) };
+
+	const file = formData.get("bill");
+	let newBillPath: string | null = null;
+	if (file instanceof File && file.size > 0) {
+		const uploaded = await uploadBill(file);
+		if ("error" in uploaded) return { success: false, message: uploaded.error === "invalid" ? BILL_MESSAGES.invalidBill : BILL_MESSAGES.billUploadFailed };
+		newBillPath = uploaded.path;
+	}
+
+	try {
+		const now = new Date();
+		const outcome = await prismaClient.$transaction(async (tx) => {
+			const { rows, po } = await loadGroup(tx, anchorId, true);
+			if (!po) throw new EditError(M.notDelivery);
+			const byId = new Map(rows.map((r) => [r.id, r]));
+			if (lines.length !== rows.length || lines.some((l) => !byId.has(l.transactionId))) throw new EditError(M.changedMeanwhile);
+
+			const number = poNumber(po.id);
+			const notes = note.data ? `Received on ${number} — ${note.data}` : `Received on ${number}`;
+			const changes: string[] = [];
+			const receivedDeltas = new Map<number, number>();
+			const touched: Row[] = [];
+
+			for (const l of lines) {
+				const row = byId.get(l.transactionId)!;
+				if (Math.abs(row.quantity - l.expectedQuantity) > QTY_EPSILON) throw new EditError(M.changedMeanwhile);
+				const quantity = Number(l.quantity.toFixed(3));
+				if (quantity > QTY_EPSILON && !isValidQtyForUnit(quantity, row.inventory.unit)) throw new EditError(M.quantityWhole);
+				const cost = round2(l.cost);
+				const u = unitWord(row.inventory.unit);
+				const label = `"${row.inventory.itemName}"`;
+
+				if (quantity <= QTY_EPSILON) {
+					await voidRow(tx, row, "Quantity corrected to 0 on the purchase order", actor.name, now);
+					receivedDeltas.set(row.inventoryId, (receivedDeltas.get(row.inventoryId) ?? 0) - row.quantity);
+					changes.push(`${label} voided (was ${num(row.quantity)} ${u})`);
+					touched.push(row);
+					continue;
+				}
+
+				const quantityChanged = Math.abs(quantity - row.quantity) > QTY_EPSILON;
+				const date2 = dubaiDayOf(row.createdAt) !== date.data ? moveToDubaiDay(row.createdAt, date.data) : row.createdAt;
+				const lineChanges: string[] = [];
+				if (quantityChanged) lineChanges.push(`quantity ${num(row.quantity)} → ${quantity} ${u}`);
+				if (cost !== row.cost) lineChanges.push(`cost ${row.cost ?? "none"} → ${cost} AED`);
+				if (lineChanges.length) changes.push(`${label}: ${lineChanges.join(", ")}`);
+				const shared = date2.getTime() !== row.createdAt.getTime() || notes !== row.notes || !!newBillPath;
+				if (lineChanges.length === 0 && !shared) continue;
+
+				const claimed = await tx.inventoryTransaction.updateMany({
+					where: { id: row.id, voidedAt: null, quantity: row.quantity },
+					data: {
+						quantity,
+						cost,
+						notes,
+						createdAt: date2,
+						...(newBillPath ? { billPath: newBillPath } : {}),
+						...(quantityChanged && row.originalQuantity === null ? { originalQuantity: row.quantity } : {}),
+						editedAt: now,
+						editedByName: actor.name,
+					},
+				});
+				if (claimed.count === 0) throw new EditError(M.changedMeanwhile);
+				if (quantityChanged) {
+					await moveStock(tx, row, quantity - row.quantity);
+					receivedDeltas.set(row.inventoryId, (receivedDeltas.get(row.inventoryId) ?? 0) + (quantity - row.quantity));
+				}
+				touched.push(row);
+			}
+			const anchorRow = rows[0];
+			if (dubaiDayOf(anchorRow.createdAt) !== date.data) changes.push(`date ${dubaiDayOf(anchorRow.createdAt)} → ${date.data}`);
+			if (notes !== anchorRow.notes) changes.push(`note "${anchorRow.notes ?? ""}" → "${notes}"`);
+			if (newBillPath) changes.push("bill replaced");
+			if (touched.length === 0 && changes.length === 0) return { kind: "same" as const };
+
+			const status = await syncPurchaseOrder(tx, po, receivedDeltas, actor.name, now);
+			if (status.from !== status.to) changes.push(`order status ${status.from} → ${status.to}`);
+			return { kind: "done" as const, po, number, changes, inventoryIds: [...new Set(rows.map((r) => r.inventoryId))], oldBills: rows.map((r) => r.billPath), supplier: po.supplierName };
+		}, TX_OPTIONS);
+
+		if (outcome.kind === "same") {
+			if (newBillPath) await removeBill(newBillPath);
+			return { success: false, message: M.nothingChanged };
+		}
+		await replaceBill(outcome.oldBills, newBillPath);
+		newBillPath = null;
+
+		await logActivity({
+			actorId: actor.id,
+			action: "PO_DELIVERY_EDIT",
+			entityType: "PurchaseOrder",
+			entityId: outcome.po.id,
+			details: `${actor.name} corrected a delivery on ${outcome.number} from "${outcome.supplier}": ${outcome.changes.join("; ")}`,
+		});
+		await checkLowStock(outcome.inventoryIds);
+		revalidateWarehouse();
+		return { success: true, message: M.deliverySaved };
+	} catch (error) {
+		if (newBillPath) await removeBill(newBillPath);
+		if (error instanceof EditError) return { success: false, message: error.message };
+		console.error("Error editing delivery:", error);
+		return { success: false, message: M.failed };
+	}
+}
+
+/** Voids a whole delivery (all its lines): stock is taken back, the order's received totals and status follow. */
+export async function voidPurchaseOrderDelivery(input: { anchorId: number; reason: string }): Promise<Result> {
+	const actor = await requireRole(["ADMIN"]);
+	if (!actor) return { success: false, message: M.notAuthorized };
+	const reason = voidReasonSchema.safeParse(input.reason);
+	if (!reason.success) return { success: false, message: firstMessage(reason.error) };
+	if (!Number.isInteger(input.anchorId) || input.anchorId <= 0) return { success: false, message: M.notFound };
+
+	try {
+		const now = new Date();
+		const outcome = await prismaClient.$transaction(async (tx) => {
+			const { rows, po } = await loadGroup(tx, input.anchorId, true);
+			if (!po) throw new EditError(M.notDelivery);
+			const deltas = new Map<number, number>();
+			for (const row of rows) {
+				await voidRow(tx, row, reason.data, actor.name, now);
+				deltas.set(row.inventoryId, (deltas.get(row.inventoryId) ?? 0) - row.quantity);
+			}
+			const status = await syncPurchaseOrder(tx, po, deltas, actor.name, now);
+			return { rows, po, status };
+		}, TX_OPTIONS);
+
+		const number = poNumber(outcome.po.id);
+		await logActivity({
+			actorId: actor.id,
+			action: "PO_DELIVERY_VOID",
+			entityType: "PurchaseOrder",
+			entityId: outcome.po.id,
+			details: `${actor.name} voided a delivery on ${number} from "${outcome.po.supplierName}": ${outcome.rows
+				.map((r) => `${r.inventory.itemName} ${num(r.quantity)} ${unitWord(r.inventory.unit)}${r.cost !== null ? ` (${r.cost} AED)` : ""}`)
+				.join(", ")}${outcome.status.from !== outcome.status.to ? `; order status ${outcome.status.from} → ${outcome.status.to}` : ""}. Reason: ${reason.data}`,
+		});
+		await checkLowStock([...new Set(outcome.rows.map((r) => r.inventoryId))]);
+		revalidateWarehouse();
+		return { success: true, message: M.deliveryVoided };
+	} catch (error) {
+		if (error instanceof EditError) return { success: false, message: error.message };
+		console.error("Error voiding delivery:", error);
+		return { success: false, message: M.failed };
+	}
+}

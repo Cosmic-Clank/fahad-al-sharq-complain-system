@@ -11,7 +11,10 @@ import { isValidQtyForUnit, QTY_EPSILON, unitLabel } from "@/lib/inventory-units
 import { BILL_MESSAGES } from "@/lib/inventory-bill-rules";
 import { checkLowStock } from "@/lib/low-stock";
 import { removeBill, signedBillUrls, uploadBill } from "@/lib/inventory-bills";
+import { WAREHOUSE_EDIT_MESSAGES } from "@/lib/warehouse-edit";
 import {
+	ADMIN_ONLY_EDIT_STATUSES,
+	derivePoStatus,
 	MAX_PO_LINE_COST,
 	MAX_PO_LINES,
 	MAX_PO_UNIT_PRICE,
@@ -163,13 +166,24 @@ export interface PoDetailLine {
 
 export interface PoDelivery {
 	key: string;
+	/** Id of one transaction of the delivery: the admin's edit / void actions find the rest from it */
+	anchorId: number;
+	/** Dubai "YYYY-MM-DD HH:mm" */
 	date: string;
+	/** Dubai "YYYY-MM-DD" */
+	day: string;
 	recordedBy: string | null;
-	lines: { itemName: string; unit: string; quantity: number; cost: number | null }[];
+	lines: { id: number; itemName: string; unit: string; quantity: number; cost: number | null; originalQuantity: number | null }[];
 	totalCost: number;
 	billUrl: string | null;
 	hasBill: boolean;
 	notes: string | null;
+	/** Corrected by an admin after it was recorded: "Dubai stamp by name" */
+	editedBy: string | null;
+	/** Voided: not counted in the order's received cost; stays listed for the record */
+	voided: boolean;
+	voidReason: string | null;
+	voidedBy: string | null;
 }
 
 export interface PoDetail {
@@ -214,7 +228,22 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 			items: { orderBy: { id: "asc" } },
 			deliveries: {
 				orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-				select: { id: true, quantity: true, cost: true, billPath: true, notes: true, recordedByName: true, createdAt: true, inventory: { select: { itemName: true, unit: true } } },
+				select: {
+					id: true,
+					quantity: true,
+					cost: true,
+					billPath: true,
+					notes: true,
+					recordedByName: true,
+					createdAt: true,
+					originalQuantity: true,
+					editedAt: true,
+					editedByName: true,
+					voidedAt: true,
+					voidedByName: true,
+					voidReason: true,
+					inventory: { select: { itemName: true, unit: true } },
+				},
 			},
 		},
 	});
@@ -226,22 +255,31 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 	// One delivery = the transactions written together (they share the bill)
 	const deliveries = new Map<string, PoDelivery>();
 	for (const t of po.deliveries) {
-		const key = t.billPath ?? t.createdAt.toISOString();
+		const voided = !!t.voidedAt;
+		// Voided lines of a delivery are listed apart from the lines that still count
+		const key = `${t.billPath ?? t.createdAt.toISOString()}${voided ? "|voided" : ""}`;
 		let d = deliveries.get(key);
 		if (!d) {
 			d = {
 				key,
+				anchorId: t.id,
 				date: dubaiStamp(t.createdAt),
+				day: dubaiStamp(t.createdAt).slice(0, 10),
 				recordedBy: t.recordedByName,
 				lines: [],
 				totalCost: 0,
 				billUrl: t.billPath ? (links.get(t.billPath) ?? null) : null,
 				hasBill: !!t.billPath,
 				notes: deliveryNote(t.notes, number),
+				editedBy: t.editedAt ? `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "—"}` : null,
+				voided,
+				voidReason: t.voidReason,
+				voidedBy: t.voidedAt ? `${dubaiStamp(t.voidedAt)} by ${t.voidedByName ?? "—"}` : null,
 			};
 			deliveries.set(key, d);
 		}
-		d.lines.push({ itemName: t.inventory.itemName, unit: t.inventory.unit, quantity: t.quantity, cost: t.cost });
+		d.lines.push({ id: t.id, itemName: t.inventory.itemName, unit: t.inventory.unit, quantity: t.quantity, cost: t.cost, originalQuantity: t.originalQuantity });
+		if (t.editedAt && !d.editedBy) d.editedBy = `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "—"}`;
 		d.totalCost = round2(d.totalCost + (t.cost ?? 0));
 	}
 
@@ -286,7 +324,7 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 		items,
 		...lineTotals(po.items),
 		deliveries: deliveryList,
-		receivedCost: round2(deliveryList.reduce((s, d) => s + d.totalCost, 0)),
+		receivedCost: round2(deliveryList.filter((d) => !d.voided).reduce((s, d) => s + d.totalCost, 0)),
 	};
 }
 
@@ -417,7 +455,11 @@ export async function createPurchaseOrder(input: PoInput): Promise<Result & { id
 	}
 }
 
-/** Edit a draft, or an ordered order nothing has been delivered on yet. */
+/**
+ * Edit a draft, or an ordered order nothing has been delivered on yet (admin or inventory manager).
+ * Once something was delivered (or the order is closed / cancelled) only an admin may edit it:
+ * see updateAfterDelivery for what that allows.
+ */
 export async function updatePurchaseOrder(id: number, input: PoInput): Promise<Result> {
 	const actor = await requireInventoryAccess();
 	if (!actor) return { success: false, message: PO_MESSAGES.notAuthorized };
@@ -428,12 +470,17 @@ export async function updatePurchaseOrder(id: number, input: PoInput): Promise<R
 		if ("error" in prepared) return { success: false, message: prepared.error };
 		const { data, lines } = prepared;
 
-		const current = await prismaClient.purchaseOrder.findUnique({ where: { id }, select: { supplierId: true } });
+		const current = await prismaClient.purchaseOrder.findUnique({ where: { id }, select: { supplierId: true, status: true } });
 		if (!current) return { success: false, message: PO_MESSAGES.notFound };
 		const supplier = await prismaClient.supplier.findUnique({ where: { id: data.supplierId }, select: { name: true, isActive: true } });
 		if (!supplier) return { success: false, message: PO_MESSAGES.supplierRequired };
 		// An order may keep a supplier that was deactivated since, but can't switch to one
 		if (!supplier.isActive && data.supplierId !== current.supplierId) return { success: false, message: PO_MESSAGES.supplierInactive };
+
+		if (current.status !== "DRAFT" && current.status !== "ORDERED") {
+			if (actor.role !== "ADMIN") return { success: false, message: WAREHOUSE_EDIT_MESSAGES.poAdminOnly };
+			return await updateAfterDelivery(actor, id, data, lines, supplier.name);
+		}
 
 		await prismaClient.$transaction(async (tx) => {
 			// Locks the order row; a delivery being received at the same moment waits for us (or we for it)
@@ -460,6 +507,96 @@ export async function updatePurchaseOrder(id: number, input: PoInput): Promise<R
 	} catch (error) {
 		if (error instanceof PoError) return { success: false, message: error.message };
 		console.error("Error updating purchase order:", error);
+		return { success: false, message: PO_MESSAGES.failed };
+	}
+}
+
+/**
+ * Admin only: edit an order that already had deliveries (or was closed / cancelled).
+ * Supplier, expected date, notes and unit prices can always change. Quantities can change too, but never
+ * below what was already received, and an item with deliveries can't be removed; new items can be added to an
+ * order that is still open. Closed and cancelled orders keep their items and quantities.
+ * The status follows (e.g. raising a quantity on a Received order makes it Partly received again).
+ */
+async function updateAfterDelivery(
+	actor: { id: number; name: string },
+	id: number,
+	data: { supplierId: number; expectedDate: string | null; notes: string | null },
+	lines: { inventoryId: number; itemName: string; itemCode: string | null; unit: "PIECES" | "METERS"; quantity: number; unitPrice: number | null }[],
+	supplierName: string
+): Promise<Result> {
+	const M = WAREHOUSE_EDIT_MESSAGES;
+	try {
+		const now = new Date();
+		const changes = await prismaClient.$transaction(
+			async (tx) => {
+				// Locks the order row; deliveries and corrections on it wait for us (or we for them)
+				const locked = await tx.purchaseOrder.updateMany({
+					where: { id, status: { in: ADMIN_ONLY_EDIT_STATUSES } },
+					data: { supplierId: data.supplierId, expectedDate: data.expectedDate, notes: data.notes },
+				});
+				if (locked.count === 0) throw new PoError(PO_MESSAGES.cannotEdit);
+				const po = await tx.purchaseOrder.findUniqueOrThrow({ where: { id }, select: { status: true } });
+				const frozen = po.status === "CLOSED" || po.status === "CANCELLED";
+				const items = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: id }, orderBy: { id: "asc" } });
+				const submitted = new Map(lines.map((l) => [l.inventoryId, l]));
+				const changes: string[] = [];
+
+				for (const item of items) {
+					if (item.inventoryId === null) continue; // the stock item was deleted: the line can't be re-saved and stays as it is
+					const sub = submitted.get(item.inventoryId);
+					if (!sub) {
+						if (item.quantityReceived > QTY_EPSILON) throw new PoError(M.poReceivedLine);
+						if (frozen) throw new PoError(M.poFrozenLines);
+						await tx.purchaseOrderItem.delete({ where: { id: item.id } });
+						changes.push(`removed "${item.itemName}"`);
+						continue;
+					}
+					if (sub.quantity < item.quantityReceived - QTY_EPSILON) throw new PoError(M.poReceivedLine);
+					const quantityChanged = Math.abs(sub.quantity - item.quantity) > QTY_EPSILON;
+					if (frozen && quantityChanged) throw new PoError(M.poFrozenLines);
+					if (quantityChanged || sub.unitPrice !== item.unitPrice) {
+						await tx.purchaseOrderItem.update({ where: { id: item.id }, data: { quantity: sub.quantity, unitPrice: sub.unitPrice } });
+						const parts: string[] = [];
+						if (quantityChanged) parts.push(`quantity ${item.quantity} → ${sub.quantity}`);
+						if (sub.unitPrice !== item.unitPrice) parts.push(`price ${item.unitPrice ?? "none"} → ${sub.unitPrice ?? "none"} AED`);
+						changes.push(`"${item.itemName}": ${parts.join(", ")}`);
+					}
+				}
+				const existing = new Set(items.map((i) => i.inventoryId));
+				for (const l of lines) {
+					if (existing.has(l.inventoryId)) continue;
+					if (frozen) throw new PoError(M.poFrozenLines);
+					await tx.purchaseOrderItem.create({ data: { ...l, purchaseOrderId: id } });
+					changes.push(`added "${l.itemName}" × ${l.quantity}`);
+				}
+
+				const after = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: id }, select: { quantity: true, quantityReceived: true } });
+				const status = derivePoStatus(po.status, after);
+				if (status !== po.status) {
+					await tx.purchaseOrder.update({
+						where: { id },
+						data: status === "RECEIVED" ? { status, finishedAt: now, finishedByName: actor.name } : { status, finishedAt: null, finishedByName: null, finishReason: null },
+					});
+					changes.push(`status ${po.status} → ${status}`);
+				}
+				return changes;
+			},
+			{ maxWait: 5000, timeout: 15000 }
+		);
+
+		await logActivity({
+			actorId: actor.id,
+			action: "PO_UPDATE",
+			entityType: "PurchaseOrder",
+			entityId: id,
+			details: `${actor.name} edited ${poNumber(id)} after delivery (${supplierName})${changes.length ? `: ${changes.join("; ")}` : ""}`,
+		});
+		revalidatePurchaseOrders();
+		return { success: true, message: PO_MESSAGES.updated };
+	} catch (error) {
+		if (error instanceof PoError) return { success: false, message: error.message };
+		console.error("Error editing purchase order after delivery:", error);
 		return { success: false, message: PO_MESSAGES.failed };
 	}
 }

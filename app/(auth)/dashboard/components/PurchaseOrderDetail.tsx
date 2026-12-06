@@ -11,6 +11,7 @@ import { OPEN_PO_STATUSES, PO_STATUS_LABELS, PO_STATUS_STYLES } from "@/lib/purc
 import { getPurchaseOrderDetail } from "./purchase-order-actions";
 import PurchaseOrderButtons from "./PurchaseOrderButtons";
 import ReceiveDeliveryForm from "./ReceiveDeliveryForm";
+import DeliveryEditButtons from "./DeliveryEditButtons";
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -188,20 +189,32 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 									<TableHead className='text-right'>Cost (AED)</TableHead>
 									<TableHead>Recorded by</TableHead>
 									<TableHead>Bill</TableHead>
+									{role === "admin" && <TableHead />}
 								</TableRow>
 							</TableHeader>
 							<TableBody>
 								{po.deliveries.map((d) => (
-									<TableRow key={d.key}>
-										<TableCell className='whitespace-nowrap text-sm align-top'>{d.date}</TableCell>
+									<TableRow key={d.key} className={d.voided ? "text-gray-400 bg-gray-50" : undefined}>
+										<TableCell className='whitespace-nowrap text-sm align-top'>
+											{d.date}
+											{d.voided && <Badge className='ml-2 bg-red-100 text-red-700 hover:bg-red-100'>Voided</Badge>}
+										</TableCell>
 										<TableCell className='text-sm align-top'>
 											{d.lines.map((l, idx) => (
-												<span key={idx} className='block'>
+												<span key={idx} className={cn("block", d.voided && "line-through")}>
 													{l.itemName}: {formatQty(l.quantity, l.unit)}
+													{l.originalQuantity !== null && !d.voided && <span className='text-amber-700'> (was {formatQty(l.originalQuantity, l.unit)})</span>}
 													{l.cost !== null && <span className='text-gray-500'> · AED {aed(l.cost)}</span>}
 												</span>
 											))}
 											{d.notes && <span className='block text-gray-500 mt-1'>Note: {d.notes}</span>}
+											{d.editedBy && !d.voided && <span className='block text-xs text-amber-700 mt-1'>Corrected {d.editedBy}</span>}
+											{d.voided && (
+												<span className='block text-xs text-red-700 mt-1'>
+													Voided {d.voidedBy}
+													{d.voidReason ? ` — ${d.voidReason}` : ""}
+												</span>
+											)}
 										</TableCell>
 										<TableCell className='text-right font-medium align-top'>{aed(d.totalCost)}</TableCell>
 										<TableCell className='text-sm align-top'>{d.recordedBy ?? "—"}</TableCell>
@@ -214,6 +227,23 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 												<span className='text-xs text-gray-400'>{d.hasBill ? "Unavailable" : "None"}</span>
 											)}
 										</TableCell>
+										{role === "admin" && (
+											<TableCell className='align-top'>
+												{!d.voided && (
+													<DeliveryEditButtons
+														poNumber={po.number}
+														delivery={{
+															anchorId: d.anchorId,
+															day: d.day,
+															notes: d.notes,
+															hasBill: d.hasBill,
+															billUrl: d.billUrl,
+															lines: d.lines.map((l) => ({ id: l.id, itemName: l.itemName, unit: l.unit, quantity: l.quantity, cost: l.cost })),
+														}}
+													/>
+												)}
+											</TableCell>
+										)}
 									</TableRow>
 								))}
 							</TableBody>

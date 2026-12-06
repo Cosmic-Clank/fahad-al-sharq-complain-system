@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import Image from "next/image";
 import { formatQty, isValidQtyForUnit, qtyStep, unitLabel } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
+import { MAX_SUPPLIER_NAME, WAREHOUSE_EDIT_MESSAGES } from "@/lib/warehouse-edit";
 
 const restockFormSchema = z.object({
 	itemId: z.string().min(1, "Please select an item"),
@@ -33,6 +34,7 @@ const restockFormSchema = z.object({
 		.refine((v) => Number.isFinite(Number(v)) && Number(v) > 0, BILL_MESSAGES.costInvalid)
 		.refine((v) => Number(v) <= MAX_RESTOCK_COST, BILL_MESSAGES.costTooHigh),
 	notes: z.string().optional(),
+	supplierName: z.string().trim().max(MAX_SUPPLIER_NAME, WAREHOUSE_EDIT_MESSAGES.supplierTooLong).optional(),
 });
 
 type RestockFormValues = z.infer<typeof restockFormSchema>;
@@ -70,6 +72,7 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 			quantityToAdd: 1,
 			cost: "",
 			notes: "",
+			supplierName: "",
 		},
 	});
 
@@ -143,6 +146,7 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 		formData.append("cost", values.cost);
 		formData.append("bill", bill);
 		formData.append("notes", values.notes || "");
+		formData.append("supplierName", values.supplierName || "");
 
 		try {
 			const res = await restockInventoryItem(formData);
@@ -153,6 +157,7 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 				form.setValue("quantityToAdd", 1);
 				form.setValue("cost", "");
 				form.setValue("notes", "");
+				form.setValue("supplierName", "");
 				setBill(null);
 				setBillInputKey((k) => k + 1);
 
@@ -329,6 +334,21 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 					)}
 					{billError && <p className='text-sm text-red-500'>{billError}</p>}
 				</div>
+
+				{/* Supplier */}
+				<FormField
+					control={form.control}
+					name='supplierName'
+					render={({ field }) => (
+						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
+							<FormLabel>Supplier (Optional)</FormLabel>
+							<FormControl>
+								<Input placeholder='Who you bought it from' maxLength={MAX_SUPPLIER_NAME} {...field} disabled={isSubmitting || !selectedItem} />
+							</FormControl>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
 
 				{/* Notes */}
 				<FormField

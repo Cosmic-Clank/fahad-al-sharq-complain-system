@@ -242,6 +242,10 @@ export interface RestockCostXlsxRow {
 	recordedBy: string | null;
 	notes: string | null;
 	hasBill: boolean;
+	/** Supplier typed on the restock, or the supplier of the purchase order it came in on */
+	supplierName: string | null;
+	/** cost / quantity */
+	unitPrice: number | null;
 }
 
 export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel: string): ExcelJS.Workbook {
@@ -257,7 +261,7 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 	ws.getCell("A2").font = { size: 9, color: { argb: "FF6B7280" } };
 
 	const header = ws.getRow(4);
-	["Date", "Item", "Code", "Quantity", "Unit", "Cost (AED)", "Recorded By", "Bill", "Notes"].forEach((label, i) => {
+	["Date", "Item", "Code", "Quantity", "Unit", "Cost (AED)", "Recorded By", "Bill", "Notes", "Supplier", "Unit price (AED)"].forEach((label, i) => {
 		const cell = header.getCell(1 + i);
 		cell.value = label;
 		cell.font = { bold: true, size: 10 };
@@ -283,6 +287,11 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 		wsRow.getCell(7).value = row.recordedBy ?? "";
 		wsRow.getCell(8).value = row.hasBill ? "Yes" : "No";
 		wsRow.getCell(9).value = row.notes ?? "";
+		wsRow.getCell(10).value = row.supplierName ?? "";
+		if (row.unitPrice !== null) {
+			wsRow.getCell(11).value = row.unitPrice;
+			wsRow.getCell(11).numFmt = "#,##0.00";
+		}
 	}
 
 	const totalRow = ws.getRow(r + 1);
@@ -292,7 +301,7 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 	totalRow.getCell(6).numFmt = "#,##0.00";
 	totalRow.getCell(6).font = { bold: true };
 
-	[18, 30, 14, 10, 7, 14, 18, 7, 40].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+	[18, 30, 14, 10, 7, 14, 18, 7, 40, 24, 16].forEach((w, i) => (ws.getColumn(i + 1).width = w));
 	return wb;
 }
 

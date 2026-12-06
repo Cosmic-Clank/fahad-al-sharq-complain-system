@@ -14,7 +14,7 @@ _Last updated: 2026-12-06_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261206270000_add_inventory_request_groups`.
+  `20261206290000_add_restock_edit_fields`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -22,6 +22,24 @@ _Last updated: 2026-12-06_
   throwaway scripts; record what was checked in the commit message.
 
 ## Recently shipped (newest first)
+
+- 2026-12-06 — **Admin can edit saved warehouse records** (ADMIN only; branch `claude/admin-warehouse-edits-d4b38e`).
+  Restocks: Edit (quantity, total cost ⇄ price per unit, date, supplier, note, replace bill) and Void on each row of
+  **Restock Costs**; a quantity change moves stock by the difference (refused if it would go negative). Purchase
+  orders: after delivery / closed / cancelled the admin can still edit supplier, dates, notes, prices and quantities
+  (never below what was received; items with deliveries can't be removed); each received delivery has Edit
+  (quantity, cost, date, note, bill; 0 = voids that line) and Void; order totals and status follow. The restock form
+  got an optional Supplier field. Item prices were already editable (item edit dialog). Migration
+  `20261206290000_add_restock_edit_fields` is applied to production (7 nullable columns). Tested as admin in the
+  browser with temporary items/suppliers/POs/bills (all deleted, incl. their audit-log rows and low-stock
+  notifications): restock edit (cost, unit price, qty down, date, supplier, note, bill replaced and old file
+  removed), qty up, negative-stock refusal (edit and void), stale-dialog conflict, validation messages, void +
+  "Voided restocks" list, PO delivery edits moving the order Partly received ⇄ Received, over-ordered refusal, a
+  line zeroed (voided), whole-delivery void (→ Ordered), Closed order delivery edited and voided (→ Cancelled),
+  PO edit after delivery (below-received refused, status follows), low-stock notification after a correction.
+  **Not checked:** any `INVENTORY_MANAGER` login (creating a temp manager user was blocked, so the manager-side
+  refusals were only read in code, not exercised), the PO PDF / Excel export contents (generated from the same
+  rows, not opened), Arabic display (dictionary checked by script).
 
 - 2026-12-06 — **Inventory requests: date filter + several items per request** (admin, inventory
   manager, technician; branch `claude/inventory-requests-6f8e81`). (1) Every request list has a date filter —

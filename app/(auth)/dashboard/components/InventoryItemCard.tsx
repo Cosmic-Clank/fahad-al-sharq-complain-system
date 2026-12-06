@@ -60,6 +60,13 @@ interface InventoryItemData {
 		/** Dubai day the count refers to, "YYYY-MM-DD" */
 		adjustmentDate: string;
 		recordedByName: string;
+		/** A restock an admin voided (its stock was taken back) */
+		voided: boolean;
+		voidReason: string;
+		/** Quantity first recorded, when an admin later corrected it */
+		originalQuantity: number | null;
+		/** "corrected <Dubai time> by <name>" when an admin changed the record, else "" */
+		editedNote: string;
 	}[];
 }
 
@@ -387,11 +394,11 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 				) : (
 					<div className='space-y-3'>
 						{item.transactions.map((txn) => (
-							<div key={txn.id} className='flex items-center justify-between p-3 bg-gray-50 rounded-lg border'>
+							<div key={txn.id} className={`flex items-center justify-between p-3 bg-gray-50 rounded-lg border ${txn.voided ? "opacity-60" : ""}`}>
 								<div className='flex items-center gap-3'>
 									<Badge variant={txn.transactionType === "ADD" ? "default" : txn.transactionType === "REMOVE" ? "destructive" : "secondary"}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType}</Badge>
 									<div>
-										<p className='font-medium'>
+										<p className={`font-medium ${txn.voided ? "line-through" : ""}`}>
 											{txn.transactionType === "ADJUST" ? (txn.quantity > 0 ? "+" : txn.quantity < 0 ? "-" : "") : txn.transactionType === "ADD" ? "+" : txn.transactionType === "REMOVE" || txn.transactionType === "REQUEST" ? "-" : "±"}
 											{formatQty(txn.transactionType === "ADJUST" ? Math.abs(txn.quantity) : txn.quantity, item.unit)}
 										</p>
@@ -402,6 +409,9 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 											</p>
 										)}
 										{txn.notes && <p className='text-sm text-gray-500'>{txn.notes}</p>}
+										{txn.originalQuantity !== null && !txn.voided && <p className='text-xs text-amber-700'>Quantity corrected from {formatQty(txn.originalQuantity, item.unit)}</p>}
+										{txn.editedNote && !txn.voided && <p className='text-xs text-amber-700'>Restock {txn.editedNote}</p>}
+										{txn.voided && <p className='text-xs text-red-700'>Voided{txn.voidReason ? ` — ${txn.voidReason}` : ""}</p>}
 									</div>
 								</div>
 								<span className='text-xs text-gray-500'>{txn.createdAt}</span>

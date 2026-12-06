@@ -9,15 +9,8 @@ import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { formatYmd } from "@/lib/stock-adjustment";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-
-const TYPE_FILTERS = [
-	{ value: "", label: "All" },
-	{ value: "ADD", label: "Add" },
-	{ value: "REMOVE", label: "Remove" },
-	{ value: "REQUEST", label: "Request" },
-	{ value: "ADJUST", label: "Adjustment" },
-	{ value: "RETURN", label: "Return" },
-] as const;
+import { signedQtyText, TYPE_FILTERS } from "@/lib/inventory-transactions";
+import InventoryExportButtons from "./InventoryExportButtons";
 
 /** Inventory transaction history (shared by the admin and inventory-manager dashboards). */
 export default async function InventoryTransactionsPage({ searchParams }: { searchParams?: Promise<{ type?: string }> }) {
@@ -60,24 +53,6 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 		}
 	};
 
-	const getSignedQty = (type: string, qty: number, unit?: string | null) => {
-		const formatted = formatQty(qty, unit);
-		if (type === "ADD" || type === "RETURN") {
-			return `+${formatted}`;
-		}
-
-		// Stock adjustments store the signed difference
-		if (type === "ADJUST") {
-			return `${qty > 0 ? "+" : qty < 0 ? "-" : ""}${formatQty(Math.abs(qty), unit)}`;
-		}
-
-		if (type === "REMOVE" || type === "REQUEST") {
-			return `-${formatted}`;
-		}
-
-		return formatted;
-	};
-
 	return (
 		<div className='p-4 space-y-4'>
 			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
@@ -100,6 +75,9 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 								{f.label}
 							</Link>
 						))}
+						<div className='ml-auto'>
+							<InventoryExportButtons request={{ kind: "transactions", type: type || undefined }} />
+						</div>
 					</div>
 					{transactions.length === 0 ? (
 						<p className='text-sm text-gray-500'>{type ? "No transactions of this type." : "No transactions recorded."}</p>
@@ -129,7 +107,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 										<Badge variant={getTypeBadgeVariant(txn.transactionType)}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType}</Badge>
 									</TableCell>
 									<TableCell className={txn.voidedAt ? "font-medium line-through text-gray-400" : "font-medium"}>
-										{getSignedQty(txn.transactionType, txn.quantity, txn.inventory?.unit)}
+										{signedQtyText(txn.transactionType, txn.quantity, txn.inventory?.unit)}
 									</TableCell>
 									<TableCell>
 										{txn.employee ? (

@@ -15,6 +15,7 @@ import { inventoryBasePath } from "@/lib/inventory-paths";
 import AdjustStockDialog, { type AdjustableItem } from "./AdjustStockDialog";
 import { ItemSearchBox } from "@/components/ItemSearchBox";
 import { matchesItemSearch } from "@/lib/item-search";
+import InventoryExportButtons from "./InventoryExportButtons";
 
 type InventoryRowData = {
 	id: string;
@@ -230,6 +231,9 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 		<div className='p-4'>
 			<div className='mb-3 flex flex-wrap items-center gap-3 rounded-md border bg-white p-3'>
 				<ItemSearchBox value={query} onSearch={changeQuery} className='w-full sm:w-96' />
+				<div className='sm:ml-auto'>
+					<InventoryExportButtons request={{ kind: "items", q: query || undefined, group: groupFilter === ALL ? undefined : groupFilter }} />
+				</div>
 				{query && (
 					<span className='text-sm text-gray-600' data-testid='search-count' aria-live='polite'>
 						<span translate='no'>{visibleData.length}</span> item(s) match “<span translate='no'>{query}</span>”

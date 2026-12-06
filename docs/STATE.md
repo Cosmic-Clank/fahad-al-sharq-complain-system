@@ -23,6 +23,19 @@ _Last updated: 2026-12-06_
 
 ## Recently shipped (newest first)
 
+- 2026-12-06 — **Inventory list downloads** (branch `claude/inventory-downloads-97145b`). **Download PDF** and **Download Excel**
+  on All Items (search + group), Low Stock, Transactions (type), Requests and Returns (status tab + date range), Purchase Orders
+  (status + supplier), and a PDF on Restock Costs (it already had Excel). Each file holds every row matching the page's filters, with the
+  filter summary and generated-at (Dubai) at the top, page numbers, landscape where wide. One shared helper (`lib/table-export.ts`, see
+  ARCHITECTURE → List downloads). Limits: Excel 20,000 rows, PDF 5,000 (clear message beyond). PDFs cannot show Arabic text (Helvetica):
+  it appears as "?" with a footnote; Excel keeps it. No migration. Checked as admin against the real data in the browser: All Items
+  (all / search / ungrouped), Low Stock (currently empty), Transactions (all / Add), Requests (pending / all / rejected / custom date
+  range), Returns, Purchase Orders and Restock Costs, reading the files back (exceljs; PDF page count + text) and comparing row counts
+  with the page. **Not checked with real rows:** Returns, Purchase Orders and Low Stock have no data in production yet, and there are no
+  item groups or multi-item requests, so those mappings were only type-checked (the shared helper was stress-tested with 600/5,000/20,000
+  synthetic rows incl. Arabic); no PDF was looked at as an image (no renderer available); no `INVENTORY_MANAGER` login (the manager
+  pages only checked to refuse the admin).
+
 - 2026-12-06 — **Item search** (branch `claude/inventory-search-26661f`). All Items (admin + inventory manager) has a search
   box at the top: case-insensitive partial match on item name or code, over all items (the table already holds every
   item client-side), debounced, with a match count, a "No items match" state and Clear search. `?q=` (and now `?group=`)
@@ -183,6 +196,7 @@ _Last updated: 2026-12-06_
 - `reportActions.ts` is one ~143 KB file with embedded assets.
 - `README.md` is still the create-next-app template.
 - No automated tests.
+- `isRealYmd` in `lib/request-date-range.ts` throws on a well-shaped but impossible date (`?range=custom&from=2026-13-99`), so a hand-edited URL crashes the Requests / Returns pages. The exports refuse such dates up front.
 - React hydration warning on pages with react-data-table pagination (All Items,
   …): its pagination renders differently on the server (no window width). Harmless,
   the table re-renders on the client.

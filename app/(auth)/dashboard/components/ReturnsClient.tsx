@@ -9,6 +9,7 @@ import { RequestDateFilter, useRequestDateRange, type DateFilterLabels } from ".
 import { isInRange } from "@/lib/request-date-range";
 import { countReturns, RETURN_STATUS_LABEL, type ReturnStatus } from "@/lib/inventory-return";
 import { ReturnCard, type ReturnCardData } from "./ReturnCard";
+import InventoryExportButtons from "./InventoryExportButtons";
 
 const LABELS: DateFilterLabels = { one: "return", many: "returns", approved: "Received" };
 
@@ -32,7 +33,7 @@ export function ReturnsClient({ returns }: { returns: ReturnCardData[] }) {
 	return (
 		<>
 			<RequestDateFilter counts={counts} labels={LABELS} />
-			<div className='flex gap-2 flex-wrap'>
+			<div className='flex gap-2 flex-wrap items-center'>
 				{tabs.map((t) => (
 					<Button key={t.value} variant={filter === t.value ? "default" : "outline"} onClick={() => setFilter(t.value)} className='flex gap-2' data-testid={`tab-${t.value}`}>
 						{t.label}
@@ -41,6 +42,9 @@ export function ReturnsClient({ returns }: { returns: ReturnCardData[] }) {
 						</Badge>
 					</Button>
 				))}
+				<div className='ml-auto'>
+					<InventoryExportButtons request={{ kind: "returns", status: filter, range: range.key, from: range.key === "custom" ? (range.from ?? undefined) : undefined, to: range.key === "custom" ? (range.to ?? undefined) : undefined }} />
+				</div>
 			</div>
 
 			{shown.length === 0 ? (

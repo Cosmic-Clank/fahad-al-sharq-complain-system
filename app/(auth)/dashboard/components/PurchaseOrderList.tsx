@@ -10,6 +10,7 @@ import { inventoryBasePath } from "@/lib/inventory-paths";
 import { PO_FILTERS, PO_STATUS_LABELS, PO_STATUS_STYLES, type PoFilter } from "@/lib/purchase-orders";
 import { getPurchaseOrderList } from "./purchase-order-actions";
 import prismaClient from "@/lib/prisma";
+import InventoryExportButtons from "./InventoryExportButtons";
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -95,6 +96,9 @@ export default async function PurchaseOrderList({ filter, supplierId, role }: { 
 						</Link>
 					</span>
 				)}
+				<div className='ml-auto'>
+					<InventoryExportButtons request={{ kind: "purchase-orders", status: filter, supplier: supplierId }} />
+				</div>
 			</div>
 
 			<Card className='p-0 overflow-hidden'>

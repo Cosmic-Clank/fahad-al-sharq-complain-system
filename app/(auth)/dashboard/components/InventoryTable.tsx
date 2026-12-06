@@ -9,7 +9,7 @@ import { isLowStock } from "@/lib/low-stock-shared";
 import { pathMap } from "@/lib/item-groups";
 import { getItemGroups } from "./item-group-actions";
 
-async function InventoryTable({ role = "inventory_manager", initialGroup }: { role?: string; /** ?group= from the URL: a group id, or "none" for ungrouped items */ initialGroup?: string }) {
+async function InventoryTable({ role = "inventory_manager", initialGroup, initialQuery }: { role?: string; /** ?group= from the URL: a group id, or "none" for ungrouped items */ initialGroup?: string; /** ?q= from the URL (already validated by parseItemSearch) */ initialQuery?: string }) {
 	const [data, groups] = await Promise.all([
 		prismaClient.inventory.findMany({
 			orderBy: {
@@ -58,7 +58,7 @@ async function InventoryTable({ role = "inventory_manager", initialGroup }: { ro
 					</Link>
 				</div>
 			)}
-			<CustomInventoryDataTable data={formattedData} role={role} groups={groups} initialGroup={initialGroup} />
+			<CustomInventoryDataTable data={formattedData} role={role} groups={groups} initialGroup={initialGroup} initialQuery={initialQuery ?? ""} />
 		</>
 	);
 }

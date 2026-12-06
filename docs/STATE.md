@@ -23,6 +23,13 @@ _Last updated: 2026-12-06_
 
 ## Recently shipped (newest first)
 
+- 2026-12-06 — **Item search** (branch `claude/inventory-search-26661f`). All Items (admin + inventory manager) has a search
+  box at the top: case-insensitive partial match on item name or code, over all items (the table already holds every
+  item client-side), debounced, with a match count, a "No items match" state and Clear search. `?q=` (and now `?group=`)
+  are mirrored into the URL with `history.replaceState`, so refresh keeps them. Also added to the Low Stock table.
+  Not added: Transactions, technician pages (no item list there); the request-form item picker already searches name
+  and code. No migration; `Inventory.itemName` has no index and none is needed at ~190 items.
+
 - 2026-12-06 — **VAT on restock costs** (UAE VAT 5%; branch `claude/restock-vat-f77ff9`). Every place a restock cost is
   entered or edited — the restock form, receiving a PO delivery, admin restock edit, admin delivery correction — has a
   **VAT** select (VAT 5% default / No VAT 0%) and **"the amount I enter includes / excludes VAT"**, with live Net / VAT /

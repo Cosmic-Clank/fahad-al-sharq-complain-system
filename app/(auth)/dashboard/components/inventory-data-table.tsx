@@ -13,6 +13,8 @@ import { moveItemsToGroup } from "./item-group-actions";
 import { formatQty } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import AdjustStockDialog, { type AdjustableItem } from "./AdjustStockDialog";
+import { ItemSearchBox } from "@/components/ItemSearchBox";
+import { matchesItemSearch } from "@/lib/item-search";
 
 type InventoryRowData = {
 	id: string;
@@ -41,13 +43,29 @@ type InventoryRowData = {
 const ALL = "all";
 const UNGROUPED = "none";
 
-export default function CustomInventoryDataTable({ data, role = "inventory_manager", groups = [], initialGroup }: { data: InventoryRowData[]; role?: string; groups?: ItemGroupRow[]; initialGroup?: string }) {
+/** Mirror the filters into the address bar (no navigation, no server round trip) so a refresh keeps them. */
+function syncUrl(params: Record<string, string | undefined>) {
+	const url = new URL(window.location.href);
+	for (const [key, val] of Object.entries(params)) {
+		if (val) url.searchParams.set(key, val);
+		else url.searchParams.delete(key);
+	}
+	window.history.replaceState(window.history.state, "", url);
+}
+
+export default function CustomInventoryDataTable({ data, role = "inventory_manager", groups = [], initialGroup, initialQuery = "" }: { data: InventoryRowData[]; role?: string; groups?: ItemGroupRow[]; initialGroup?: string; /** ?q= from the URL */ initialQuery?: string }) {
 	const router = useRouter();
+	// Search text applied to name / code (across all items, not just the current page)
+	const [query, setQuery] = React.useState(initialQuery);
+	// Follow ?q= when the server sends a new one (a link click); our own URL updates never change this prop
+	React.useEffect(() => setQuery(initialQuery), [initialQuery]);
 	const options = React.useMemo(() => groupOptions(groups), [groups]);
 	// Filter: "all", "none" (ungrouped) or a group id — a group includes everything in its subgroups
 	const [groupFilter, setGroupFilter] = React.useState<string>(() => (initialGroup === UNGROUPED || (initialGroup && groups.some((g) => String(g.id) === initialGroup)) ? initialGroup : ALL));
 	const [selected, setSelected] = React.useState<InventoryRowData[]>([]);
 	const [clearToggle, setClearToggle] = React.useState(false);
+	// Back to page 1 whenever the search or group changes
+	const resetPage = clearToggle;
 	const [moveTarget, setMoveTarget] = React.useState<string>("");
 	const [moving, setMoving] = React.useState(false);
 	// Item whose "Adjust stock" dialog is open
@@ -61,17 +79,28 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [initialGroup]);
 
-	const visibleData = React.useMemo(() => {
+	const groupData = React.useMemo(() => {
 		if (groupFilter === ALL) return data;
 		if (groupFilter === UNGROUPED) return data.filter((row) => row.groupId === null);
 		const ids = descendantIds(groups, Number(groupFilter));
 		return data.filter((row) => row.groupId !== null && ids.has(row.groupId));
 	}, [data, groupFilter, groups]);
 
+	const visibleData = React.useMemo(() => (query ? groupData.filter((row) => matchesItemSearch(query, row.itemName, row.itemCode)) : groupData), [groupData, query]);
+
 	const changeFilter = (value: string) => {
 		setGroupFilter(value);
 		setSelected([]);
 		setClearToggle((t) => !t);
+		syncUrl({ group: value === ALL ? undefined : value });
+	};
+
+	const changeQuery = (value: string) => {
+		if (value === query) return;
+		setQuery(value);
+		setSelected([]);
+		setClearToggle((t) => !t);
+		syncUrl({ q: value || undefined });
 	};
 
 	const moveSelected = async () => {
@@ -200,6 +229,21 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 	return (
 		<div className='p-4'>
 			<div className='mb-3 flex flex-wrap items-center gap-3 rounded-md border bg-white p-3'>
+				<ItemSearchBox value={query} onSearch={changeQuery} className='w-full sm:w-96' />
+				{query && (
+					<span className='text-sm text-gray-600' data-testid='search-count' aria-live='polite'>
+						<span translate='no'>{visibleData.length}</span> item(s) match “<span translate='no'>{query}</span>”
+					</span>
+				)}
+				{query && (
+					<Button variant='ghost' size='sm' className='gap-1' onClick={() => changeQuery("")}>
+						<X className='h-3.5 w-3.5' />
+						Clear search
+					</Button>
+				)}
+			</div>
+
+			<div className='mb-3 flex flex-wrap items-center gap-3 rounded-md border bg-white p-3'>
 				<label htmlFor='group-filter' className='text-sm font-medium'>
 					Group
 				</label>
@@ -252,7 +296,22 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 				selectableRows
 				onSelectedRowsChange={({ selectedRows }) => setSelected(selectedRows)}
 				clearSelectedRows={clearToggle}
-				noDataComponent={<p className='p-6 text-gray-500'>No items in this group.</p>}
+				paginationResetDefaultPage={resetPage}
+				noDataComponent={
+					query ? (
+						<div className='flex flex-col items-center gap-3 p-6 text-gray-500' data-testid='no-items-match'>
+							<p>
+								No items match “<span translate='no'>{query}</span>”{groupFilter !== ALL && " in this group"}.
+							</p>
+							<Button variant='outline' size='sm' className='gap-1' onClick={() => changeQuery("")}>
+								<X className='h-3.5 w-3.5' />
+								Clear search
+							</Button>
+						</div>
+					) : (
+						<p className='p-6 text-gray-500'>No items in this group.</p>
+					)
+				}
 			/>
 
 			<AdjustStockDialog item={adjusting} open={adjustOpen} onOpenChange={setAdjustOpen} />

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Bell, PackageMinus } from "lucide-react";
+import { Bell, ClipboardList, PackageMinus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { notificationTypeInfo } from "@/lib/notification-types";
 
@@ -14,6 +14,7 @@ const TONE_STYLES = {
 
 const TYPE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
 	LOW_STOCK: PackageMinus,
+	INVENTORY_REQUEST: ClipboardList,
 };
 
 /** Round icon for a notification, coloured by its type. */

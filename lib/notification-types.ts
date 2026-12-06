@@ -30,7 +30,15 @@ export function inventoryBaseForRole(role: Role | string): string | null {
 export const NOTIFICATION_TYPES: Record<string, { label: string; tone: "info" | "warning" | "danger" | "success" }> = {
 	GENERAL: { label: "General", tone: "info" },
 	LOW_STOCK: { label: "Low stock", tone: "warning" },
+	INVENTORY_REQUEST: { label: "Inventory request", tone: "info" },
 };
+
+/** Where each role reviews technicians' inventory requests (null for roles that don't). */
+export function inventoryRequestsPathForRole(role: Role | string): string | null {
+	if (role === "ADMIN") return "/dashboard/admin/inventory/requests";
+	if (role === "INVENTORY_MANAGER") return "/dashboard/inventory_manager/employees/requests";
+	return null;
+}
 
 export function notificationTypeInfo(type: string) {
 	return NOTIFICATION_TYPES[type] ?? NOTIFICATION_TYPES.GENERAL;

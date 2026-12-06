@@ -290,6 +290,10 @@ the latest 8; full list at `/dashboard/<role>/notifications` (`NotificationsPage
   can fire again (old rows stay in the list).
 - New kinds: add the `type` to `NOTIFICATION_TYPES` (label, colour) and an icon in
   `NotificationParts.tsx`; `type` is plain text, no migration needed.
+- **Senders so far:** `LOW_STOCK` (`lib/low-stock.ts`) and `INVENTORY_REQUEST` (end of
+  `createInventoryRequestBatch`, after the transaction and activity log: ADMIN + INVENTORY_MANAGER get
+  one "New inventory request" per submission — item name for one line, "N items" for several —
+  linked via `inventoryRequestsPathForRole`; no dedupe key, so it is never resolved).
 - Reads: `notification-actions.ts` (any signed-in role, always filtered by the
   caller's own `userId`). The bell polls every 60 s while the tab is visible and
   refreshes on focus and when the page marks things read. Read rows older than 180

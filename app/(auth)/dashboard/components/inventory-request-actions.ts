@@ -7,6 +7,8 @@ import { isValidQtyForUnit, QTY_EPSILON, unitLabel } from "@/lib/inventory-units
 import { logActivity } from "@/lib/activity-log";
 import { STOCK_VALUE } from "@/lib/inventory-request-building";
 import { getActor, requireRole } from "@/lib/authz";
+import { notify } from "@/lib/notifications";
+import { inventoryRequestsPathForRole } from "@/lib/notification-types";
 import { requestBatchSchema, type RequestBatchInput } from "@/lib/inventory-request-schema";
 
 /**
@@ -86,6 +88,17 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 				details: `${actor.name} requested ${line.quantity} ${unitLabel(item.unit)} of "${item.itemName}"${created.groupId ? ` (request group #${created.groupId}, ${lines.length} items)` : ""}`,
 			});
 		}
+
+		// One notification per submission (not per line); notify() never throws
+		const where = isStock ? "Stock" : [data.buildingName, shared.location].filter(Boolean).join(", ");
+		const firstItem = itemById.get(lines[0].itemId)!;
+		await notify({
+			roles: ["ADMIN", "INVENTORY_MANAGER"],
+			type: "INVENTORY_REQUEST",
+			title: "New inventory request",
+			message: `${actor.name} requested ${lines.length > 1 ? `${lines.length} items` : `${lines[0].quantity} ${unitLabel(firstItem.unit)} of ${firstItem.itemName}`} for ${where}`,
+			link: inventoryRequestsPathForRole,
+		});
 
 		revalidatePath("/dashboard/employee/inventory");
 		revalidatePath("/dashboard/inventory_manager/employees/requests");

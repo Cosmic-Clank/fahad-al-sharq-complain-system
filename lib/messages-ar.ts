@@ -468,12 +468,38 @@ const MESSAGES_AR: Record<string, string> = {
 	"Failed to record the return. Please try again.": "فشل تسجيل المرتجع. يرجى المحاولة مرة أخرى.",
 	"Please fix the items marked in red.": "يرجى تصحيح الأصناف المحددة باللون الأحمر.",
 	"There is nothing in your stock to return.": "لا يوجد شيء في مخزونك لإرجاعه.",
+
+	// ── Inventory: purchase returns to suppliers (lib/purchase-returns.ts PURCHASE_RETURN_MESSAGES) ──
+	"Only admins and the inventory manager can return goods to a supplier.": "يمكن للمسؤولين ومدير المخزون فقط إرجاع البضائع إلى المورد.",
+	"Only admins can void a purchase return.": "يمكن للمسؤولين فقط إلغاء مرتجع المشتريات.",
+	"Purchase return not found.": "مرتجع المشتريات غير موجود.",
+	"Goods can only be returned on orders that have received deliveries.": "لا يمكن إرجاع البضائع إلا على أوامر الشراء التي تم استلام توريدات عليها.",
+	"Choose at least one item to return.": "اختر صنفاً واحداً على الأقل لإرجاعه.",
+	"A return can have at most 50 items.": "يمكن أن يحتوي المرتجع على 50 صنفاً كحد أقصى.",
+	"The items to return are not valid. Reload the page and try again.": "الأصناف المراد إرجاعها غير صالحة. أعد تحميل الصفحة وحاول مرة أخرى.",
+	"Each delivery line can only appear once on a return.": "يمكن أن يظهر كل بند استلام مرة واحدة فقط في المرتجع.",
+	"The quantity to return must be more than 0.": "يجب أن تكون الكمية المراد إرجاعها أكبر من 0.",
+	"One of the delivery lines was changed or voided meanwhile. Reload the page and try again.": "تم تغيير أحد بنود الاستلام أو إلغاؤه في الأثناء. أعد تحميل الصفحة وحاول مرة أخرى.",
+	"This item was deleted from inventory, so it can't be returned.": "تم حذف هذا الصنف من المخزون، لذلك لا يمكن إرجاعه.",
+	"Please give the reason for the return.": "يرجى ذكر سبب الإرجاع.",
+	"Choose the date the goods were returned.": "اختر تاريخ إرجاع البضائع.",
+	"The return date can't be before the delivery it comes from.": "لا يمكن أن يكون تاريخ الإرجاع قبل تاريخ الاستلام الذي يعود إليه.",
+	"Invalid file. Use a photo (JPEG/PNG) or a PDF, max 4.5MB.": "ملف غير صالح. استخدم صورة (JPEG/PNG) أو ملف PDF بحد أقصى 4.5 ميجابايت.",
+	"Purchase return recorded and stock updated.": "تم تسجيل مرتجع المشتريات وتحديث المخزون.",
+	"Purchase return recorded. The whole delivery is back with the supplier.": "تم تسجيل مرتجع المشتريات. عادت الشحنة بالكامل إلى المورد.",
+	"This purchase return was already voided.": "تم إلغاء مرتجع المشتريات هذا مسبقاً.",
+	"Purchase return voided and its stock put back.": "تم إلغاء مرتجع المشتريات وإعادة كميته إلى المخزون.",
+	"This delivery has goods returned to the supplier. Void those purchase returns first.": "هذا الاستلام يحتوي على بضائع أُرجعت إلى المورد. يرجى إلغاء مرتجعات المشتريات تلك أولاً.",
 };
 
 const ATTENDANCE_STATUS_AR: Record<string, string> = { present: "حاضر", late: "متأخر", absent: "غائب" };
 const ROLE_AR: Record<string, string> = { Employee: "الموظف", "Inventory Manager": "مدير المخزون", "HR Manager": "مدير الموارد البشرية" };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+	[/^You can't return more than is left of this delivery: (.+) \((.+) left\)\.$/, (m) => `لا يمكنك إرجاع أكثر مما تبقى من هذا الاستلام: ${m[1]} (المتبقي ${m[2]}).`],
+	[/^Not enough stock to return (.+): (.+) in stock, (.+) to return\.$/, (m) => `لا يوجد مخزون كافٍ لإرجاع ${m[1]}: المتوفر ${m[2]}، والمطلوب إرجاعه ${m[3]}.`],
+	[/^Only (.+) of this delivery is left to return\.$/, (m) => `المتبقي من هذا الاستلام للإرجاع ${m[1]} فقط.`],
+	[/^Only (.+) in stock\.$/, (m) => `المتوفر في المخزون ${m[1]} فقط.`],
 	[/^Approved all (\d+) items of the request\.$/, (m) => `تمت الموافقة على جميع الأصناف (${m[1]}) في الطلب.`],
 	[/^Rejected all (\d+) items of the request\.$/, (m) => `تم رفض جميع الأصناف (${m[1]}) في الطلب.`],
 	[/^Not enough stock to approve: (.+). Nothing was approved. Approve the other items one by one, or reject these.$/, (m) => `المخزون غير كافٍ للموافقة: ${m[1].replace(/available/g, "المتوفر").replace(/requested/g, "المطلوب")}. لم تتم الموافقة على أي بند. وافق على بقية الأصناف واحداً تلو الآخر، أو ارفض هذه.`],

@@ -194,6 +194,7 @@ model Inventory {
   requests          InventoryRequest[]
   returnItems       InventoryReturnItem[]
   purchaseOrderItems PurchaseOrderItem[]
+  purchaseReturnItems PurchaseReturnItem[]
   employeeStocks    EmployeeInventory[]        @relation("EmployeeInventoryStock")
   complaintUsages   ComplaintInventoryUsage[]  @relation("InventoryUsages")
 
@@ -231,6 +232,8 @@ enum TransactionType {
   REQUEST
   /// Items handed back by a technician into the warehouse (not a purchase: never in Restock Costs)
   RETURN
+  /// Goods sent back to the supplier (a negative purchase: Restock Costs shows it as a negative row)
+  PURCHASE_RETURN
 }
 
 enum InventoryRequestStatus {
@@ -275,6 +278,8 @@ model InventoryTransaction {
   voidReason        String?
   /// RETURN only: the technician return this transaction belongs to (`employeeId` = the technician, `quantity` = what the warehouse accepted)
   returnId          Int?
+  /// PURCHASE_RETURN only: the supplier return this ledger row belongs to (`quantity` = quantity sent back, `cost`/`vat*` = the value credited, all positive)
+  purchaseReturnId  Int?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
@@ -282,9 +287,13 @@ model InventoryTransaction {
   employee          User?             @relation(fields: [employeeId], references: [id], onDelete: SetNull)
   purchaseOrder     PurchaseOrder?    @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
   inventoryReturn   InventoryReturn?  @relation(fields: [returnId], references: [id], onDelete: SetNull)
+  purchaseReturn    PurchaseReturn?   @relation(fields: [purchaseReturnId], references: [id], onDelete: SetNull)
+  /// Supplier returns drawn from this delivery line (PO deliveries only)
+  purchaseReturnItems PurchaseReturnItem[]
 
   @@index([purchaseOrderId])
   @@index([returnId])
+  @@index([purchaseReturnId])
 }
 
 // ───────────────────────── Purchase orders ─────────────────────────
@@ -337,6 +346,7 @@ model PurchaseOrder {
   supplier        Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   items           PurchaseOrderItem[]
   deliveries      InventoryTransaction[]
+  purchaseReturns PurchaseReturn[]
 
   @@index([supplierId])
   @@index([status])
@@ -354,12 +364,67 @@ model PurchaseOrderItem {
   /// Agreed price per unit (AED), if known
   unitPrice        Float?
   quantityReceived Float          @default(0)
+  /// Quantity sent back to the supplier (sum of the live supplier returns on this line); never above `quantityReceived`
+  quantityReturned Float          @default(0)
 
   purchaseOrder    PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   inventory        Inventory?     @relation(fields: [inventoryId], references: [id], onDelete: SetNull)
+  returnItems      PurchaseReturnItem[]
 
   @@index([purchaseOrderId])
   @@index([inventoryId])
+}
+
+/// Goods received on a purchase order and sent back to the supplier. One row per return; its lines are PurchaseReturnItem.
+/// Stock goes down and a PURCHASE_RETURN InventoryTransaction is written per line; an admin can void a return (stock restored).
+model PurchaseReturn {
+  id              Int       @id @default(autoincrement())
+  purchaseOrderId Int
+  /// Dubai calendar day the goods went back, "YYYY-MM-DD" (not in the future)
+  returnDate      String
+  reason          String
+  /// Supplier's credit note / return document in the private inventory-bills bucket
+  creditNotePath  String?
+  recordedByName  String
+  voidedAt        DateTime?
+  voidedByName    String?
+  voidReason      String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  purchaseOrder   PurchaseOrder          @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  items           PurchaseReturnItem[]
+  transactions    InventoryTransaction[]
+
+  @@index([purchaseOrderId])
+  @@index([returnDate])
+}
+
+model PurchaseReturnItem {
+  id                  Int       @id @default(autoincrement())
+  returnId            Int
+  /// The order line and the delivery row (ADD transaction) the goods came from; null if since deleted
+  purchaseOrderItemId Int?
+  sourceTransactionId Int?
+  inventoryId         Int?
+  /// Snapshots, so the return stays readable if the item is deleted
+  itemName            String
+  itemCode            String?
+  unit                Unit      @default(PIECES)
+  quantity            Float
+  /// VAT-inclusive value credited, in AED (proportional to the delivery's cost); vatRate/vatAmount null when the delivery had no VAT breakdown
+  cost                Float
+  vatRate             Float?
+  vatAmount           Float?
+
+  purchaseReturn      PurchaseReturn        @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  purchaseOrderItem   PurchaseOrderItem?    @relation(fields: [purchaseOrderItemId], references: [id], onDelete: SetNull)
+  sourceTransaction   InventoryTransaction? @relation(fields: [sourceTransactionId], references: [id], onDelete: SetNull)
+  inventory           Inventory?            @relation(fields: [inventoryId], references: [id], onDelete: SetNull)
+
+  @@index([returnId])
+  @@index([sourceTransactionId])
+  @@index([purchaseOrderItemId])
 }
 
 model InventoryRequest {

@@ -14,7 +14,7 @@ _Last updated: 2026-12-06_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261206330000_add_inventory_returns`.
+  `20261207010000_add_purchase_returns`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -23,6 +23,24 @@ _Last updated: 2026-12-06_
 
 ## Recently shipped (newest first)
 
+- 2026-12-07 — **Purchase returns** (goods received on a purchase order and sent back to the supplier — the client's "cancel a received PO";
+  branch `claude/purchase-returns-4516b7`, not merged). PO page → **Return to supplier**: pick delivered lines and quantities (≤ delivered minus
+  already returned, ≤ warehouse stock), or **Return the whole delivery** per delivery; required reason, date (Dubai, not future, not before the
+  delivery), optional credit note (photo/PDF, private bucket like bills). Stock goes down atomically (refused if short), each line writes a
+  `PURCHASE_RETURN` transaction, `PurchaseOrderItem.quantityReturned` tracks it and the PO shows "Partly/Fully returned" + a Returned column;
+  the PO **status is unchanged**. The value is the delivery's own cost shared by quantity with VAT recomputed at its rate (a full return cancels
+  it to the fils). **Restock Costs + Excel**: returns are negative rows, so Net/VAT/Total are net of returns ("Purchases X − returns Y"). New
+  **Purchase Returns** list (admin + inventory manager sidebars, date filter), Transactions "Supplier return" filter, PO PDF shows returned
+  quantities. Admin can **void** a return (stock put back). A delivery with live returns can't be edited/voided until they are voided.
+  Migration `20261207010000_add_purchase_returns` is applied to production (enum value `PURCHASE_RETURN`, tables `PurchaseReturn` +
+  `PurchaseReturnItem`, `PurchaseOrderItem.quantityReturned`, nullable `InventoryTransaction.purchaseReturnId`). Tested with temporary items /
+  supplier / PO (all deleted incl. audit-log rows and notifications): browser as admin (partial return with credit note, whole-delivery return,
+  fully-returned badge + message, void, over-quantity and short-stock messages, Restock Costs totals cancelling to 0.00 with no "-0.00", Purchase
+  Returns list + date filter, Transactions filter), the Excel read back from the real export, and ~40 checks through a scratch script with the login
+  stubbed (role refusals incl. EMPLOYEE/none and inventory-manager-can't-void, every validation, delivery edit/void refused with live returns and
+  allowed again after voiding, 3 concurrent returns → one wins, low-stock alert raised by a return and resolved by its void). The value maths was
+  brute-forced (~30,000 assertions). **Not checked:** any real `INVENTORY_MANAGER` login (pages only checked to exist; the role path ran through the
+  stub), the PO PDF's look (generated without error, not viewed), Arabic display (dictionary entries checked by script).
 - 2026-12-06 — **Technician returns** (items from a technician's own stock back to the warehouse; branch
   `claude/technician-returns-05442f`). Technician: **Return to warehouse** on My Stock (also sidebar "Return Items" /
   "My Returns") — pick items from their own stock (≤ held minus what is already in their other pending returns; decimals
@@ -188,6 +206,7 @@ _Last updated: 2026-12-06_
 
 ## Next up
 
+- Client to confirm how a *replacement* after a supplier return should work: today the PO stays Received (the supplier owes nothing more), so a replacement is a new PO or a restock.
 - Client fills in minimum levels (Low Stock → Set minimums).
 - Ask the client whether the 5% estimate for old restocks (before VAT was added) is wanted — today they show "—".
 - Client to confirm how a *partly accepted* return should work (today: the technician's stock drops by the full handed-back quantity, the warehouse gains only what was accepted).

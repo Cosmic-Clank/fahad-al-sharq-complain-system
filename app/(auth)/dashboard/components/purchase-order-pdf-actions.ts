@@ -128,7 +128,7 @@ export async function exportPurchaseOrderPdf(id: number): Promise<PdfResult> {
 	let total = 0;
 	let unpriced = false;
 	po.items.forEach((item, i) => {
-		const needed = item.itemCode ? 30 : 20;
+		const needed = 20 + (item.itemCode ? 10 : 0) + (item.quantityReturned > 0 ? 11 : 0);
 		if (y - needed < M + 80) {
 			page = doc.addPage([A4W, A4H]);
 			y = A4H - M;
@@ -147,6 +147,11 @@ export async function exportPurchaseOrderPdf(id: number): Promise<PdfResult> {
 		if (item.itemCode) {
 			y -= 11;
 			text(fit(`Code: ${item.itemCode}`, font, 7.5, itemWidth), cols.item, 7.5, { color: subt });
+		}
+		if (item.quantityReturned > 0) {
+			// goods that were delivered and then sent back to the supplier (purchase returns)
+			y -= 11;
+			text(fit(`Returned to supplier: ${formatQty(item.quantityReturned, item.unit)} of ${formatQty(item.quantityReceived, item.unit)} received`, font, 7.5, itemWidth), cols.item, 7.5, { color: rgb(0.76, 0.25, 0.05) });
 		}
 		page.drawLine({ start: { x: M, y: y - 6 }, end: { x: A4W - M, y: y - 6 }, thickness: 0.5, color: line });
 	});

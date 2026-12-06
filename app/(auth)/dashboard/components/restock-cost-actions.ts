@@ -6,6 +6,7 @@ import { dubaiDayEnd, dubaiDayStart } from "@/lib/dubai-time";
 import { signedBillUrls } from "@/lib/inventory-bills";
 import { round2 } from "@/lib/hr-payroll";
 import { restockVatTotals, storedVat } from "@/lib/vat";
+import { purchaseReturnNumber } from "@/lib/purchase-returns";
 import { buildRestockCostWorkbook, workbookToBase64, XLSX_MIME, type RestockCostXlsxRow } from "@/lib/xlsx-reports";
 import { poNumber } from "@/lib/purchase-orders";
 import { dubaiDayOf, NOT_RESTOCK_NOTES, userNoteOf } from "@/lib/warehouse-edit";
@@ -42,12 +43,23 @@ export interface RestockCostRow extends RestockCostXlsxRow {
 	/** Only on voided restocks: "Dubai stamp by name" and why */
 	voidedBy?: string | null;
 	voidReason?: string | null;
-	/** Short-lived link to the bill (private bucket), when there is one */
+	/** Short-lived link to the bill (private bucket), or for a return the credit note, when there is one */
 	billUrl: string | null;
+	/** "RETURN" = goods sent back to the supplier: quantity, cost, net and VAT are NEGATIVE, so every total below is net of returns */
+	kind: "RESTOCK" | "RETURN";
+	/** RETURN rows: "PRT-00012" and the reason given */
+	returnNumber?: string;
+	returnReason?: string;
 }
 
 export interface RestockCostReport {
+	/** Restocks and purchase returns (negative rows), newest first */
 	rows: RestockCostRow[];
+	/** Number of restock rows (returns are counted apart) */
+	restockCount: number;
+	/** Purchase returns in the period, as positive figures: what was deducted from the totals */
+	returns: { count: number; total: number; net: number; vat: number };
+	/** Net of returns, VAT-inclusive */
 	totalCost: number;
 	withoutCost: number;
 	/** Restocks that have a cost but no VAT breakdown (recorded before VAT was added): their total is in `totalCost`, not in `vat` */
@@ -55,7 +67,7 @@ export interface RestockCostReport {
 	/** Sum over the restocks that do have a breakdown: net + vat = total */
 	vat: { rows: number; net: number; vat: number; total: number };
 	/** newest month first */
-	months: { month: string; restocks: number; cost: number; net: number; vat: number; withoutVatCost: number }[];
+	months: { month: string; restocks: number; returns: number; cost: number; net: number; vat: number; withoutVatCost: number }[];
 }
 
 function requireInventoryAccess() {
@@ -112,9 +124,70 @@ async function loadRestocks(filters: RestockCostFilters, withBillLinks: boolean,
 		},
 	});
 
-	const links = withBillLinks ? await signedBillUrls(txs.map((t) => t.billPath ?? "")) : new Map<string, string>();
+	// Goods sent back to the supplier: negative rows, so every total of the report is net of them (voided returns don't count)
+	const returnTxs =
+		voided
+			? []
+			: await prismaClient.inventoryTransaction.findMany({
+					where: { transactionType: "PURCHASE_RETURN", voidedAt: null, ...(from || to ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}) },
+					orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+					take: 5000,
+					select: {
+						id: true,
+						inventoryId: true,
+						quantity: true,
+						cost: true,
+						vatRate: true,
+						vatAmount: true,
+						recordedByName: true,
+						createdAt: true,
+						purchaseOrderId: true,
+						purchaseReturnId: true,
+						purchaseOrder: { select: { supplier: { select: { name: true } } } },
+						purchaseReturn: { select: { reason: true, creditNotePath: true } },
+						inventory: { select: { itemName: true, itemCode: true, unit: true } },
+					},
+				});
 
-	return txs.map((t) => {
+	const links = withBillLinks ? await signedBillUrls([...txs.map((t) => t.billPath ?? ""), ...returnTxs.map((t) => t.purchaseReturn?.creditNotePath ?? "")]) : new Map<string, string>();
+
+	const returnRows: RestockCostRow[] = returnTxs.map((t) => {
+		const date = dubaiStamp(t.createdAt);
+		const gross = t.cost ?? 0;
+		const net = t.vatAmount !== null ? round2(gross - t.vatAmount) : null;
+		const credit = t.purchaseReturn?.creditNotePath ?? null;
+		return {
+			id: t.id,
+			inventoryId: t.inventoryId,
+			date,
+			month: date.slice(0, 7),
+			itemName: t.inventory.itemName,
+			itemCode: t.inventory.itemCode,
+			quantity: 0 - t.quantity, // (0 - x, so a zero VAT doesn't print as -0.00)
+			unit: t.inventory.unit,
+			cost: 0 - gross,
+			vatRate: t.vatRate,
+			vatAmount: t.vatAmount !== null ? 0 - t.vatAmount : null,
+			net: net !== null ? 0 - net : null,
+			recordedBy: t.recordedByName,
+			notes: t.purchaseReturn ? `Returned to supplier — ${t.purchaseReturn.reason}` : "Returned to supplier",
+			day: dubaiDayOf(t.createdAt),
+			userNote: "",
+			supplierName: t.purchaseOrder?.supplier.name ?? null,
+			purchaseOrderId: t.purchaseOrderId,
+			poNumber: t.purchaseOrderId !== null ? poNumber(t.purchaseOrderId) : null,
+			editedBy: null,
+			originalQuantity: null,
+			unitPrice: t.quantity > 0 ? round2(gross / t.quantity) : null,
+			hasBill: !!credit,
+			billUrl: credit ? (links.get(credit) ?? null) : null,
+			kind: "RETURN" as const,
+			returnNumber: t.purchaseReturnId !== null ? purchaseReturnNumber(t.purchaseReturnId) : undefined,
+			returnReason: t.purchaseReturn?.reason,
+		};
+	});
+
+	const restockRows: RestockCostRow[] = txs.map((t) => {
 		const date = dubaiStamp(t.createdAt);
 		return {
 			id: t.id,
@@ -143,8 +216,12 @@ async function loadRestocks(filters: RestockCostFilters, withBillLinks: boolean,
 			voidReason: t.voidReason,
 			hasBill: !!t.billPath,
 			billUrl: t.billPath ? (links.get(t.billPath) ?? null) : null,
+			kind: "RESTOCK" as const,
 		};
 	});
+
+	// newest first (the Dubai stamp sorts as text), a return and a restock at the same minute keep their id order
+	return [...restockRows, ...returnRows].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1));
 }
 
 /** Voided restocks in the range (admin only), newest first. They are not part of any total. */
@@ -155,7 +232,7 @@ export async function getVoidedRestocks(filters: RestockCostFilters): Promise<Re
 
 /** Every restock in the range with its cost and bill, plus totals per month. */
 export async function getRestockCostReport(filters: RestockCostFilters): Promise<RestockCostReport> {
-	if (!(await requireInventoryAccess())) return { rows: [], totalCost: 0, withoutCost: 0, withoutVat: { count: 0, total: 0 }, vat: { rows: 0, net: 0, vat: 0, total: 0 }, months: [] };
+	if (!(await requireInventoryAccess())) return { rows: [], restockCount: 0, returns: { count: 0, total: 0, net: 0, vat: 0 }, totalCost: 0, withoutCost: 0, withoutVat: { count: 0, total: 0 }, vat: { rows: 0, net: 0, vat: 0, total: 0 }, months: [] };
 	const rows = await loadRestocks(filters, true);
 
 	const byMonth = new Map<string, typeof rows>();
@@ -166,18 +243,22 @@ export async function getRestockCostReport(filters: RestockCostFilters): Promise
 	}
 
 	const totals = restockVatTotals(rows);
+	const restocks = rows.filter((r) => r.kind === "RESTOCK");
+	const returned = restockVatTotals(rows.filter((r) => r.kind === "RETURN"));
 
 	return {
 		rows,
+		restockCount: restocks.length,
+		returns: { count: rows.length - restocks.length, total: -returned.total, net: -returned.vat.net, vat: -returned.vat.vat },
 		totalCost: totals.total,
-		withoutCost: rows.filter((r) => r.cost === null).length,
+		withoutCost: restocks.filter((r) => r.cost === null).length,
 		withoutVat: totals.withoutVat,
 		vat: totals.vat,
 		months: [...byMonth.entries()]
 			.sort((a, b) => b[0].localeCompare(a[0]))
 			.map(([month, list]) => {
 				const t = restockVatTotals(list);
-				return { month, restocks: list.length, cost: t.total, net: t.vat.net, vat: t.vat.vat, withoutVatCost: t.withoutVat.total };
+				return { month, restocks: list.filter((r) => r.kind === "RESTOCK").length, returns: list.filter((r) => r.kind === "RETURN").length, cost: t.total, net: t.vat.net, vat: t.vat.vat, withoutVatCost: t.withoutVat.total };
 			}),
 	};
 }

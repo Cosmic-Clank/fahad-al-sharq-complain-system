@@ -16,6 +16,7 @@ import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
 import { removeBill, uploadBill } from "@/lib/inventory-bills";
 import { formatQty, isValidQtyForUnit, QTY_EPSILON } from "@/lib/inventory-units";
 import { DELIVERY_EDITABLE_STATUSES, derivePoStatus, MAX_PO_LINE_COST, poNumber } from "@/lib/purchase-orders";
+import { PURCHASE_RETURN_MESSAGES } from "@/lib/purchase-returns";
 import {
 	DEFAULT_RESTOCK_NOTE,
 	dubaiDayOf,
@@ -105,6 +106,9 @@ async function loadGroup(tx: Tx, anchorId: number, expectPo: boolean): Promise<{
 		select: ROW_SELECT,
 		orderBy: { id: "asc" },
 	});
+	// Goods already sent back to the supplier (purchase returns): the delivery can't change under them — void those first
+	const returned = await tx.purchaseReturnItem.count({ where: { sourceTransactionId: { in: rows.map((r) => r.id) }, purchaseReturn: { voidedAt: null } } });
+	if (returned > 0) throw new EditError(PURCHASE_RETURN_MESSAGES.deliveryHasReturns);
 	return { anchor, rows, po: { id: po.id, status: po.status, supplierName: po.supplier.name } };
 }
 

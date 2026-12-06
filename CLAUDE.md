@@ -163,6 +163,7 @@ components/ui/              # shadcn/ui components
 - Restock money: `InventoryTransaction.cost` is the **VAT-inclusive total**; VAT is `vatRate`/`vatAmount` (null on pre-VAT rows) — always compute with `lib/vat.ts`, in whole fils, never from client numbers
 - Stock changes must be atomic: conditional `updateMany` / transactions, compare with `QTY_EPSILON`
 - ESLint errors are ignored during `next build` — fix them separately with `pnpm lint`
+- Parallel sessions share the one production DB: give temporary test data a name no other session uses (not just `ZZ-TEMP…`) and delete only rows you created by id — another session's cleanup by name pattern deleted a colleague's items once
 - The `(auth)` route group is a layout group only — it does not add `/auth` to the URL
 
 ## Code Style

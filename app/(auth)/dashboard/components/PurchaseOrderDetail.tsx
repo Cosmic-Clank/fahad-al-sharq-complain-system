@@ -7,11 +7,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { formatQty } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
-import { OPEN_PO_STATUSES, PO_STATUS_LABELS, PO_STATUS_STYLES } from "@/lib/purchase-orders";
+import { DELIVERY_EDITABLE_STATUSES, OPEN_PO_STATUSES, PO_STATUS_LABELS, PO_STATUS_STYLES } from "@/lib/purchase-orders";
+import { purchaseReturnNumber, RETURN_STATE_LABELS, returnState } from "@/lib/purchase-returns";
 import { getPurchaseOrderDetail } from "./purchase-order-actions";
 import PurchaseOrderButtons from "./PurchaseOrderButtons";
 import ReceiveDeliveryForm from "./ReceiveDeliveryForm";
 import DeliveryEditButtons from "./DeliveryEditButtons";
+import { getPurchaseOrderReturnData } from "./purchase-return-actions";
+import { ReturnToSupplierButton, VoidPurchaseReturnButton } from "./PurchaseReturnButtons";
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -33,6 +36,12 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 		);
 	}
 
+	const { returns, deliveries: returnableDeliveries } = await getPurchaseOrderReturnData(po.id);
+	const liveReturns = returns.filter((r) => !r.voided);
+	// Returns don't change the order's status (it was received; what went back is shown next to it) — see docs/ARCHITECTURE.md
+	const sentBack = returnState(po.items);
+	const canReturn = DELIVERY_EDITABLE_STATUSES.includes(po.status) && returnableDeliveries.some((d) => d.lines.some((l) => l.remaining > 0));
+	const showReturned = po.items.some((i) => i.quantityReturned > 0);
 	const isOpen = OPEN_PO_STATUSES.includes(po.status);
 	const receivable = po.items
 		.filter((i) => i.remaining > 0)
@@ -52,6 +61,11 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 					</h1>
 					<Badge className={PO_STATUS_STYLES[po.status]}>{PO_STATUS_LABELS[po.status]}</Badge>
 					{po.overdue && <Badge className='bg-red-100 text-red-700 hover:bg-red-100'>Overdue</Badge>}
+					{sentBack !== "NONE" && (
+						<Badge className='bg-orange-100 text-orange-800 hover:bg-orange-100' data-testid='return-state'>
+							{RETURN_STATE_LABELS[sentBack]}
+						</Badge>
+					)}
 				</div>
 				<p className='text-gray-600'>
 					To <span className='font-medium text-gray-900'>{po.supplier.name}</span>
@@ -63,7 +77,10 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 						</>
 					)}
 				</p>
-				<PurchaseOrderButtons id={po.id} number={po.number} status={po.status} role={role} />
+				<div className='flex flex-wrap items-center gap-2'>
+					<PurchaseOrderButtons id={po.id} number={po.number} status={po.status} role={role} />
+					{(canReturn || liveReturns.length > 0) && <ReturnToSupplierButton poId={po.id} poNumber={po.number} deliveries={returnableDeliveries} />}
+				</div>
 			</div>
 
 			<div className='grid gap-4 md:grid-cols-2'>
@@ -128,6 +145,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 								<TableHead>Item</TableHead>
 								<TableHead className='text-right'>Ordered</TableHead>
 								{showReceived && <TableHead className='text-right'>Received</TableHead>}
+								{showReceived && showReturned && <TableHead className='text-right'>Returned</TableHead>}
 								{showReceived && <TableHead className='text-right'>Still due</TableHead>}
 								<TableHead className='text-right'>Unit price (AED)</TableHead>
 								<TableHead className='text-right'>Amount (AED)</TableHead>
@@ -148,6 +166,9 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 									</TableCell>
 									<TableCell className='text-right whitespace-nowrap'>{formatQty(i.quantity, i.unit)}</TableCell>
 									{showReceived && <TableCell className='text-right whitespace-nowrap'>{formatQty(i.quantityReceived, i.unit)}</TableCell>}
+									{showReceived && showReturned && (
+										<TableCell className='text-right whitespace-nowrap text-orange-700'>{i.quantityReturned > 0 ? formatQty(i.quantityReturned, i.unit) : <span className='text-gray-400'>—</span>}</TableCell>
+									)}
 									{showReceived && (
 										<TableCell className={cn("text-right whitespace-nowrap", i.remaining > 0 ? "text-amber-700 font-medium" : "text-green-700")}>
 											{i.remaining > 0 ? formatQty(i.remaining, i.unit) : "—"}
@@ -158,7 +179,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 								</TableRow>
 							))}
 							<TableRow className='bg-gray-50'>
-								<TableCell colSpan={showReceived ? 5 : 3} className='text-right font-semibold'>
+								<TableCell colSpan={showReceived ? (showReturned ? 6 : 5) : 3} className='text-right font-semibold'>
 									Total{po.hasUnpricedLines ? " of priced items" : ""}
 								</TableCell>
 								<TableCell className='text-right font-bold'>{aed(po.total ?? 0)}</TableCell>
@@ -252,6 +273,80 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 												)}
 											</TableCell>
 										)}
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					</div>
+				</Card>
+			)}
+
+			{/* Goods sent back to the supplier */}
+			{returns.length > 0 && (
+				<Card className='p-0 overflow-hidden' data-testid='returns-card'>
+					<div className='px-4 py-3 bg-gray-50 border-b font-semibold flex justify-between'>
+						<span>Returned to supplier</span>
+						<span>Credited (incl. VAT): AED {aed(liveReturns.reduce((s, r) => s + r.total, 0))}</span>
+					</div>
+					<div className='overflow-x-auto'>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Return</TableHead>
+									<TableHead>Items</TableHead>
+									<TableHead className='text-right'>Value incl. VAT (AED)</TableHead>
+									<TableHead>Reason</TableHead>
+									<TableHead>Credit note</TableHead>
+									<TableHead>Recorded by</TableHead>
+									{role === "admin" && <TableHead />}
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{returns.map((r) => (
+									<TableRow key={r.id} className={r.voided ? "text-gray-400 bg-gray-50" : undefined}>
+										<TableCell className='whitespace-nowrap text-sm align-top'>
+											<span className='font-medium' translate='no'>
+												{r.number}
+											</span>
+											<span className='block'>{r.returnDate}</span>
+											{r.voided && <Badge className='mt-1 bg-red-100 text-red-700 hover:bg-red-100'>Voided</Badge>}
+										</TableCell>
+										<TableCell className='text-sm align-top'>
+											{r.items.map((i, idx) => (
+												<span key={idx} className={cn("block", r.voided && "line-through")}>
+													{i.itemName}: {formatQty(i.quantity, i.unit)}
+												</span>
+											))}
+											{r.voided && (
+												<span className='block text-xs text-red-700 mt-1'>
+													Voided {r.voidedBy}
+													{r.voidReason ? ` — ${r.voidReason}` : ""}
+												</span>
+											)}
+										</TableCell>
+										<TableCell className='text-right font-medium align-top'>
+											{aed(r.total)}
+											{r.vatItems > 0 && (
+												<span className='block text-xs font-normal text-gray-500'>
+													net {aed(r.net)} + VAT {aed(r.vat)}
+												</span>
+											)}
+										</TableCell>
+										<TableCell className='text-sm align-top max-w-64'>{r.reason}</TableCell>
+										<TableCell className='align-top'>
+											{r.creditNoteUrl ? (
+												<a href={r.creditNoteUrl} target='_blank' rel='noopener noreferrer' className='inline-flex items-center gap-1 text-sm text-primary hover:underline'>
+													View <ExternalLink className='h-3.5 w-3.5' />
+												</a>
+											) : (
+												<span className='text-xs text-gray-400'>{r.hasCreditNote ? "Unavailable" : "None"}</span>
+											)}
+										</TableCell>
+										<TableCell className='text-sm align-top'>
+											{r.recordedByName}
+											<span className='block text-xs text-gray-500'>{r.recordedAt}</span>
+										</TableCell>
+										{role === "admin" && <TableCell className='align-top'>{!r.voided && <VoidPurchaseReturnButton id={r.id} number={purchaseReturnNumber(r.id)} />}</TableCell>}
 									</TableRow>
 								))}
 							</TableBody>

@@ -161,6 +161,8 @@ export interface PoDetailLine {
 	quantity: number;
 	unitPrice: number | null;
 	quantityReceived: number;
+	/** Sent back to the supplier (live purchase returns) */
+	quantityReturned: number;
 	remaining: number;
 	lineTotal: number | null;
 }
@@ -231,6 +233,8 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 			supplier: true,
 			items: { orderBy: { id: "asc" } },
 			deliveries: {
+				// the order also holds PURCHASE_RETURN transactions (goods sent back): those are shown as returns, not deliveries
+				where: { transactionType: "ADD" },
 				orderBy: [{ createdAt: "asc" }, { id: "asc" }],
 				select: {
 					id: true,
@@ -312,6 +316,7 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 		quantity: i.quantity,
 		unitPrice: i.unitPrice,
 		quantityReceived: i.quantityReceived,
+		quantityReturned: i.quantityReturned,
 		remaining: Math.max(0, Number((i.quantity - i.quantityReceived).toFixed(3))),
 		lineTotal: i.unitPrice !== null ? round2(i.quantity * i.unitPrice) : null,
 	}));

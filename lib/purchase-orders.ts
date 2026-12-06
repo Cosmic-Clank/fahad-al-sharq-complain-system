@@ -75,7 +75,7 @@ export const PO_MESSAGES = {
 	duplicateItem: "Each item can only appear once on an order.",
 	itemMissing: "One of the items no longer exists. Please reload the page.",
 	quantityInvalid: "Each quantity must be more than 0.",
-	quantityWhole: "Quantity must be a whole number for items counted in pieces.",
+	quantityWhole: "Quantity must be a whole number for this unit.",
 	priceInvalid: "Each price must be 0 AED or more.",
 	priceTooHigh: "That price looks too high. Please check it.",
 	dateInvalid: "Invalid date.",

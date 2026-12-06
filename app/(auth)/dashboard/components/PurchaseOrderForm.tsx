@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loading } from "@/components/ui/loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ItemsCombobox } from "@/components/ItemsCombobox";
-import { formatQty, isValidQtyForUnit, qtyStep, unitLabel } from "@/lib/inventory-units";
+import { formatQty, isValidQtyForUnit, qtyStep, unitLabel , type UnitRef } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { MAX_PO_LINES, PO_MESSAGES } from "@/lib/purchase-orders";
 import { WAREHOUSE_EDIT_MESSAGES } from "@/lib/warehouse-edit";
@@ -25,7 +25,7 @@ export interface PoFormItemOption {
 	id: number;
 	itemName: string;
 	itemCode: string | null;
-	unit: string;
+	unit: UnitRef;
 	quantity: number;
 	unitPrice: number | null;
 }

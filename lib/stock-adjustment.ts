@@ -4,14 +4,14 @@
 // of type ADJUST whose `quantity` is the SIGNED difference (after - before), with quantityBefore,
 // quantityAfter, reason and adjustmentDate filled in.
 import { z } from "zod";
-import { isValidQtyForUnit } from "./inventory-units";
+import { isValidQtyForUnit , type UnitRef } from "./inventory-units";
 import { todayYmdDubai } from "./hr-dates";
 
 export const ADJUSTMENT_MESSAGES = {
 	unauthorized: "Only admins and the inventory manager can adjust stock.",
 	countedRequired: "Enter the counted quantity.",
 	countedInvalid: "The counted quantity must be 0 or more.",
-	countedWhole: "Quantity must be a whole number for items counted in pieces",
+	countedWhole: "Quantity must be a whole number for this unit",
 	reasonRequired: "Please give a reason for the adjustment.",
 	reasonShort: "The reason must be at least 3 characters long.",
 	reasonLong: "The reason must be at most 500 characters long.",
@@ -69,7 +69,7 @@ const dateField = z
 	});
 
 /** The three things the user fills in. `unit` decides whether decimals are allowed. */
-export function adjustmentFormSchema(unit: string) {
+export function adjustmentFormSchema(unit: UnitRef) {
 	return z
 		.object({ countedQuantity: countedQuantityField, reason: reasonField, adjustmentDate: dateField })
 		.superRefine((data, ctx) => {

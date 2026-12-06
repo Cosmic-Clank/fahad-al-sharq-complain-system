@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loading } from "@/components/ui/loading";
 import { BILL_MESSAGES, BILL_TYPES, MAX_BILL_BYTES } from "@/lib/inventory-bill-rules";
 import { shrinkImageIfLarge } from "@/lib/shrink-image";
-import { formatQty, isValidQtyForUnit, QTY_EPSILON, qtyStep, unitLabel } from "@/lib/inventory-units";
+import { formatQty, isValidQtyForUnit, QTY_EPSILON, qtyStep, unitLabel , type UnitRef } from "@/lib/inventory-units";
 import { PO_MESSAGES } from "@/lib/purchase-orders";
 import { receivePurchaseOrderDelivery } from "./purchase-order-actions";
 import { computeVat, sumVat, UAE_VAT_RATE, type VatMode, type VatRateChoice } from "@/lib/vat";
@@ -22,7 +22,7 @@ export interface ReceivableLine {
 	id: number;
 	itemName: string;
 	itemCode: string | null;
-	unit: string;
+	unit: UnitRef;
 	remaining: number;
 	unitPrice: number | null;
 	/** false when the stock item was deleted: the line can't be received */

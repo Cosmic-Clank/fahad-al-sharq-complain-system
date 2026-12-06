@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loading } from "@/components/ui/loading";
 import { BILL_MESSAGES, BILL_TYPES, MAX_BILL_BYTES } from "@/lib/inventory-bill-rules";
 import { shrinkImageIfLarge } from "@/lib/shrink-image";
-import { formatQty, qtyStep, unitLabel } from "@/lib/inventory-units";
+import { formatQty, qtyStep, unitLabel , type UnitRef } from "@/lib/inventory-units";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import { EARLIEST_RESTOCK_DATE, MAX_RESTOCK_NOTE, MAX_SUPPLIER_NAME, MAX_VOID_REASON, restockEditSchema, unitPriceText, type RestockEditValues } from "@/lib/warehouse-edit";
 import { inventoryBasePath } from "@/lib/inventory-paths";
@@ -29,7 +29,7 @@ import { VatFields, VatSummary } from "./VatFields";
 export interface EditableRestock {
 	id: number;
 	itemName: string;
-	unit: string;
+	unit: UnitRef;
 	quantity: number;
 	cost: number | null;
 	/** VAT breakdown; null on restocks recorded before VAT was added */

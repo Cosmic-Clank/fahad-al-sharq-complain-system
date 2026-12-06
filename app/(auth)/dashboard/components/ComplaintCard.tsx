@@ -24,7 +24,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 
 // NEW: Signature canvas
 import SignatureCanvas from "react-signature-canvas";
-import { formatQty } from "@/lib/inventory-units";
+import { formatQty , type UnitRef } from "@/lib/inventory-units";
 
 // Define the data type for a single complaint
 interface ComplaintData {
@@ -65,7 +65,7 @@ interface ComplaintData {
 		quantityUsed: number;
 		notes: string | null;
 		createdAt: string;
-		inventory: { itemName: string; itemCode: string | null; category: string | null; unit: string };
+		inventory: { itemName: string; itemCode: string | null; category: string | null; unit: UnitRef };
 		employee: { fullName: string };
 	}[];
 	/** Private jobs, admins only: what the customer was charged */

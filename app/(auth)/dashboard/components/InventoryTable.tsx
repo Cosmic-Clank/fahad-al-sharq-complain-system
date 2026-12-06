@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import CustomInventoryDataTable from "./inventory-data-table";
 import prismaClient from "@/lib/prisma";
+import { CUSTOM_UNIT_SELECT, unitRef } from "@/lib/inventory-units";
 import { dubaiDateString } from "@/lib/dubai-time";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { isLowStock } from "@/lib/low-stock-shared";
@@ -12,6 +13,7 @@ import { getItemGroups } from "./item-group-actions";
 async function InventoryTable({ role = "inventory_manager", initialGroup, initialQuery }: { role?: string; /** ?group= from the URL: a group id, or "none" for ungrouped items */ initialGroup?: string; /** ?q= from the URL (already validated by parseItemSearch) */ initialQuery?: string }) {
 	const [data, groups] = await Promise.all([
 		prismaClient.inventory.findMany({
+			include: { customUnit: { select: CUSTOM_UNIT_SELECT } },
 			orderBy: {
 				createdAt: "desc",
 			},
@@ -29,7 +31,7 @@ async function InventoryTable({ role = "inventory_manager", initialGroup, initia
 		groupPath: item.groupId !== null ? (paths.get(item.groupId) ?? "-") : "-",
 		description: item.description || "-",
 		quantity: item.quantity,
-		unit: item.unit,
+		unit: unitRef(item),
 		minQuantity: item.minQuantity,
 		low: isLowStock(item.quantity, item.minQuantity),
 		unitPrice: item.unitPrice ? `AED ${item.unitPrice.toFixed(2)}` : "-",

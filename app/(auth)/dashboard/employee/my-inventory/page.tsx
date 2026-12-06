@@ -6,7 +6,7 @@ import { PackageOpen, Package, Undo2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { formatQty, QTY_EPSILON } from "@/lib/inventory-units";
+import { formatQty, QTY_EPSILON , UNIT_SELECT } from "@/lib/inventory-units";
 import { withRole } from "@/lib/page-guard";
 import { getMyReturnableStock } from "../../components/inventory-return-actions";
 
@@ -26,7 +26,7 @@ async function page() {
 					itemName: true,
 					itemCode: true,
 					category: true,
-					unit: true,
+					...UNIT_SELECT,
 					imageUrl: true,
 					division: true,
 				},
@@ -102,12 +102,12 @@ async function page() {
 							<div className="mt-auto pt-2 border-t border-gray-100 flex items-center justify-between">
 								<span className="text-xs text-gray-500">In stock</span>
 								<span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-bold bg-green-100 text-green-800">
-									{formatQty(item.quantity, item.inventory.unit)}
+									{formatQty(item.quantity, item.inventory)}
 								</span>
 							</div>
 							{pendingReturn.has(item.inventoryId) && (
 								<p className="text-xs text-amber-700">
-									{formatQty(pendingReturn.get(item.inventoryId)!.qty, item.inventory.unit)} in a pending return to the warehouse
+									{formatQty(pendingReturn.get(item.inventoryId)!.qty, item.inventory)} in a pending return to the warehouse
 								</p>
 							)}
 						</Card>

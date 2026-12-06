@@ -1,6 +1,6 @@
 // Minimum stock levels: pure helpers and messages shared by client and server
 // (lib/low-stock.ts holds the server side). Keep messages in sync with lib/messages-ar.ts.
-import { allowsDecimals, QTY_EPSILON } from "./inventory-units";
+import { allowsDecimals, QTY_EPSILON , type UnitRef } from "./inventory-units";
 
 export const LOW_STOCK_MESSAGES = {
 	saved: "Minimum stock level saved.",
@@ -19,7 +19,7 @@ export function isLowStock(quantity: number, minQuantity: number | null | undefi
  * How much to order: enough to reach twice the minimum (at least one unit above it),
  * minus what is in stock and what open orders will still deliver. Pieces round up.
  */
-export function suggestedReorderQty(quantity: number, minQuantity: number, onOrder: number, unit: string): number {
+export function suggestedReorderQty(quantity: number, minQuantity: number, onOrder: number, unit: UnitRef): number {
 	const target = Math.max(2 * minQuantity, minQuantity + 1);
 	const need = Math.max(0, target - quantity - onOrder);
 	if (need <= QTY_EPSILON) return 0;

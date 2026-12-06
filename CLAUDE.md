@@ -112,7 +112,8 @@ lib/
   page-guard.tsx            # withRole(roles, Page) for dashboard pages
   dubai-time.ts             # Dubai-time formatting for server-rendered dates
   hr-*.ts                   # HR dates (Dubai strings), payroll, leave, roles, salary summary
-  inventory-*.ts            # Units/formatQty/QTY_EPSILON, bills, request-building mapping
+  inventory-units.ts        # Units of measure: UnitRef, formatQty, isValidQtyForUnit, QTY_EPSILON (client-safe); inventory-units-server.ts = DB side
+  inventory-*.ts            # bills, request-building mapping, unit admin rules/safety
   messages-ar.ts            # English→Arabic message dictionary (translateMessage)
   notify.ts                 # toast / showAlert / askConfirm — translated; use instead of sonner/alert
   activity-log.ts           # logActivity — call after every successful write
@@ -161,6 +162,9 @@ components/ui/              # shadcn/ui components
 - The server runs in UTC — format server-rendered dates with `lib/dubai-time.ts`, not `toLocaleString()`
 - pdf-lib uses Helvetica (WinAnsi): pass text through `toWinAnsi` (`lib/pdf-text.ts`) and check signatures with `isValidSignature` before `embedPng` (a corrupt PNG hangs pdf-lib)
 - Restock money: `InventoryTransaction.cost` is the **VAT-inclusive total**; VAT is `vatRate`/`vatAmount` (null on pre-VAT rows) — always compute with `lib/vat.ts`, in whole fils, never from client numbers
+- Quantities and units: never print or validate a quantity with a bare `item.unit` — a custom unit is `unit = CUSTOM` + `customUnitId`.
+  Select `...UNIT_SELECT` (or `include: WITH_UNIT`) wherever an item's unit is read and pass the row (or `unitRef(row)`) to
+  `formatQty` / `isValidQtyForUnit` / `qtyStep` (`lib/inventory-units.ts`; the types reject the bare enum on purpose)
 - Stock changes must be atomic: conditional `updateMany` / transactions, compare with `QTY_EPSILON`
 - ESLint errors are ignored during `next build` — fix them separately with `pnpm lint`
 - Parallel sessions share the one production DB: give temporary test data a name no other session uses (not just `ZZ-TEMP…`) and delete only rows you created by id — another session's cleanup by name pattern deleted a colleague's items once

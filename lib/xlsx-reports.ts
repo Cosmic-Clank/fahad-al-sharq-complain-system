@@ -2,7 +2,7 @@
 // plain data so they can be unit-tested in node without a session.
 import ExcelJS from "exceljs";
 import { daysInMonth, monthLabel } from "./hr-dates";
-import { unitLabel } from "./inventory-units";
+import { unitLabel , type UnitRef } from "./inventory-units";
 import { restockVatTotals } from "./vat";
 import type { SalarySummary } from "./hr-salary-summary";
 
@@ -112,7 +112,7 @@ export interface UsageXlsxRow {
 	itemName: string;
 	itemCode: string | null;
 	category: string | null;
-	unit: string;
+	unit: UnitRef;
 	totalQuantity: number;
 	timesUsed: number;
 	estimatedCost: number | null; // null when no unit price is set
@@ -238,7 +238,7 @@ export interface RestockCostXlsxRow {
 	itemName: string;
 	itemCode: string | null;
 	quantity: number;
-	unit: string;
+	unit: UnitRef;
 	/** The VAT-INCLUSIVE total; null for restocks recorded before costs were required */
 	cost: number | null;
 	/** VAT breakdown: null on restocks recorded before VAT was added (they only have the total) */

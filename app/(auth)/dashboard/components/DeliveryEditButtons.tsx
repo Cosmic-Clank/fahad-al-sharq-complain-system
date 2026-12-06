@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loading } from "@/components/ui/loading";
 import { BILL_MESSAGES, BILL_TYPES, MAX_BILL_BYTES } from "@/lib/inventory-bill-rules";
 import { shrinkImageIfLarge } from "@/lib/shrink-image";
-import { formatQty, qtyStep, unitLabel } from "@/lib/inventory-units";
+import { formatQty, qtyStep, unitLabel , type UnitRef } from "@/lib/inventory-units";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import { deliveryEditSchema, EARLIEST_RESTOCK_DATE, type DeliveryEditValues } from "@/lib/warehouse-edit";
 import { updatePurchaseOrderDelivery, voidPurchaseOrderDelivery } from "./warehouse-edit-actions";
@@ -32,7 +32,7 @@ export interface EditableDelivery {
 	vatRate: number | null;
 	hasBill: boolean;
 	billUrl: string | null;
-	lines: { id: number; itemName: string; unit: string; quantity: number; cost: number | null }[];
+	lines: { id: number; itemName: string; unit: UnitRef; quantity: number; cost: number | null }[];
 }
 
 const money = (n: number) => String(Math.round(n * 100) / 100);

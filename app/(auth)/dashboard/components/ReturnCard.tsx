@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/notify";
-import { formatQty, isValidQtyForUnit, qtyStep, QTY_EPSILON } from "@/lib/inventory-units";
+import { formatQty, isValidQtyForUnit, qtyStep, QTY_EPSILON, type UnitSource } from "@/lib/inventory-units";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { MAX_RETURN_NOTE_LENGTH, RETURN_STATUS_LABEL, RETURN_STATUS_STYLE, type ReturnStatus } from "@/lib/inventory-return";
 import { cancelInventoryReturn, confirmInventoryReturn, rejectInventoryReturn } from "./inventory-return-actions";
@@ -24,7 +24,7 @@ export interface ReturnCardData {
 	employee?: { fullName: string; username: string } | null;
 	decidedBy: { fullName: string } | null;
 	recordedBy: { fullName: string } | null;
-	items: { id: number; inventoryId: number; quantity: number; quantityReceived: number | null; inventory: { itemName: string; itemCode: string | null; unit: string } }[];
+	items: { id: number; inventoryId: number; quantity: number; quantityReceived: number | null; inventory: { itemName: string; itemCode: string | null } & UnitSource }[];
 }
 
 /**
@@ -43,8 +43,8 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 	const receivedProblem = (item: ReturnCardData["items"][number]): string | null => {
 		const text = received[item.inventoryId];
 		const q = Number(text);
-		if (text === "" || !Number.isFinite(q) || q < 0 || q > item.quantity + QTY_EPSILON) return `Between 0 and ${formatQty(item.quantity, item.inventory.unit)}`;
-		if (!isValidQtyForUnit(q, item.inventory.unit)) return "Whole number";
+		if (text === "" || !Number.isFinite(q) || q < 0 || q > item.quantity + QTY_EPSILON) return `Between 0 and ${formatQty(item.quantity, item.inventory)}`;
+		if (!isValidQtyForUnit(q, item.inventory)) return "Whole number";
 		return null;
 	};
 	const anyProblem = ret.items.some((i) => receivedProblem(i));
@@ -111,7 +111,7 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 							</div>
 							<p className='text-sm'>
 								<span className='text-gray-500'>Handed back </span>
-								<b>{formatQty(item.quantity, item.inventory.unit)}</b>
+								<b>{formatQty(item.quantity, item.inventory)}</b>
 							</p>
 							{pending && viewer === "warehouse" ? (
 								<label className='text-xs text-gray-600'>
@@ -120,7 +120,7 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 										type='number'
 										min='0'
 										max={item.quantity}
-										step={qtyStep(item.inventory.unit)}
+										step={qtyStep(item.inventory)}
 										className='mt-1 w-28'
 										value={received[item.inventoryId] ?? ""}
 										onChange={(e) => setReceived((prev) => ({ ...prev, [item.inventoryId]: e.target.value }))}
@@ -131,8 +131,8 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 								</label>
 							) : status === "RECEIVED" && got !== null ? (
 								<p className={`text-sm ${short ? "text-amber-700 font-medium" : "text-green-700"}`}>
-									Accepted {formatQty(got, item.inventory.unit)}
-									{short ? ` (${formatQty(item.quantity - got, item.inventory.unit)} not accepted, stays with the technician)` : ""}
+									Accepted {formatQty(got, item.inventory)}
+									{short ? ` (${formatQty(item.quantity - got, item.inventory)} not accepted, stays with the technician)` : ""}
 								</p>
 							) : null}
 						</div>

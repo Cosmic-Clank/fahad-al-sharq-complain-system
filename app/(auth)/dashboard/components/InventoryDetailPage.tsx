@@ -1,6 +1,8 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import prismaClient from "@/lib/prisma";
+import { CUSTOM_UNIT_SELECT, unitRef } from "@/lib/inventory-units";
+import { listUnits } from "@/lib/inventory-units-server";
 import InventoryItemCard from "./InventoryItemCard";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { getItemGroups } from "./item-group-actions";
@@ -21,6 +23,7 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 			id: itemId,
 		},
 		include: {
+			customUnit: { select: CUSTOM_UNIT_SELECT },
 			transactions: {
 				orderBy: {
 					createdAt: "desc",
@@ -30,6 +33,8 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 	});
 
 	const groups = await getItemGroups();
+	// Active units, plus this item's own even if it has since been deactivated
+	const units = (await listUnits({ includeInactive: true })).filter((u) => u.active || u.customUnitId === item?.customUnitId);
 
 	// Handle case where item is not found
 	if (!item) {
@@ -44,7 +49,8 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 		category: item.category || "",
 		description: item.description || "",
 		quantity: item.quantity,
-		unit: item.unit,
+		unit: unitRef(item),
+		unitKey: item.customUnitId !== null ? `CUSTOM:${item.customUnitId}` : item.unit,
 		minQuantity: item.minQuantity,
 		groupId: item.groupId === null ? "" : String(item.groupId),
 		groupPath: groupPath(groups, item.groupId) ?? "",
@@ -73,7 +79,7 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 		})),
 	};
 
-	return <InventoryItemCard item={formattedItem} role={role} groups={groupOptions(groups)} />;
+	return <InventoryItemCard item={formattedItem} role={role} groups={groupOptions(groups)} units={units} />;
 }
 
 export default InventoryDetailPage;

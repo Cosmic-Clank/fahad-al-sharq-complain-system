@@ -2,7 +2,7 @@
 // mandatory (client request) except the minimum stock level — shared by AddInventoryForm and the server
 // actions so the browser and the server can never disagree.
 import { z } from "zod";
-import { isValidQtyForUnit } from "./inventory-units";
+import { findUnit, isValidQtyForUnit, UNIT_KEY_PATTERN, type UnitInfo } from "./inventory-units";
 
 const requiredText = (message: string, max = 100) => z.string({ required_error: message }).trim().min(1, { message }).max(max, { message: `Must be at most ${max} characters long` });
 
@@ -11,7 +11,8 @@ export const INVENTORY_ITEM_MESSAGES = {
 	unitPriceRequired: "Unit price is required",
 	unitPricePositive: "Unit price must be greater than 0",
 	minQuantityInvalid: "Minimum stock level must be 0 or more",
-	minQuantityWhole: "Minimum stock level must be a whole number for items counted in pieces",
+	minQuantityWhole: "Minimum stock level must be a whole number for this unit",
+	quantityWhole: "Quantity must be a whole number for this unit",
 };
 
 /** Largest minimum stock level accepted (guards against typos like 10000000). */
@@ -37,7 +38,8 @@ export const inventoryItemFields = {
 		(v) => (v === "" || v === null || v === undefined ? undefined : v),
 		z.coerce.number({ required_error: "Quantity is required", invalid_type_error: "Quantity is required" }).finite().min(0, { message: "Quantity must be at least 0" })
 	),
-	unit: z.enum(["PIECES", "METERS"], { required_error: "Unit is required" }),
+	// The unit's key: a built-in ("PIECES", "BOX", …) or "CUSTOM:<id>". The server checks a custom unit exists and is active.
+	unit: z.string({ required_error: "Unit is required" }).regex(UNIT_KEY_PATTERN, { message: "Unit is required" }),
 	// "" from an empty input must not coerce to 0 — treat it as missing
 	unitPrice: z.preprocess(
 		(v) => (v === "" || v === null || v === undefined ? undefined : v),
@@ -51,16 +53,23 @@ export const inventoryItemFields = {
 	groupId: z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), z.coerce.number().int().positive().optional()),
 };
 
-export const pieceQuantityCheck = (data: { unit: string; quantity: number; minQuantity?: number }, ctx: z.RefinementCtx) => {
-	if (!isValidQtyForUnit(data.quantity, data.unit)) {
-		ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quantity"], message: "Quantity must be a whole number for items counted in pieces" });
+/**
+ * Quantity (and minimum) must suit the unit: whole numbers unless the unit allows decimals. `units` is
+ * the list the form/server knows about; a custom unit that isn't in it is left to the server's lookup.
+ */
+export const unitQuantityCheck = (units: UnitInfo[]) => (data: { unit: string; quantity?: number; minQuantity?: number }, ctx: z.RefinementCtx) => {
+	const unit = findUnit(units, data.unit);
+	if (!unit) return;
+	if (data.quantity !== undefined && !isValidQtyForUnit(data.quantity, unit)) {
+		ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quantity"], message: INVENTORY_ITEM_MESSAGES.quantityWhole });
 	}
-	if (data.minQuantity !== undefined && !isValidQtyForUnit(data.minQuantity, data.unit)) {
+	if (data.minQuantity !== undefined && !isValidQtyForUnit(data.minQuantity, unit)) {
 		ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["minQuantity"], message: INVENTORY_ITEM_MESSAGES.minQuantityWhole });
 	}
 };
 
-export const inventoryItemSchema = z.object(inventoryItemFields).superRefine(pieceQuantityCheck);
+/** New-item schema for the given list of units (built-ins are always known). */
+export const inventoryItemSchemaFor = (units: UnitInfo[]) => z.object(inventoryItemFields).superRefine(unitQuantityCheck(units));
 
 export const INVENTORY_IMAGE_TYPES = ["image/jpeg", "image/png", "image/jpg"];
 export const MAX_INVENTORY_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -71,8 +80,4 @@ export const MAX_INVENTORY_IMAGE_BYTES = 5 * 1024 * 1024;
 const { quantity: _quantityNotEditable, ...editableFields } = inventoryItemFields;
 export const inventoryEditFields = editableFields;
 
-export const inventoryEditSchema = z.object(inventoryEditFields).superRefine((data, ctx) => {
-	if (data.minQuantity !== undefined && !isValidQtyForUnit(data.minQuantity, data.unit)) {
-		ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["minQuantity"], message: INVENTORY_ITEM_MESSAGES.minQuantityWhole });
-	}
-});
+export const inventoryEditSchemaFor = (units: UnitInfo[]) => z.object(inventoryEditFields).superRefine(unitQuantityCheck(units));

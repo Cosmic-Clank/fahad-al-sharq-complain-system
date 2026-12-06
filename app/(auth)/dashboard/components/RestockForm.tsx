@@ -19,7 +19,7 @@ import { BILL_MESSAGES, BILL_TYPES, MAX_BILL_BYTES, MAX_RESTOCK_COST } from "@/l
 import { shrinkImageIfLarge } from "@/lib/shrink-image";
 import { Badge } from "@/components/ui/badge";
 import Image from "next/image";
-import { formatQty, isValidQtyForUnit, qtyStep, unitLabel } from "@/lib/inventory-units";
+import { formatQty, isValidQtyForUnit, qtyStep, unitLabel , type UnitRef } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { MAX_SUPPLIER_NAME, WAREHOUSE_EDIT_MESSAGES } from "@/lib/warehouse-edit";
 import { computeVat, UAE_VAT_RATE, VAT_MESSAGES, type VatMode, type VatRateChoice } from "@/lib/vat";
@@ -49,7 +49,7 @@ interface InventoryItem {
 	itemName: string;
 	itemCode: string | null;
 	quantity: number;
-	unit: string;
+	unit: UnitRef;
 	imageUrl: string | null;
 }
 
@@ -141,7 +141,7 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 
 	const onSubmit = async (values: RestockFormValues) => {
 		if (selectedItem && !isValidQtyForUnit(values.quantityToAdd, selectedItem.unit)) {
-			setSubmitError("Quantity must be a whole number for items counted in pieces.");
+			setSubmitError("Quantity must be a whole number for this unit.");
 			return;
 		}
 

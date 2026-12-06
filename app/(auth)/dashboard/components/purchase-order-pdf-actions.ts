@@ -4,10 +4,10 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { Buffer } from "node:buffer";
 import prismaClient from "@/lib/prisma";
 import { requireRole } from "@/lib/authz";
-import { toWinAnsi } from "@/lib/pdf-text";
+import { pdfQty, toWinAnsi } from "@/lib/pdf-text";
 import { round2 } from "@/lib/hr-payroll";
 import { todayYmdDubai } from "@/lib/hr-dates";
-import { formatQty } from "@/lib/inventory-units";
+import { CUSTOM_UNIT_SELECT } from "@/lib/inventory-units";
 import { PO_MESSAGES, PO_STATUS_LABELS, poNumber } from "@/lib/purchase-orders";
 import type { PdfResult } from "@/app/(auth)/dashboard/admin/hr/hrReportActions";
 
@@ -54,7 +54,7 @@ export async function exportPurchaseOrderPdf(id: number): Promise<PdfResult> {
 	if (!actor) return { success: false, message: PO_MESSAGES.notAuthorized };
 	if (!Number.isInteger(id) || id <= 0) return { success: false, message: PO_MESSAGES.notFound };
 
-	const po = await prismaClient.purchaseOrder.findUnique({ where: { id }, include: { supplier: true, items: { orderBy: { id: "asc" } } } });
+	const po = await prismaClient.purchaseOrder.findUnique({ where: { id }, include: { supplier: true, items: { orderBy: { id: "asc" }, include: { customUnit: { select: CUSTOM_UNIT_SELECT } } } } });
 	if (!po) return { success: false, message: PO_MESSAGES.notFound };
 
 	const number = poNumber(po.id);
@@ -141,7 +141,7 @@ export async function exportPurchaseOrderPdf(id: number): Promise<PdfResult> {
 		else total += amount;
 		text(String(i + 1), cols.no, 9);
 		text(fit(item.itemName, font, 9, itemWidth), cols.item, 9);
-		right(formatQty(item.quantity, item.unit), cols.qty, 9);
+		right(pdfQty(item.quantity, item), cols.qty, 9);
 		right(item.unitPrice !== null ? aed(item.unitPrice) : "-", cols.price, 9);
 		right(amount !== null ? aed(amount) : "-", cols.amount, 9);
 		if (item.itemCode) {

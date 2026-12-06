@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loading } from "@/components/ui/loading";
 import { toast } from "@/lib/notify";
 import { translateMessage } from "@/lib/messages-ar";
-import { formatQty, qtyStep, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
+import { formatQty, qtyStep, QTY_EPSILON, unitLabel , type UnitRef } from "@/lib/inventory-units";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import { adjustmentFormSchema, EARLIEST_ADJUSTMENT_DATE, MAX_REASON_LENGTH, type AdjustmentFormValues } from "@/lib/stock-adjustment";
 import { adjustInventoryStock } from "./stock-adjustment-actions";
@@ -23,7 +23,7 @@ export interface AdjustableItem {
 	itemName: string;
 	/** The system quantity the user is looking at; the adjustment is refused if stock no longer matches it */
 	quantity: number;
-	unit: string;
+	unit: UnitRef;
 }
 
 /**

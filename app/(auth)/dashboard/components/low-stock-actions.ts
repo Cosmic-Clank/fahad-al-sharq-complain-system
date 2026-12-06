@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import prismaClient from "@/lib/prisma";
 import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
-import { formatQty, isValidQtyForUnit, QTY_EPSILON } from "@/lib/inventory-units";
+import { formatQty, isValidQtyForUnit, QTY_EPSILON, type UnitRef, UNIT_SELECT, flattenUnit } from "@/lib/inventory-units";
 import { INVENTORY_ITEM_MESSAGES, minQuantityField } from "@/lib/inventory-item-schema";
 import { checkLowStock, isLowStock, openOrderQuantities, suggestedReorderQty, type OpenOrderRef } from "@/lib/low-stock";
 import { LOW_STOCK_MESSAGES } from "@/lib/low-stock-shared";
@@ -18,7 +18,7 @@ export interface LowStockRow {
 	itemName: string;
 	itemCode: string | null;
 	category: string | null;
-	unit: string;
+	unit: UnitRef;
 	quantity: number;
 	minQuantity: number;
 	/** How far below (or at) the minimum: minimum − quantity, never negative */
@@ -35,7 +35,7 @@ export interface MinimumRow {
 	itemName: string;
 	itemCode: string | null;
 	category: string | null;
-	unit: string;
+	unit: UnitRef;
 	quantity: number;
 	minQuantity: number | null;
 }
@@ -45,10 +45,10 @@ export async function getLowStockRows(): Promise<LowStockRow[]> {
 	if (!(await requireInventoryAccess())) return [];
 	const items = await prismaClient.inventory.findMany({
 		where: { minQuantity: { not: null } },
-		select: { id: true, itemName: true, itemCode: true, category: true, unit: true, quantity: true, minQuantity: true },
+		select: { id: true, itemName: true, itemCode: true, category: true, ...UNIT_SELECT, quantity: true, minQuantity: true },
 		orderBy: { itemName: "asc" },
 	});
-	const low = items.filter((i) => isLowStock(i.quantity, i.minQuantity));
+	const low = items.filter((i) => isLowStock(i.quantity, i.minQuantity)).map(flattenUnit);
 	const orders = await openOrderQuantities(low.map((i) => i.id));
 	return low
 		.map((i) => {
@@ -77,7 +77,7 @@ export async function getReorderLines(itemIds: number[]): Promise<{ inventoryId:
 	if (ids.length === 0) return [];
 	const items = await prismaClient.inventory.findMany({
 		where: { id: { in: ids } },
-		select: { id: true, unit: true, quantity: true, minQuantity: true, unitPrice: true },
+		select: { id: true, ...UNIT_SELECT, quantity: true, minQuantity: true, unitPrice: true },
 	});
 	const orders = await openOrderQuantities(ids);
 	const byId = new Map(items.map((i) => [i.id, i]));
@@ -85,7 +85,7 @@ export async function getReorderLines(itemIds: number[]): Promise<{ inventoryId:
 		const i = byId.get(id);
 		if (!i) return [];
 		const onOrder = (orders.get(id) ?? []).reduce((s, o) => s + o.remaining, 0);
-		const suggested = i.minQuantity !== null ? suggestedReorderQty(i.quantity, i.minQuantity, onOrder, i.unit) : 0;
+		const suggested = i.minQuantity !== null ? suggestedReorderQty(i.quantity, i.minQuantity, onOrder, i) : 0;
 		return [{ inventoryId: String(id), quantity: String(suggested > 0 ? suggested : 1), unitPrice: i.unitPrice !== null ? String(i.unitPrice) : "" }];
 	});
 }
@@ -93,10 +93,11 @@ export async function getReorderLines(itemIds: number[]): Promise<{ inventoryId:
 /** Every item with its minimum (or none), for the "Set minimums" table. */
 export async function getMinimumRows(): Promise<MinimumRow[]> {
 	if (!(await requireInventoryAccess())) return [];
-	return prismaClient.inventory.findMany({
-		select: { id: true, itemName: true, itemCode: true, category: true, unit: true, quantity: true, minQuantity: true },
+	const rows = await prismaClient.inventory.findMany({
+		select: { id: true, itemName: true, itemCode: true, category: true, ...UNIT_SELECT, quantity: true, minQuantity: true },
 		orderBy: { itemName: "asc" },
 	});
+	return rows.map(flattenUnit);
 }
 
 /** Sets (or with null, removes) an item's minimum stock level, then re-checks it. */
@@ -110,9 +111,9 @@ export async function setMinimumStock(itemId: number, value: number | null): Pro
 	const minQuantity = parsed.data ?? null;
 
 	try {
-		const item = await prismaClient.inventory.findUnique({ where: { id: itemId }, select: { itemName: true, unit: true, minQuantity: true } });
+		const item = await prismaClient.inventory.findUnique({ where: { id: itemId }, select: { itemName: true, ...UNIT_SELECT, minQuantity: true } });
 		if (!item) return { success: false, message: LOW_STOCK_MESSAGES.itemNotFound };
-		if (minQuantity !== null && !isValidQtyForUnit(minQuantity, item.unit)) {
+		if (minQuantity !== null && !isValidQtyForUnit(minQuantity, item)) {
 			return { success: false, message: INVENTORY_ITEM_MESSAGES.minQuantityWhole };
 		}
 		const unchanged = minQuantity === null ? item.minQuantity === null : item.minQuantity !== null && Math.abs(item.minQuantity - minQuantity) <= QTY_EPSILON;
@@ -126,7 +127,7 @@ export async function setMinimumStock(itemId: number, value: number | null): Pro
 				details:
 					minQuantity === null
 						? `${actor.name} removed the minimum stock level of "${item.itemName}"`
-						: `${actor.name} set the minimum stock level of "${item.itemName}" to ${formatQty(minQuantity, item.unit)}${item.minQuantity !== null ? ` (was ${formatQty(item.minQuantity, item.unit)})` : ""}`,
+						: `${actor.name} set the minimum stock level of "${item.itemName}" to ${formatQty(minQuantity, item)}${item.minQuantity !== null ? ` (was ${formatQty(item.minQuantity, item)})` : ""}`,
 			});
 			await checkLowStock(itemId);
 			revalidatePath("/dashboard/inventory_manager", "layout");

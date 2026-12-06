@@ -6,8 +6,10 @@ import supabaseAdminClient from "@/lib/supabaseAdmin";
 import { nanoid } from "nanoid";
 import path from "path";
 import { revalidatePath } from "next/cache";
-import { isValidQtyForUnit, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
-import { inventoryItemSchema, inventoryEditFields, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
+import { CUSTOM_UNIT_SELECT, flattenUnit, isValidQtyForUnit, QTY_EPSILON, QTY_WHOLE_MESSAGE, unitLabel, UNIT_SELECT } from "@/lib/inventory-units";
+import { listUnits, resolveUnitKey } from "@/lib/inventory-units-server";
+import { hasFractionalQuantities } from "@/lib/inventory-unit-safety";
+import { inventoryItemSchemaFor, inventoryEditFields, unitQuantityCheck, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
 import { logActivity } from "@/lib/activity-log";
 import { getActor, requireRole } from "@/lib/authz";
 import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
@@ -70,7 +72,10 @@ export async function createInventoryItem(formData: FormData) {
 		};
 
 		// Validate data
-		const validatedData = inventoryItemSchema.parse(rawData);
+		const validatedData = inventoryItemSchemaFor(await listUnits({ includeInactive: true })).parse(rawData);
+		// A custom unit must exist and be active
+		const unit = await resolveUnitKey(validatedData.unit);
+		if (!unit.ok) return { success: false, message: unit.message };
 
 		const groupId = validatedData.groupId ?? null;
 		const groups = groupId !== null ? await loadGroupFlat() : [];
@@ -97,7 +102,8 @@ export async function createInventoryItem(formData: FormData) {
 				category: validatedData.category,
 				description: validatedData.description,
 				quantity: validatedData.quantity,
-				unit: validatedData.unit,
+				unit: unit.unit,
+				customUnitId: unit.customUnitId,
 				unitPrice: validatedData.unitPrice,
 				supplier: validatedData.supplier,
 				location: validatedData.location,
@@ -118,7 +124,7 @@ export async function createInventoryItem(formData: FormData) {
 			action: "INVENTORY_CREATE",
 			entityType: "Inventory",
 			entityId: inventoryItem.id,
-			details: `${actor?.name ?? "Someone"} created inventory item "${validatedData.itemName}" (${validatedData.quantity} ${unitLabel(validatedData.unit)}${validatedData.minQuantity !== undefined ? `, minimum ${validatedData.minQuantity}` : ""}${groupId !== null ? `, group ${groupPath(groups, groupId)}` : ""})`,
+			details: `${actor?.name ?? "Someone"} created inventory item "${validatedData.itemName}" (${validatedData.quantity} ${unitLabel(unit.info)}${validatedData.minQuantity !== undefined ? `, minimum ${validatedData.minQuantity}` : ""}${groupId !== null ? `, group ${groupPath(groups, groupId)}` : ""})`,
 		});
 		await checkLowStock(inventoryItem.id);
 
@@ -150,11 +156,8 @@ export async function createInventoryItem(formData: FormData) {
 	}
 }
 
-const serverInventoryUpdateSchema = z.object({ id: z.string({ required_error: "Item ID is required" }), ...inventoryEditFields }).superRefine((data, ctx) => {
-	if (data.minQuantity !== undefined && !isValidQtyForUnit(data.minQuantity, data.unit)) {
-		ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["minQuantity"], message: INVENTORY_ITEM_MESSAGES.minQuantityWhole });
-	}
-});
+const serverInventoryUpdateSchemaFor = (units: Awaited<ReturnType<typeof listUnits>>) =>
+	z.object({ id: z.string({ required_error: "Item ID is required" }), ...inventoryEditFields }).superRefine(unitQuantityCheck(units));
 
 /**
  * Edits an item's descriptive fields (name, code, category, group, unit, price, supplier, location,
@@ -185,7 +188,7 @@ export async function updateInventoryItem(formData: FormData) {
 		};
 
 		// Validate data
-		const validatedData = serverInventoryUpdateSchema.parse(rawData);
+		const validatedData = serverInventoryUpdateSchemaFor(await listUnits({ includeInactive: true })).parse(rawData);
 		// Only touch the minimum when the form sent the field (blank = remove it)
 		const setsMinimum = formData.has("minQuantity");
 		// Same for the item group (blank = take the item out of its group)
@@ -199,6 +202,7 @@ export async function updateInventoryItem(formData: FormData) {
 
 		const currentItem = await prismaClient.inventory.findUnique({
 			where: { id: itemId },
+			include: { customUnit: { select: CUSTOM_UNIT_SELECT } },
 		});
 
 		if (!currentItem) {
@@ -206,6 +210,17 @@ export async function updateInventoryItem(formData: FormData) {
 				success: false,
 				message: "Inventory item not found.",
 			};
+		}
+
+		// A deactivated custom unit may stay on the item that already has it, but can't be picked for another
+		const unit = await resolveUnitKey(validatedData.unit, { keepCustomUnitId: currentItem.customUnitId });
+		if (!unit.ok) return { success: false, message: unit.message };
+		const unitChanged = unit.unit !== currentItem.unit || unit.customUnitId !== currentItem.customUnitId;
+		// Switching to a unit without decimals is only allowed if nothing live has decimals (checked in the transaction)
+		const checksWhole = unitChanged && !unit.info.decimals;
+		const keptMinimum = setsMinimum ? (validatedData.minQuantity ?? null) : currentItem.minQuantity;
+		if (checksWhole && keptMinimum !== null && !isValidQtyForUnit(keptMinimum, unit.info)) {
+			return { success: false, message: INVENTORY_ITEM_MESSAGES.minQuantityWhole };
 		}
 
 		// Photo is mandatory: keep the existing one, or a new one must be uploaded
@@ -227,7 +242,8 @@ export async function updateInventoryItem(formData: FormData) {
 			itemCode: validatedData.itemCode,
 			category: validatedData.category,
 			description: validatedData.description,
-			unit: validatedData.unit,
+			unit: unit.unit,
+			customUnitId: unit.customUnitId,
 			unitPrice: validatedData.unitPrice,
 			supplier: validatedData.supplier,
 			location: validatedData.location,
@@ -237,18 +253,14 @@ export async function updateInventoryItem(formData: FormData) {
 			...(setsGroup ? { groupId: newGroupId } : {}),
 		};
 
-		const toPieces = validatedData.unit === "PIECES" && currentItem.unit !== "PIECES";
-
 		const saved = await prismaClient.$transaction(async (tx) => {
-			if (!toPieces) {
+			if (!checksWhole) {
 				await tx.inventory.update({ where: { id: itemId }, data: details });
 				return true;
 			}
-			// Store, technicians' stock and pending requests must all be whole numbers first
+			// Store, technicians' stock, pending requests/returns and open order lines must all be whole numbers first
 			const fresh = await tx.inventory.findUnique({ where: { id: itemId }, select: { quantity: true } });
-			const held = await tx.employeeInventory.findMany({ where: { inventoryId: itemId }, select: { quantity: true } });
-			const pending = await tx.inventoryRequest.findMany({ where: { inventoryId: itemId, status: "PENDING" }, select: { quantity: true } });
-			if ([fresh?.quantity ?? 0, ...held.map((h) => h.quantity), ...pending.map((p) => p.quantity)].some((q) => !isValidQtyForUnit(q, "PIECES"))) {
+			if (!isValidQtyForUnit(fresh?.quantity ?? 0, unit.info) || (await hasFractionalQuantities(tx, { id: itemId }, { minimum: false }))) {
 				return "fractional" as const;
 			}
 			// Written only while the store quantity is still the one just checked
@@ -256,7 +268,7 @@ export async function updateInventoryItem(formData: FormData) {
 			return updated.count === 1;
 		});
 		if (saved === "fractional") {
-			return { success: false, message: "This item has part-meter quantities in stock, with technicians or in pending requests. It can't be switched to pieces." };
+			return { success: false, message: "This item has part quantities (decimals) in stock, with technicians, in pending requests or returns, or on open orders. It can't be switched to a unit that doesn't allow decimals." };
 		}
 		if (!saved) {
 			return { success: false, message: "The stock changed since you opened this item. Reload the page and try again." };
@@ -270,7 +282,7 @@ export async function updateInventoryItem(formData: FormData) {
 		diff("name", currentItem.itemName, validatedData.itemName);
 		diff("code", currentItem.itemCode, validatedData.itemCode);
 		diff("category", currentItem.category, validatedData.category);
-		diff("unit", unitLabel(currentItem.unit), unitLabel(validatedData.unit));
+		diff("unit", unitLabel(currentItem), unitLabel(unit.info));
 		diff("unit price", currentItem.unitPrice, validatedData.unitPrice);
 		diff("supplier", currentItem.supplier, validatedData.supplier);
 		diff("location", currentItem.location, validatedData.location);
@@ -292,7 +304,7 @@ export async function updateInventoryItem(formData: FormData) {
 			details: `${actor.name} updated inventory item "${validatedData.itemName}"${changes.length > 0 ? `: ${changes.join("; ")}` : " (no changes)"}`,
 		});
 
-		if (minChanged || toPieces) await checkLowStock(itemId);
+		if (minChanged || unitChanged) await checkLowStock(itemId);
 
 		// Revalidate relevant paths
 		revalidatePath("/dashboard/inventory_manager");
@@ -370,7 +382,7 @@ export async function restockInventoryItem(formData: FormData) {
 		// Get current item
 		const item = await prismaClient.inventory.findUnique({
 			where: { id: itemId },
-			select: { itemName: true, unit: true },
+			select: { itemName: true, ...UNIT_SELECT },
 		});
 
 		if (!item) {
@@ -380,10 +392,10 @@ export async function restockInventoryItem(formData: FormData) {
 			};
 		}
 
-		if (!isValidQtyForUnit(validatedData.quantityToAdd, item.unit)) {
+		if (!isValidQtyForUnit(validatedData.quantityToAdd, item)) {
 			return {
 				success: false,
-				message: "Quantity must be a whole number for items counted in pieces.",
+				message: QTY_WHOLE_MESSAGE,
 			};
 		}
 
@@ -428,7 +440,7 @@ export async function restockInventoryItem(formData: FormData) {
 			action: "INVENTORY_RESTOCK",
 			entityType: "Inventory",
 			entityId: itemId,
-			details: `${actor.name} restocked "${item.itemName}" by ${validatedData.quantityToAdd} ${unitLabel(item.unit)} for ${cost} AED incl. VAT (net ${vat.net} + VAT ${vat.rate}% ${vat.vat}; new total ${newQuantity})`,
+			details: `${actor.name} restocked "${item.itemName}" by ${validatedData.quantityToAdd} ${unitLabel(item)} for ${cost} AED incl. VAT (net ${vat.net} + VAT ${vat.rate}% ${vat.vat}; new total ${newQuantity})`,
 		});
 		await checkLowStock(itemId);
 
@@ -440,7 +452,7 @@ export async function restockInventoryItem(formData: FormData) {
 
 		return {
 			success: true,
-			message: `Successfully added ${validatedData.quantityToAdd} ${unitLabel(item.unit)}. New quantity: ${newQuantity} ${unitLabel(item.unit)}`,
+			message: `Successfully added ${validatedData.quantityToAdd} ${unitLabel(item)}. New quantity: ${newQuantity} ${unitLabel(item)}`,
 		};
 	} catch (error) {
 		if (billPath) await removeBill(billPath);
@@ -472,7 +484,7 @@ export async function deleteInventoryItem(itemId: number) {
 	}
 
 	try {
-		const item = await prismaClient.inventory.findUnique({ where: { id: itemId } });
+		const item = await prismaClient.inventory.findUnique({ where: { id: itemId }, include: { customUnit: { select: CUSTOM_UNIT_SELECT } } });
 		if (!item) {
 			return { success: false, message: "Item not found." };
 		}
@@ -484,7 +496,7 @@ export async function deleteInventoryItem(itemId: number) {
 			action: "INVENTORY_DELETE",
 			entityType: "Inventory",
 			entityId: itemId,
-			details: `${admin.name} deleted inventory item "${item.itemName}" (had ${item.quantity} ${unitLabel(item.unit)})`,
+			details: `${admin.name} deleted inventory item "${item.itemName}" (had ${item.quantity} ${unitLabel(item)})`,
 		});
 
 		revalidatePath("/dashboard/inventory_manager");
@@ -507,7 +519,7 @@ export async function getAllInventoryItems() {
 				itemName: true,
 				itemCode: true,
 				quantity: true,
-				unit: true,
+				...UNIT_SELECT,
 				imageUrl: true,
 			},
 			orderBy: {
@@ -515,7 +527,7 @@ export async function getAllInventoryItems() {
 			},
 		});
 
-		return items;
+		return items.map(flattenUnit);
 	} catch (error) {
 		console.error("Error fetching inventory items:", error);
 		return [];

@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Package } from "lucide-react";
-import { formatQty } from "@/lib/inventory-units";
+import { formatQty, UNIT_SELECT, type UnitRef } from "@/lib/inventory-units";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { formatYmd } from "@/lib/stock-adjustment";
 import Link from "next/link";
@@ -34,7 +34,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 					id: true,
 					itemName: true,
 					itemCode: true,
-					unit: true,
+					...UNIT_SELECT,
 				},
 			},
 			employee: {
@@ -60,7 +60,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 		}
 	};
 
-	const getSignedQty = (type: string, qty: number, unit?: string | null) => {
+	const getSignedQty = (type: string, qty: number, unit?: UnitRef) => {
 		const formatted = formatQty(qty, unit);
 		if (type === "ADD" || type === "RETURN") {
 			return `+${formatted}`;
@@ -129,7 +129,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 										<Badge variant={getTypeBadgeVariant(txn.transactionType)}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType}</Badge>
 									</TableCell>
 									<TableCell className={txn.voidedAt ? "font-medium line-through text-gray-400" : "font-medium"}>
-										{getSignedQty(txn.transactionType, txn.quantity, txn.inventory?.unit)}
+										{getSignedQty(txn.transactionType, txn.quantity, txn.inventory)}
 									</TableCell>
 									<TableCell>
 										{txn.employee ? (
@@ -153,14 +153,14 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 											{txn.editedAt && !txn.voidedAt && (
 												<div className='text-xs text-amber-700'>
 													Corrected {formatDubaiDateTime(txn.editedAt)} by {txn.editedByName ?? "—"}
-													{txn.originalQuantity !== null ? ` (quantity was ${formatQty(txn.originalQuantity, txn.inventory?.unit)})` : ""}
+													{txn.originalQuantity !== null ? ` (quantity was ${formatQty(txn.originalQuantity, txn.inventory)})` : ""}
 												</div>
 											)}
 											{txn.transactionType === "ADJUST" ? (
 												<div className='space-y-0.5'>
 													{txn.quantityBefore !== null && txn.quantityAfter !== null && (
 														<div className='font-medium text-gray-700'>
-															{formatQty(txn.quantityBefore, txn.inventory?.unit)} → {formatQty(txn.quantityAfter, txn.inventory?.unit)}
+															{formatQty(txn.quantityBefore, txn.inventory)} → {formatQty(txn.quantityAfter, txn.inventory)}
 														</div>
 													)}
 													<div>Reason: {txn.reason || "-"}</div>

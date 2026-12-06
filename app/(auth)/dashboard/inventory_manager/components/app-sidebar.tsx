@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { lowStockCount } from "@/lib/low-stock";
 import { pendingReturnCount } from "@/lib/inventory-return-count";
-import { Package, Plus, ArrowUpCircle, Users, List, Building, Receipt, ClipboardList, Truck, PackageMinus, FolderTree, Undo2 } from "lucide-react";
+import { Package, Plus, ArrowUpCircle, Users, List, Building, Receipt, ClipboardList, Truck, PackageMinus, FolderTree, Undo2, Ruler } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -16,6 +16,11 @@ const inventoryItems = [
 		title: "Item Groups",
 		url: "/dashboard/inventory_manager/groups",
 		icon: FolderTree,
+	},
+	{
+		title: "Units",
+		url: "/dashboard/inventory_manager/units",
+		icon: Ruler,
 	},
 	{
 		title: "Low Stock",

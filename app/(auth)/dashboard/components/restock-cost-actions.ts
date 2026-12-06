@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/authz";
 import { dubaiDayEnd, dubaiDayStart } from "@/lib/dubai-time";
 import { signedBillUrls } from "@/lib/inventory-bills";
 import { round2 } from "@/lib/hr-payroll";
+import { UNIT_SELECT, unitRef } from "@/lib/inventory-units";
 import { restockVatTotals, storedVat } from "@/lib/vat";
 import { buildRestockCostWorkbook, workbookToBase64, XLSX_MIME, type RestockCostXlsxRow } from "@/lib/xlsx-reports";
 import { poNumber } from "@/lib/purchase-orders";
@@ -108,7 +109,7 @@ async function loadRestocks(filters: RestockCostFilters, withBillLinks: boolean,
 			voidReason: true,
 			purchaseOrderId: true,
 			purchaseOrder: { select: { supplier: { select: { name: true } } } },
-			inventory: { select: { itemName: true, itemCode: true, unit: true } },
+			inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } },
 		},
 	});
 
@@ -124,7 +125,7 @@ async function loadRestocks(filters: RestockCostFilters, withBillLinks: boolean,
 			itemName: t.inventory.itemName,
 			itemCode: t.inventory.itemCode,
 			quantity: t.quantity,
-			unit: t.inventory.unit,
+			unit: unitRef(t.inventory),
 			cost: t.cost,
 			vatRate: t.vatRate,
 			vatAmount: t.vatAmount,

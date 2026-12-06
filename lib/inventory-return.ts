@@ -35,7 +35,7 @@ export const RETURN_MESSAGES = {
 	tooManyItems: `A return can have at most ${MAX_RETURN_LINES} items.`,
 	selectItem: "Please select an item",
 	quantityPositive: "Quantity must be greater than 0",
-	wholeNumber: "Quantity must be a whole number for items counted in pieces.",
+	wholeNumber: "Quantity must be a whole number for this unit.",
 	duplicateItem: "The same item is listed more than once. Combine the quantities into one line.",
 	noteLong: `The note must be at most ${MAX_RETURN_NOTE_LENGTH} characters long.`,
 	chooseTechnician: "Choose the technician.",

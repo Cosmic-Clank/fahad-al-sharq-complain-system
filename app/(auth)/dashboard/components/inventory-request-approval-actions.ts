@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { logActivity } from "@/lib/activity-log";
 import { requireRole } from "@/lib/authz";
-import { QTY_EPSILON, formatQty } from "@/lib/inventory-units";
+import { QTY_EPSILON, formatQty, WITH_UNIT } from "@/lib/inventory-units";
 import { checkLowStock } from "@/lib/low-stock";
 import type { Prisma } from "@/app/generated/prisma";
 import { z } from "zod";
@@ -21,7 +21,7 @@ export async function getAllInventoryRequests() {
 	try {
 		return await prisma.inventoryRequest.findMany({
 			include: {
-				inventory: true,
+				inventory: WITH_UNIT,
 				employee: { select: { id: true, fullName: true, username: true } },
 				approver: { select: { id: true, fullName: true, username: true } },
 			},
@@ -251,10 +251,10 @@ class GroupLineError extends Error {}
 
 /** "Cable (available 2 m, requested 5 m); …" for the pending lines whose item is short right now (message only). */
 async function shortLines(groupId: number): Promise<string> {
-	const lines = await prisma.inventoryRequest.findMany({ where: { groupId, status: "PENDING" }, include: { inventory: true }, orderBy: { id: "asc" } });
+	const lines = await prisma.inventoryRequest.findMany({ where: { groupId, status: "PENDING" }, include: { inventory: WITH_UNIT }, orderBy: { id: "asc" } });
 	return lines
 		.filter((l) => l.quantity > l.inventory.quantity + QTY_EPSILON)
-		.map((l) => `${l.inventory.itemName} (available ${formatQty(l.inventory.quantity, l.inventory.unit)}, requested ${formatQty(l.quantity, l.inventory.unit)})`)
+		.map((l) => `${l.inventory.itemName} (available ${formatQty(l.inventory.quantity, l.inventory)}, requested ${formatQty(l.quantity, l.inventory)})`)
 		.join("; ");
 }
 

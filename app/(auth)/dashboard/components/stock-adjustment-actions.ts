@@ -6,7 +6,7 @@ import prismaClient from "@/lib/prisma";
 import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 import { checkLowStock } from "@/lib/low-stock";
-import { formatQty, isValidQtyForUnit, QTY_EPSILON } from "@/lib/inventory-units";
+import { formatQty, isValidQtyForUnit, QTY_EPSILON , UNIT_SELECT } from "@/lib/inventory-units";
 import { ADJUSTMENT_MESSAGES, adjustStockInputSchema, type AdjustStockInput } from "@/lib/stock-adjustment";
 
 export type AdjustStockResult = { success: true; message: string } | { success: false; message: string };
@@ -31,10 +31,10 @@ export async function adjustInventoryStock(input: AdjustStockInput): Promise<Adj
 		const counted = Number(data.countedQuantity.toFixed(3));
 
 		const outcome = await prismaClient.$transaction(async (tx) => {
-			const item = await tx.inventory.findUnique({ where: { id: data.itemId }, select: { itemName: true, unit: true, quantity: true } });
+			const item = await tx.inventory.findUnique({ where: { id: data.itemId }, select: { itemName: true, ...UNIT_SELECT, quantity: true } });
 			if (!item) return { kind: "missing" as const };
-			if (!isValidQtyForUnit(counted, item.unit)) return { kind: "fraction" as const };
-			if (Math.abs(item.quantity - data.expectedQuantity) > QTY_EPSILON) return { kind: "changed" as const, quantity: item.quantity, unit: item.unit };
+			if (!isValidQtyForUnit(counted, item)) return { kind: "fraction" as const };
+			if (Math.abs(item.quantity - data.expectedQuantity) > QTY_EPSILON) return { kind: "changed" as const, quantity: item.quantity, item };
 
 			const before = item.quantity;
 			const difference = Number((counted - before).toFixed(3));
@@ -42,7 +42,7 @@ export async function adjustInventoryStock(input: AdjustStockInput): Promise<Adj
 
 			// Conditional write: only if nobody changed the stock since we read it a moment ago
 			const updated = await tx.inventory.updateMany({ where: { id: data.itemId, quantity: before }, data: { quantity: counted } });
-			if (updated.count !== 1) return { kind: "changed" as const, quantity: null, unit: item.unit };
+			if (updated.count !== 1) return { kind: "changed" as const, quantity: null, item };
 
 			await tx.inventoryTransaction.create({
 				data: {
@@ -69,7 +69,7 @@ export async function adjustInventoryStock(input: AdjustStockInput): Promise<Adj
 			case "changed":
 				return {
 					success: false,
-					message: outcome.quantity === null ? "The stock changed while you were adjusting it. Reload the page and try again." : `The stock changed while you were adjusting it (it is now ${formatQty(outcome.quantity, outcome.unit)}). Reload the page and try again.`,
+					message: outcome.quantity === null ? "The stock changed while you were adjusting it. Reload the page and try again." : `The stock changed while you were adjusting it (it is now ${formatQty(outcome.quantity, outcome.item)}). Reload the page and try again.`,
 				};
 		}
 
@@ -79,7 +79,7 @@ export async function adjustInventoryStock(input: AdjustStockInput): Promise<Adj
 			action: "INVENTORY_ADJUST",
 			entityType: "Inventory",
 			entityId: data.itemId,
-			details: `${actor.name} adjusted stock of "${item.itemName}": ${formatQty(before, item.unit)} → ${formatQty(counted, item.unit)} (${signed(difference)}), dated ${data.adjustmentDate}. Reason: ${data.reason}`,
+			details: `${actor.name} adjusted stock of "${item.itemName}": ${formatQty(before, item)} → ${formatQty(counted, item)} (${signed(difference)}), dated ${data.adjustmentDate}. Reason: ${data.reason}`,
 		});
 		await checkLowStock(data.itemId);
 
@@ -89,7 +89,7 @@ export async function adjustInventoryStock(input: AdjustStockInput): Promise<Adj
 			revalidatePath(`${base}/low-stock`);
 		}
 
-		return { success: true, message: `Stock adjusted: ${formatQty(before, item.unit)} → ${formatQty(counted, item.unit)}` };
+		return { success: true, message: `Stock adjusted: ${formatQty(before, item)} → ${formatQty(counted, item)}` };
 	} catch (error) {
 		if (error instanceof z.ZodError) {
 			// The form checks the same rules first, so this is a crafted or stale request: report the first problem

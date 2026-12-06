@@ -16,7 +16,7 @@ import { ItemsCombobox } from "@/components/ItemsCombobox";
 import { BuildingsCombobox } from "@/components/BuildingsCombobox";
 import { STOCK_LABEL, STOCK_VALUE } from "@/lib/inventory-request-building";
 import { Package, Plus, Trash2 } from "lucide-react";
-import { formatQty, isValidQtyForUnit, qtyStep, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
+import { formatQty, isValidQtyForUnit, qtyStep, QTY_EPSILON, unitLabel , type UnitRef } from "@/lib/inventory-units";
 import { MAX_REQUEST_LINES, requestBatchSchema } from "@/lib/inventory-request-schema";
 
 type RequestFormInput = z.input<typeof requestBatchSchema>;
@@ -27,7 +27,7 @@ interface InventoryItem {
 	itemName: string;
 	itemCode: string | null;
 	quantity: number;
-	unit: string;
+	unit: UnitRef;
 	imageUrl: string | null;
 	unitPrice: number | null;
 }
@@ -84,7 +84,7 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 		const q = Number(quantity);
 		if (!Number.isFinite(q) || q <= 0) return "Quantity must be greater than 0";
 		if (q > item.quantity + QTY_EPSILON) return `Cannot request more than ${formatQty(item.quantity, item.unit)} available`;
-		if (!isValidQtyForUnit(q, item.unit)) return "Quantity must be a whole number for items counted in pieces.";
+		if (!isValidQtyForUnit(q, item.unit)) return "Quantity must be a whole number for this unit.";
 		return null;
 	};
 

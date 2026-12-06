@@ -17,14 +17,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { updateInventoryItem, deleteInventoryItem } from "./inventory-actions";
 import { Loading } from "@/components/ui/loading";
 import Image from "next/image";
-import { UNIT_OPTIONS, formatQty, qtyStep, unitLabel } from "@/lib/inventory-units";
+import { findUnit, formatQty, qtyStep, unitLabel, unitOptionLabel, type UnitInfo, type UnitRef } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { isLowStock } from "@/lib/low-stock-shared";
 import type { GroupOption } from "@/lib/item-groups";
 import { ItemGroupPicker } from "./GroupSelect";
 import AdjustStockDialog from "./AdjustStockDialog";
 import { formatYmd } from "@/lib/stock-adjustment";
-import { inventoryEditSchema, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
+import { inventoryEditSchemaFor, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
 
 interface InventoryItemData {
 	id: string;
@@ -33,7 +33,10 @@ interface InventoryItemData {
 	category: string;
 	description: string;
 	quantity: number;
-	unit: string;
+	/** For printing quantities */
+	unit: UnitRef;
+	/** The unit's key for the edit form ("PIECES", "CUSTOM:7", …) */
+	unitKey: string;
 	/** Low-stock alert level; null = none */
 	minQuantity: number | null;
 	/** Item-group id as a string, "" = not in a group */
@@ -75,9 +78,11 @@ interface InventoryItemCardProps {
 	role?: string;
 	/** Every group, for the picker in the edit dialog */
 	groups?: GroupOption[];
+	/** The units the edit dialog offers: the active ones plus this item's own */
+	units: UnitInfo[];
 }
 
-const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inventory_manager", groups = [] }) => {
+const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inventory_manager", groups = [], units }) => {
 	const router = useRouter();
 	const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);
@@ -92,7 +97,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 		itemCode: item.itemCode,
 		category: item.category,
 		description: item.description,
-		unit: item.unit,
+		unit: item.unitKey,
 		unitPrice: item.unitPrice || "",
 		supplier: item.supplier,
 		location: item.location,
@@ -140,7 +145,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 
 	const handleEditSubmit = async () => {
 		// Every field is mandatory — same rules as the server, checked here first
-		const check = inventoryEditSchema.safeParse(editedItem);
+		const check = inventoryEditSchemaFor(units).safeParse(editedItem);
 		if (!check.success) {
 			setError(translateMessage(check.error.errors[0].message));
 			return;
@@ -475,9 +480,9 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 									<SelectValue placeholder='Select unit' />
 								</SelectTrigger>
 								<SelectContent>
-									{UNIT_OPTIONS.map((option) => (
-										<SelectItem key={option.value} value={option.value}>
-											{option.label}
+									{units.map((option) => (
+										<SelectItem key={option.key} value={option.key}>
+											{unitOptionLabel(option)} ({option.label}){option.active ? "" : " — deactivated"}
 										</SelectItem>
 									))}
 								</SelectContent>
@@ -507,12 +512,12 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 						</div>
 
 						<div>
-							<Label htmlFor='minQuantity'>Minimum stock level ({unitLabel(editedItem.unit)})</Label>
+							<Label htmlFor='minQuantity'>Minimum stock level ({unitLabel(findUnit(units, editedItem.unit))})</Label>
 							<Input
 								id='minQuantity'
 								type='number'
 								min='0'
-								step={qtyStep(editedItem.unit)}
+								step={qtyStep(findUnit(units, editedItem.unit))}
 								placeholder='No alert'
 								value={editedItem.minQuantity}
 								onChange={(e) => setEditedItem({ ...editedItem, minQuantity: e.target.value })}

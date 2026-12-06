@@ -3,7 +3,7 @@
 import { z } from "zod";
 import prismaClient from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { isValidQtyForUnit, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
+import { isValidQtyForUnit, QTY_EPSILON, unitLabel, UNIT_SELECT, WITH_UNIT, flattenUnit, QTY_WHOLE_MESSAGE } from "@/lib/inventory-units";
 import { logActivity } from "@/lib/activity-log";
 import { STOCK_VALUE } from "@/lib/inventory-request-building";
 import { getActor, requireRole } from "@/lib/authz";
@@ -40,18 +40,18 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 			return { success: false, message: "The same item is listed more than once. Combine the quantities into one line." };
 		}
 
-		const items = await prismaClient.inventory.findMany({ where: { id: { in: lines.map((l) => l.itemId) } } });
+		const items = await prismaClient.inventory.findMany({ where: { id: { in: lines.map((l) => l.itemId) } }, ...WITH_UNIT });
 		const itemById = new Map(items.map((i) => [i.id, i]));
 		for (const line of lines) {
 			const item = itemById.get(line.itemId);
 			if (!item) return { success: false, message: "Item not found" };
-			if (!isValidQtyForUnit(line.quantity, item.unit)) {
-				return { success: false, message: "Quantity must be a whole number for items counted in pieces." };
+			if (!isValidQtyForUnit(line.quantity, item)) {
+				return { success: false, message: QTY_WHOLE_MESSAGE };
 			}
 			if (line.quantity > item.quantity + QTY_EPSILON) {
 				return {
 					success: false,
-					message: `Insufficient inventory. Available: ${Number(item.quantity.toFixed(3))} ${unitLabel(item.unit)}, Requested: ${line.quantity} ${unitLabel(item.unit)} (${item.itemName})`,
+					message: `Insufficient inventory. Available: ${Number(item.quantity.toFixed(3))} ${unitLabel(item)}, Requested: ${line.quantity} ${unitLabel(item)} (${item.itemName})`,
 				};
 			}
 		}
@@ -85,7 +85,7 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 				action: "INVENTORY_REQUEST_CREATE",
 				entityType: "InventoryRequest",
 				entityId: created.requests[i].id,
-				details: `${actor.name} requested ${line.quantity} ${unitLabel(item.unit)} of "${item.itemName}"${created.groupId ? ` (request group #${created.groupId}, ${lines.length} items)` : ""}`,
+				details: `${actor.name} requested ${line.quantity} ${unitLabel(item)} of "${item.itemName}"${created.groupId ? ` (request group #${created.groupId}, ${lines.length} items)` : ""}`,
 			});
 		}
 
@@ -96,7 +96,7 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 			roles: ["ADMIN", "INVENTORY_MANAGER"],
 			type: "INVENTORY_REQUEST",
 			title: "New inventory request",
-			message: `${actor.name} requested ${lines.length > 1 ? `${lines.length} items` : `${lines[0].quantity} ${unitLabel(firstItem.unit)} of ${firstItem.itemName}`} for ${where}`,
+			message: `${actor.name} requested ${lines.length > 1 ? `${lines.length} items` : `${lines[0].quantity} ${unitLabel(firstItem)} of ${firstItem.itemName}`} for ${where}`,
 			link: inventoryRequestsPathForRole,
 		});
 
@@ -135,7 +135,7 @@ export async function getEmployeeInventoryRequests(_employeeId?: number) {
 				employeeId: empId,
 			},
 			include: {
-				inventory: true,
+				inventory: WITH_UNIT,
 				approver: {
 					select: {
 						id: true,
@@ -170,7 +170,7 @@ export async function getAvailableInventoryItems() {
 				itemName: true,
 				itemCode: true,
 				quantity: true,
-				unit: true,
+				...UNIT_SELECT,
 				imageUrl: true,
 				unitPrice: true,
 			},
@@ -179,7 +179,7 @@ export async function getAvailableInventoryItems() {
 			},
 		});
 
-		return items;
+		return items.map(flattenUnit);
 	} catch (error) {
 		console.error("Error fetching available inventory items:", error);
 		return [];

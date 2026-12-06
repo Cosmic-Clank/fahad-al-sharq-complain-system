@@ -5,12 +5,12 @@ import prismaClient from "@/lib/prisma";
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
 import { Buffer } from "node:buffer";
 import { buildUsageWorkbook, workbookToBase64, XLSX_MIME, type UsageXlsxRow } from "@/lib/xlsx-reports";
-import { formatQty } from "@/lib/inventory-units";
+import { UNIT_SELECT, type UnitRef, flattenUnit } from "@/lib/inventory-units";
 import { round2 } from "@/lib/hr-payroll";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import type { PdfResult } from "@/app/(auth)/dashboard/admin/hr/hrReportActions";
 import { makeBuildingResolver, STOCK_LABEL } from "@/lib/inventory-request-building";
-import { toWinAnsi } from "@/lib/pdf-text";
+import { pdfQty, toWinAnsi } from "@/lib/pdf-text";
 import { dubaiDayEnd, dubaiDayStart } from "@/lib/dubai-time";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,7 +30,7 @@ interface UsageEntry {
 	building: string; // STOCK_LABEL when not tied to a building
 	location: string | null;
 	quantity: number;
-	inventory: { id: number; itemName: string; itemCode: string | null; category: string | null; unit: string; unitPrice: number | null };
+	inventory: { id: number; itemName: string; itemCode: string | null; category: string | null; unit: UnitRef; unitPrice: number | null };
 	/** "request" = issued from the store for this building; "complaint" = logged on a complaint job. */
 	source: "request" | "complaint";
 	by: string;
@@ -39,7 +39,7 @@ interface UsageEntry {
 	notes: string | null;
 }
 
-const INVENTORY_SELECT = { id: true, itemName: true, itemCode: true, category: true, unit: true, unitPrice: true } as const;
+const INVENTORY_SELECT = { id: true, itemName: true, itemCode: true, category: true, ...UNIT_SELECT, unitPrice: true } as const;
 
 /** Stock always sorts after real buildings. */
 function compareBuildings(a: string, b: string): number {
@@ -97,7 +97,7 @@ async function loadUsageEntries(filters: UsageReportFilters): Promise<UsageEntry
 			building: u.complaint.buildingName,
 			location: u.complaint.apartmentNumber,
 			quantity: u.quantityUsed,
-			inventory: u.inventory,
+			inventory: flattenUnit(u.inventory),
 			source: "complaint",
 			by: u.employee.fullName,
 			technician: null,
@@ -116,7 +116,7 @@ async function loadUsageEntries(filters: UsageReportFilters): Promise<UsageEntry
 			building: resolved.building ?? STOCK_LABEL,
 			location: resolved.location,
 			quantity: r.quantity,
-			inventory: r.inventory,
+			inventory: flattenUnit(r.inventory),
 			source: "request",
 			by: r.employee.fullName,
 			technician: r.technicianName ?? (hasExplicitBuilding ? null : r.notes?.trim() || null),
@@ -259,7 +259,7 @@ export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Pro
 		const entries = byBuilding.get(building)!;
 
 		// Per-item summary for this building
-		const itemSummary = new Map<number, { name: string; code: string | null; unit: string; qty: number; times: number; cost: number | null }>();
+		const itemSummary = new Map<number, { name: string; code: string | null; unit: UnitRef; qty: number; times: number; cost: number | null }>();
 		for (const u of entries) {
 			let s = itemSummary.get(u.inventory.id);
 			if (!s) {
@@ -290,7 +290,7 @@ export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Pro
 			ensure(14);
 			const label = `${s.name}${s.code ? ` (${s.code})` : ""}`;
 			text(`• ${label}`, MARGIN + 10, 9);
-			const right = `${formatQty(s.qty, s.unit)}  ·  ${s.times}x  ·  ${s.cost !== null ? `AED ${round2(s.cost).toFixed(2)}` : "no price set"}`;
+			const right = `${pdfQty(s.qty, s.unit)}  ·  ${s.times}x  ·  ${s.cost !== null ? `AED ${round2(s.cost).toFixed(2)}` : "no price set"}`;
 			page.drawText(toWinAnsi(right), { x: A4W - MARGIN - 10 - font.widthOfTextAtSize(right, 9), y, size: 9, font, color: ink });
 			y -= 13;
 		}
@@ -306,7 +306,7 @@ export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Pro
 			const where = u.complaint
 				? `complaint #${u.complaint.id} (apt ${u.complaint.apartmentNumber}, ${u.complaint.customerName})`
 				: [u.location ? `flat/room ${u.location}` : null, u.technician ? `for ${u.technician}` : null, "issued from store"].filter(Boolean).join(", ");
-			const lineText = `${date}  —  ${u.inventory.itemName}: ${formatQty(u.quantity, u.inventory.unit)}  ·  by ${u.by}  ·  ${where}`;
+			const lineText = `${date}  —  ${u.inventory.itemName}: ${pdfQty(u.quantity, u.inventory.unit)}  ·  by ${u.by}  ·  ${where}`;
 			text(lineText.length > 118 ? `${lineText.slice(0, 115)}...` : lineText, MARGIN + 10, 8.5);
 			y -= 12;
 			if (u.notes) {

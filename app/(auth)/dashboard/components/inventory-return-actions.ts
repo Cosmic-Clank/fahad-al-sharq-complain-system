@@ -19,7 +19,7 @@ import { logActivity } from "@/lib/activity-log";
 import { requireRole, type Actor } from "@/lib/authz";
 import { notify } from "@/lib/notifications";
 import { checkLowStock } from "@/lib/low-stock";
-import { formatQty, isValidQtyForUnit, QTY_EPSILON } from "@/lib/inventory-units";
+import { formatQty, isValidQtyForUnit, QTY_EPSILON, type UnitRef, UNIT_SELECT, type UnitSource, unitRef } from "@/lib/inventory-units";
 import {
 	EMPLOYEE_RETURNS_PATH,
 	RETURN_MESSAGES as M,
@@ -56,7 +56,7 @@ function revalidateReturns() {
 	revalidatePath("/dashboard/inventory_manager/transactions");
 }
 
-type ItemRow = { id: number; inventoryId: number; quantity: number; inventory: { itemName: string; unit: string } };
+type ItemRow = { id: number; inventoryId: number; quantity: number; inventory: { itemName: string } & UnitSource };
 
 /**
  * The stock movement of a confirmed return, inside the caller's transaction: the technician's stock goes down by
@@ -87,7 +87,7 @@ async function moveReturnStock(
 		// rows were not changed for the short items (conditional update); the others were decremented but roll back with the throw
 		const list = items
 			.filter((_, i) => taken[i].count !== 1)
-			.map((item) => `${item.inventory.itemName} (holds ${formatQty(Math.max(0, held.get(item.inventoryId) ?? 0), item.inventory.unit)}, handing back ${formatQty(item.quantity, item.inventory.unit)})`)
+			.map((item) => `${item.inventory.itemName} (holds ${formatQty(Math.max(0, held.get(item.inventoryId) ?? 0), item.inventory)}, handing back ${formatQty(item.quantity, item.inventory)})`)
 			.join("; ");
 		throw new ReturnError(`The technician no longer holds enough to receive this return: ${list}. Nothing was changed.`);
 	}
@@ -101,7 +101,7 @@ async function moveReturnStock(
 			const shortfall = i.quantity - got;
 			const parts = [
 				`Return #${ret.id} from ${technicianName}${extra.direct ? " (recorded at the counter)" : ""}, received by ${actor.name}`,
-				shortfall > QTY_EPSILON ? `${formatQty(got, i.inventory.unit)} accepted of ${formatQty(i.quantity, i.inventory.unit)} handed back (${formatQty(shortfall, i.inventory.unit)} not accepted)` : null,
+				shortfall > QTY_EPSILON ? `${formatQty(got, i.inventory)} accepted of ${formatQty(i.quantity, i.inventory)} handed back (${formatQty(shortfall, i.inventory)} not accepted)` : null,
 				extra.note ? `Note: ${extra.note}` : null,
 			];
 			return {
@@ -117,8 +117,8 @@ async function moveReturnStock(
 	});
 }
 
-function itemsSummary(items: { quantity: number; inventory: { itemName: string; unit: string } }[]): string {
-	if (items.length === 1) return `${formatQty(items[0].quantity, items[0].inventory.unit)} of ${items[0].inventory.itemName}`;
+function itemsSummary(items: { quantity: number; inventory: { itemName: string } & UnitSource }[]): string {
+	if (items.length === 1) return `${formatQty(items[0].quantity, items[0].inventory)} of ${items[0].inventory.itemName}`;
 	return `${items.length} items`;
 }
 
@@ -131,7 +131,7 @@ export async function getMyReturnableStock() {
 	const [stock, pending] = await Promise.all([
 		prisma.employeeInventory.findMany({
 			where: { employeeId: actor.id, quantity: { gt: QTY_EPSILON } },
-			include: { inventory: { select: { itemName: true, itemCode: true, unit: true, imageUrl: true } } },
+			include: { inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT, imageUrl: true } } },
 			orderBy: { updatedAt: "desc" },
 		}),
 		prisma.inventoryReturnItem.findMany({ where: { inventoryReturn: { employeeId: actor.id, status: "PENDING" } }, select: { inventoryId: true, quantity: true } }),
@@ -144,7 +144,7 @@ export async function getMyReturnableStock() {
 			inventoryId: s.inventoryId,
 			itemName: s.inventory.itemName,
 			itemCode: s.inventory.itemCode,
-			unit: s.inventory.unit,
+			unit: unitRef(s.inventory),
 			imageUrl: s.inventory.imageUrl,
 			held: s.quantity,
 			inPendingReturns: inPending,
@@ -160,7 +160,7 @@ export async function getMyInventoryReturns() {
 	return prisma.inventoryReturn.findMany({
 		where: { employeeId: actor.id },
 		include: {
-			items: { include: { inventory: { select: { itemName: true, itemCode: true, unit: true } } }, orderBy: { id: "asc" } },
+			items: { include: { inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } } }, orderBy: { id: "asc" } },
 			decidedBy: { select: { fullName: true } },
 			recordedBy: { select: { fullName: true } },
 		},
@@ -183,7 +183,7 @@ export async function createInventoryReturn(input: CreateReturnInput): Promise<R
 		const [stock, pending, items] = await Promise.all([
 			prisma.employeeInventory.findMany({ where: { employeeId: actor.id, inventoryId: { in: ids } }, select: { inventoryId: true, quantity: true } }),
 			prisma.inventoryReturnItem.findMany({ where: { inventoryId: { in: ids }, inventoryReturn: { employeeId: actor.id, status: "PENDING" } }, select: { inventoryId: true, quantity: true } }),
-			prisma.inventory.findMany({ where: { id: { in: ids } }, select: { id: true, itemName: true, unit: true } }),
+			prisma.inventory.findMany({ where: { id: { in: ids } }, select: { id: true, itemName: true, ...UNIT_SELECT } }),
 		]);
 		const held = new Map(stock.map((s) => [s.inventoryId, s.quantity]));
 		const inPending = new Map<number, number>();
@@ -194,16 +194,16 @@ export async function createInventoryReturn(input: CreateReturnInput): Promise<R
 		for (const line of data.lines) {
 			const item = itemById.get(line.inventoryId);
 			if (!item) return { success: false, message: M.itemNotFound };
-			if (!isValidQtyForUnit(line.quantity, item.unit)) return { success: false, message: M.wholeNumber };
+			if (!isValidQtyForUnit(line.quantity, item)) return { success: false, message: M.wholeNumber };
 			const can = Math.max(0, (held.get(line.inventoryId) ?? 0) - (inPending.get(line.inventoryId) ?? 0));
-			if (line.quantity > can + QTY_EPSILON) short.push(`${item.itemName} (you can return ${formatQty(can, item.unit)})`);
+			if (line.quantity > can + QTY_EPSILON) short.push(`${item.itemName} (you can return ${formatQty(can, item)})`);
 		}
 		if (short.length) return { success: false, message: `Not enough in your stock to return: ${short.join("; ")}.` };
 
 		const reason = data.reason?.trim() || null;
 		const created = await prisma.inventoryReturn.create({
 			data: { employeeId: actor.id, reason, items: { create: data.lines.map((l) => ({ inventoryId: l.inventoryId, quantity: l.quantity })) } },
-			include: { items: { include: { inventory: { select: { itemName: true, unit: true } } } } },
+			include: { items: { include: { inventory: { select: { itemName: true, ...UNIT_SELECT } } } } },
 		});
 
 		await logActivity({
@@ -212,7 +212,7 @@ export async function createInventoryReturn(input: CreateReturnInput): Promise<R
 			action: "INVENTORY_RETURN_CREATE",
 			entityType: "InventoryReturn",
 			entityId: created.id,
-			details: `${actor.name} sent return #${created.id} to the warehouse: ${created.items.map((i) => `${formatQty(i.quantity, i.inventory.unit)} of "${i.inventory.itemName}"`).join(", ")}${reason ? ` (${reason})` : ""}`,
+			details: `${actor.name} sent return #${created.id} to the warehouse: ${created.items.map((i) => `${formatQty(i.quantity, i.inventory)} of "${i.inventory.itemName}"`).join(", ")}${reason ? ` (${reason})` : ""}`,
 		});
 		// notify() never throws
 		await notify({
@@ -257,7 +257,7 @@ export async function getAllInventoryReturns() {
 	if (!(await requireRole([...APPROVER_ROLES]))) return [];
 	return prisma.inventoryReturn.findMany({
 		include: {
-			items: { include: { inventory: { select: { itemName: true, itemCode: true, unit: true } } }, orderBy: { id: "asc" } },
+			items: { include: { inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } } }, orderBy: { id: "asc" } },
 			employee: { select: { id: true, fullName: true, username: true } },
 			decidedBy: { select: { fullName: true } },
 			recordedBy: { select: { fullName: true } },
@@ -271,13 +271,13 @@ export async function getTechniciansWithStock() {
 	if (!(await requireRole([...APPROVER_ROLES]))) return [];
 	const rows = await prisma.employeeInventory.findMany({
 		where: { quantity: { gt: QTY_EPSILON }, employee: { role: "EMPLOYEE" } },
-		include: { employee: { select: { id: true, fullName: true, username: true } }, inventory: { select: { itemName: true, itemCode: true, unit: true } } },
+		include: { employee: { select: { id: true, fullName: true, username: true } }, inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } } },
 		orderBy: { updatedAt: "desc" },
 	});
-	const byEmployee = new Map<number, { id: number; fullName: string; username: string; items: { inventoryId: number; itemName: string; itemCode: string | null; unit: string; held: number }[] }>();
+	const byEmployee = new Map<number, { id: number; fullName: string; username: string; items: { inventoryId: number; itemName: string; itemCode: string | null; unit: UnitRef; held: number }[] }>();
 	for (const r of rows) {
 		const e = byEmployee.get(r.employeeId) ?? { id: r.employee.id, fullName: r.employee.fullName, username: r.employee.username, items: [] };
-		e.items.push({ inventoryId: r.inventoryId, itemName: r.inventory.itemName, itemCode: r.inventory.itemCode, unit: r.inventory.unit, held: r.quantity });
+		e.items.push({ inventoryId: r.inventoryId, itemName: r.inventory.itemName, itemCode: r.inventory.itemCode, unit: unitRef(r.inventory), held: r.quantity });
 		byEmployee.set(r.employeeId, e);
 	}
 	return [...byEmployee.values()].sort((a, b) => a.fullName.localeCompare(b.fullName));
@@ -299,7 +299,7 @@ export async function confirmInventoryReturn(input: ConfirmInput): Promise<Retur
 		const done = await prisma.$transaction(async (tx) => {
 			const ret = await tx.inventoryReturn.findUnique({
 				where: { id: data.returnId },
-				include: { items: { include: { inventory: { select: { itemName: true, unit: true } } }, orderBy: { id: "asc" } }, employee: { select: { fullName: true } } },
+				include: { items: { include: { inventory: { select: { itemName: true, ...UNIT_SELECT } } }, orderBy: { id: "asc" } }, employee: { select: { fullName: true } } },
 			});
 			if (!ret) throw new ReturnError(M.notFound);
 			if (ret.status !== "PENDING") throw new ReturnError(M.notPending);
@@ -311,7 +311,7 @@ export async function confirmInventoryReturn(input: ConfirmInput): Promise<Retur
 			for (const item of ret.items) {
 				const q = wanted.has(item.inventoryId) ? wanted.get(item.inventoryId)! : item.quantity;
 				if (q < 0 || q > item.quantity + QTY_EPSILON) throw new ReturnError(M.receivedRange);
-				if (!isValidQtyForUnit(q, item.inventory.unit)) throw new ReturnError(M.wholeNumber);
+				if (!isValidQtyForUnit(q, item.inventory)) throw new ReturnError(M.wholeNumber);
 				accepted.set(item.inventoryId, Math.min(q, item.quantity));
 			}
 			if (![...accepted.values()].some((q) => q > QTY_EPSILON)) throw new ReturnError(M.nothingReceived);
@@ -330,7 +330,7 @@ export async function confirmInventoryReturn(input: ConfirmInput): Promise<Retur
 		const detail = ret.items
 			.map((i) => {
 				const got = accepted.get(i.inventoryId) ?? 0;
-				return `${formatQty(got, i.inventory.unit)}${got < i.quantity - QTY_EPSILON ? ` of ${formatQty(i.quantity, i.inventory.unit)}` : ""} "${i.inventory.itemName}"`;
+				return `${formatQty(got, i.inventory)}${got < i.quantity - QTY_EPSILON ? ` of ${formatQty(i.quantity, i.inventory)}` : ""} "${i.inventory.itemName}"`;
 			})
 			.join(", ");
 		await logActivity({
@@ -362,7 +362,7 @@ export async function rejectInventoryReturn(input: z.input<typeof rejectReturnSc
 		const reason = data.reason?.trim() || null;
 		const ret = await prisma.inventoryReturn.findUnique({
 			where: { id: data.returnId },
-			include: { items: { include: { inventory: { select: { itemName: true, unit: true } } } }, employee: { select: { fullName: true } } },
+			include: { items: { include: { inventory: { select: { itemName: true, ...UNIT_SELECT } } } }, employee: { select: { fullName: true } } },
 		});
 		if (!ret) return { success: false, message: M.notFound };
 		const claimed = await prisma.inventoryReturn.updateMany({
@@ -409,8 +409,8 @@ export async function recordDirectInventoryReturn(input: DirectReturnInput): Pro
 
 		const technician = await prisma.user.findFirst({ where: { id: data.employeeId, role: "EMPLOYEE" }, select: { id: true, fullName: true } });
 		if (!technician) return { success: false, message: M.technicianNotFound };
-		const items = await prisma.inventory.findMany({ where: { id: { in: ids } }, select: { id: true, unit: true } });
-		const unitById = new Map(items.map((i) => [i.id, i.unit]));
+		const items = await prisma.inventory.findMany({ where: { id: { in: ids } }, select: { id: true, ...UNIT_SELECT } });
+		const unitById = new Map(items.map((i) => [i.id, i]));
 		for (const line of data.lines) {
 			if (!unitById.has(line.inventoryId)) return { success: false, message: M.itemNotFound };
 			if (!isValidQtyForUnit(line.quantity, unitById.get(line.inventoryId))) return { success: false, message: M.wholeNumber };
@@ -428,7 +428,7 @@ export async function recordDirectInventoryReturn(input: DirectReturnInput): Pro
 					decidedAt: new Date(),
 					items: { create: data.lines.map((l) => ({ inventoryId: l.inventoryId, quantity: l.quantity })) },
 				},
-				include: { items: { include: { inventory: { select: { itemName: true, unit: true } } }, orderBy: { id: "asc" } } },
+				include: { items: { include: { inventory: { select: { itemName: true, ...UNIT_SELECT } } }, orderBy: { id: "asc" } } },
 			});
 			const accepted = new Map(created.items.map((i) => [i.inventoryId, i.quantity]));
 			await moveReturnStock(tx, created, created.items, accepted, actor, technician.fullName, { direct: true, note: reason });
@@ -441,7 +441,7 @@ export async function recordDirectInventoryReturn(input: DirectReturnInput): Pro
 			action: "INVENTORY_RETURN_DIRECT",
 			entityType: "InventoryReturn",
 			entityId: ret.id,
-			details: `${actor.name} recorded return #${ret.id} for ${technician.fullName}: ${ret.items.map((i) => `${formatQty(i.quantity, i.inventory.unit)} of "${i.inventory.itemName}"`).join(", ")}${reason ? ` (${reason})` : ""}`,
+			details: `${actor.name} recorded return #${ret.id} for ${technician.fullName}: ${ret.items.map((i) => `${formatQty(i.quantity, i.inventory)} of "${i.inventory.itemName}"`).join(", ")}${reason ? ` (${reason})` : ""}`,
 		});
 		await checkLowStock(ids);
 		revalidateReturns();

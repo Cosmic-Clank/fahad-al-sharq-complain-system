@@ -45,7 +45,7 @@ function SingleRequestCard({ request }: { request: RequestRow }) {
 						</div>
 					</div>
 					<div className='space-y-1 text-sm ml-7'>
-						<p><span className='font-medium'>Quantity Requested:</span> {formatQty(request.quantity, request.inventory.unit)}</p>
+						<p><span className='font-medium'>Quantity Requested:</span> {formatQty(request.quantity, request.inventory)}</p>
 						{requestBuildingLabel(request) && <p><span className='font-medium'>Building:</span> {requestBuildingLabel(request)}</p>}
 						{request.reason && <p><span className='font-medium'>Reason:</span> {request.reason}</p>}
 						{notes && <p><span className='font-medium'>Notes:</span> {notes}</p>}
@@ -105,7 +105,7 @@ function GroupRequestCard({ lines, groupId }: { lines: RequestRow[]; groupId: nu
 								<p className='font-medium'>{line.inventory.itemName}</p>
 								{line.inventory.itemCode && <p className='text-xs text-gray-500'>{line.inventory.itemCode}</p>}
 							</div>
-							<p className='text-sm'>{formatQty(line.quantity, line.inventory.unit)}</p>
+							<p className='text-sm'>{formatQty(line.quantity, line.inventory)}</p>
 							<div className='text-xs space-y-1 min-w-[8rem]'>
 								<Badge className={statusColor(line.status)}>{line.status}</Badge>
 								{line.approvedAt && line.approver && <p className='text-gray-500'>{line.approver.fullName}</p>}

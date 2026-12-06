@@ -10,7 +10,7 @@ import { toast } from "@/lib/notify";
 import { descendantIds, groupOptions, NO_GROUP, type ItemGroupRow } from "@/lib/item-groups";
 import { GroupSelect } from "./GroupSelect";
 import { moveItemsToGroup } from "./item-group-actions";
-import { formatQty } from "@/lib/inventory-units";
+import { formatQty , type UnitRef } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import AdjustStockDialog, { type AdjustableItem } from "./AdjustStockDialog";
 import { ItemSearchBox } from "@/components/ItemSearchBox";
@@ -26,7 +26,7 @@ type InventoryRowData = {
 	groupPath: string;
 	description: string;
 	quantity: number;
-	unit: string;
+	unit: UnitRef;
 	/** null = no minimum stock level set */
 	minQuantity: number | null;
 	/** At or below the minimum */

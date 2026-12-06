@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ItemsCombobox } from "@/components/ItemsCombobox";
 import { toast } from "@/lib/notify";
 import { translateMessage } from "@/lib/messages-ar";
-import { formatQty, isValidQtyForUnit, qtyStep, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
+import { allowsDecimals, formatQty, isValidQtyForUnit, qtyStep, QTY_EPSILON, unitLabel, type UnitRef } from "@/lib/inventory-units";
 import { MAX_RETURN_LINES, MAX_RETURN_NOTE_LENGTH, RETURN_MESSAGES } from "@/lib/inventory-return";
 import { createInventoryReturn, recordDirectInventoryReturn } from "./inventory-return-actions";
 
@@ -17,7 +17,7 @@ export interface ReturnableItem {
 	inventoryId: number;
 	itemName: string;
 	itemCode: string | null;
-	unit: string;
+	unit: UnitRef;
 	/** How much can still be returned (a technician: what they hold minus their other pending returns) */
 	available: number;
 }
@@ -164,7 +164,7 @@ export function ReturnForm({ mode, technicians, doneHref }: { mode: "technician"
 											value={line.inventoryId}
 											onChange={(v) => {
 												const picked = itemOf(v);
-												setLine(index, { inventoryId: v, quantity: picked && picked.unit === "PIECES" ? "1" : "" });
+												setLine(index, { inventoryId: v, quantity: picked && !allowsDecimals(picked.unit) ? "1" : "" });
 												setLineErrors((prev) => ({ ...prev, [index]: "" }));
 												setError(null);
 											}}

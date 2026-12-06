@@ -15,18 +15,17 @@ import { useRouter } from "next/navigation";
 import { createInventoryItem } from "./inventory-actions";
 import { Loading } from "@/components/ui/loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { UNIT_OPTIONS, qtyStep } from "@/lib/inventory-units";
-import { inventoryItemSchema, INVENTORY_ITEM_MESSAGES } from "@/lib/inventory-item-schema";
+import { findUnit, qtyStep, unitOptionLabel, type UnitInfo } from "@/lib/inventory-units";
+import { inventoryItemSchemaFor, INVENTORY_ITEM_MESSAGES } from "@/lib/inventory-item-schema";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import type { GroupOption } from "@/lib/item-groups";
 import { ItemGroupPicker } from "./GroupSelect";
 
-// Every field is mandatory — rules shared with the server action
-const inventoryFormSchema = inventoryItemSchema;
+type InventoryFormValues = z.input<ReturnType<typeof inventoryItemSchemaFor>>;
 
-type InventoryFormValues = z.input<typeof inventoryFormSchema>;
-
-function AddInventoryForm({ role = "inventory_manager", groups = [] }: { role?: string; groups?: GroupOption[] }) {
+function AddInventoryForm({ role = "inventory_manager", groups = [], units }: { role?: string; groups?: GroupOption[]; /** The units that can be picked (built-ins + active custom ones) */ units: UnitInfo[] }) {
+	// Every field is mandatory — rules shared with the server action
+	const inventoryFormSchema = React.useMemo(() => inventoryItemSchemaFor(units), [units]);
 	const [images, setImages] = React.useState<File[]>([]);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
@@ -212,14 +211,14 @@ function AddInventoryForm({ role = "inventory_manager", groups = [] }: { role?: 
 									</SelectTrigger>
 								</FormControl>
 								<SelectContent>
-									{UNIT_OPTIONS.map((option) => (
-										<SelectItem key={option.value} value={option.value}>
-											{option.label}
+									{units.map((option) => (
+										<SelectItem key={option.key} value={option.key}>
+											{unitOptionLabel(option)} ({option.label})
 										</SelectItem>
 									))}
 								</SelectContent>
 							</Select>
-							<p className='text-xs text-gray-500'>Items measured in meters (e.g. pipes) can use decimal quantities.</p>
+							<p className='text-xs text-gray-500'>{findUnit(units, form.watch("unit"))?.decimals ? "This unit allows decimal quantities (e.g. 2.5)." : "This unit is counted in whole numbers."} Need another unit? Add it on the Units page.</p>
 							<FormMessage />
 						</FormItem>
 					)}
@@ -233,7 +232,7 @@ function AddInventoryForm({ role = "inventory_manager", groups = [] }: { role?: 
 						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>Quantity <span className='text-red-500'>*</span></FormLabel>
 							<FormControl>
-								<Input type='number' step={qtyStep(form.watch("unit"))} placeholder='Enter quantity' {...field} value={(field.value as string | number | undefined) ?? ""} disabled={isSubmitting} />
+								<Input type='number' step={qtyStep(findUnit(units, form.watch("unit")))} placeholder='Enter quantity' {...field} value={(field.value as string | number | undefined) ?? ""} disabled={isSubmitting} />
 							</FormControl>
 							<FormMessage />
 						</FormItem>
@@ -248,7 +247,7 @@ function AddInventoryForm({ role = "inventory_manager", groups = [] }: { role?: 
 						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>Minimum stock level</FormLabel>
 							<FormControl>
-								<Input type='number' min='0' step={qtyStep(form.watch("unit"))} placeholder='Optional — e.g. 5' {...field} value={(field.value as string | number | undefined) ?? ""} disabled={isSubmitting} />
+								<Input type='number' min='0' step={qtyStep(findUnit(units, form.watch("unit")))} placeholder='Optional — e.g. 5' {...field} value={(field.value as string | number | undefined) ?? ""} disabled={isSubmitting} />
 							</FormControl>
 							<p className='text-xs text-gray-500'>You get a notification when the quantity reaches or falls below this. Leave blank for no alert.</p>
 							<FormMessage />

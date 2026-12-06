@@ -14,7 +14,7 @@ import { priceAmount, VAT_MESSAGES, vatModeField, vatRateField, vatText } from "
 import { checkLowStock } from "@/lib/low-stock";
 import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
 import { removeBill, uploadBill } from "@/lib/inventory-bills";
-import { formatQty, isValidQtyForUnit, QTY_EPSILON } from "@/lib/inventory-units";
+import { formatQty, isValidQtyForUnit, QTY_EPSILON, UNIT_SELECT, unitLabel, type UnitRef, type UnitSource } from "@/lib/inventory-units";
 import { DELIVERY_EDITABLE_STATUSES, derivePoStatus, MAX_PO_LINE_COST, poNumber } from "@/lib/purchase-orders";
 import {
 	DEFAULT_RESTOCK_NOTE,
@@ -47,7 +47,7 @@ function revalidateWarehouse() {
 }
 
 const num = (n: number) => Number(n.toFixed(3));
-const unitWord = (u: string) => (u === "METERS" ? "m" : "pcs");
+const unitWord = (u: UnitRef) => unitLabel(u);
 
 // ─────────────────────────── shared pieces ───────────────────────────
 
@@ -64,7 +64,7 @@ interface Row {
 	originalQuantity: number | null;
 	supplierName: string | null;
 	purchaseOrderId: number | null;
-	inventory: { itemName: string; unit: "PIECES" | "METERS" };
+	inventory: { itemName: string } & UnitSource;
 }
 
 const ROW_SELECT = {
@@ -80,7 +80,7 @@ const ROW_SELECT = {
 	originalQuantity: true,
 	supplierName: true,
 	purchaseOrderId: true,
-	inventory: { select: { itemName: true, unit: true } },
+	inventory: { select: { itemName: true, ...UNIT_SELECT } },
 } as const;
 
 /** The restock the admin clicked, plus — for a PO delivery — the other lines of that delivery (same bill). */
@@ -119,7 +119,7 @@ async function moveStock(tx: Tx, row: Row, delta: number): Promise<void> {
 	const done = await tx.inventory.updateMany({ where: { id: row.inventoryId, quantity: { gte: take - QTY_EPSILON } }, data: { quantity: { decrement: take } } });
 	if (done.count === 0) {
 		const current = await tx.inventory.findUnique({ where: { id: row.inventoryId }, select: { quantity: true } });
-		throw new EditError(`This change would make the stock negative: only ${formatQty(current?.quantity ?? 0, row.inventory.unit)} in stock, ${formatQty(take, row.inventory.unit)} would be taken out.`);
+		throw new EditError(`This change would make the stock negative: only ${formatQty(current?.quantity ?? 0, row.inventory)} in stock, ${formatQty(take, row.inventory)} would be taken out.`);
 	}
 }
 
@@ -182,7 +182,7 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 
 	const before = await prismaClient.inventoryTransaction.findUnique({
 		where: { id },
-		select: { cost: true, vatRate: true, billPath: true, purchaseOrderId: true, voidedAt: true, transactionType: true, notes: true, inventory: { select: { unit: true } } },
+		select: { cost: true, vatRate: true, billPath: true, purchaseOrderId: true, voidedAt: true, transactionType: true, notes: true, inventory: { select: { ...UNIT_SELECT } } },
 	});
 	if (!before) return { success: false, message: M.notFound };
 	if (before.transactionType !== "ADD" || (before.notes !== null && NOT_RESTOCK_NOTES.includes(before.notes))) return { success: false, message: M.notRestock };
@@ -190,7 +190,7 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 	if (before.purchaseOrderId !== null) return { success: false, message: M.isDelivery };
 
 	// Restocks made before costs were required have none; those may stay without (everything else needs one)
-	const parsed = restockEditSchema(before.inventory.unit, { costOptional: before.cost === null, vatOptional: before.vatRate === null }).safeParse({
+	const parsed = restockEditSchema(before.inventory, { costOptional: before.cost === null, vatOptional: before.vatRate === null }).safeParse({
 		quantity: formData.get("quantity"),
 		cost: formData.get("cost"),
 		vatRate: formData.get("vatRate") ?? "",
@@ -231,7 +231,7 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 			const quantityChanged = Math.abs(quantity - row.quantity) > QTY_EPSILON;
 
 			const changes: string[] = [];
-			const u = unitWord(row.inventory.unit);
+			const u = unitWord(row.inventory);
 			if (quantityChanged) changes.push(`quantity ${num(row.quantity)} → ${quantity} ${u}`);
 			if ((cost ?? null) !== row.cost) changes.push(`cost ${row.cost ?? "none"} → ${cost ?? "none"} AED (incl. VAT)`);
 			if (vatRate !== row.vatRate || vatAmount !== row.vatAmount) changes.push(`VAT ${vatText(row.vatRate, row.vatAmount)} → ${vatText(vatRate, vatAmount)}`);
@@ -277,7 +277,7 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 			action: "RESTOCK_EDIT",
 			entityType: "InventoryTransaction",
 			entityId: id,
-			details: `${actor.name} corrected restock #${id} of "${outcome.row.inventory.itemName}": ${outcome.changes.join("; ")} (stock now ${num(outcome.stock)} ${unitWord(outcome.row.inventory.unit)})`,
+			details: `${actor.name} corrected restock #${id} of "${outcome.row.inventory.itemName}": ${outcome.changes.join("; ")} (stock now ${num(outcome.stock)} ${unitWord(outcome.row.inventory)})`,
 		});
 		await checkLowStock(outcome.row.inventoryId);
 		revalidateWarehouse();
@@ -311,7 +311,7 @@ export async function voidRestock(input: { id: number; reason: string }): Promis
 			action: "RESTOCK_VOID",
 			entityType: "InventoryTransaction",
 			entityId: row.id,
-			details: `${actor.name} voided restock #${row.id} of "${row.inventory.itemName}" (${num(row.quantity)} ${unitWord(row.inventory.unit)}${row.cost !== null ? `, ${row.cost} AED` : ""}). Reason: ${reason.data}`,
+			details: `${actor.name} voided restock #${row.id} of "${row.inventory.itemName}" (${num(row.quantity)} ${unitWord(row.inventory)}${row.cost !== null ? `, ${row.cost} AED` : ""}). Reason: ${reason.data}`,
 		});
 		await checkLowStock(row.inventoryId);
 		revalidateWarehouse();
@@ -408,10 +408,10 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 				const row = byId.get(l.transactionId)!;
 				if (Math.abs(row.quantity - l.expectedQuantity) > QTY_EPSILON) throw new EditError(M.changedMeanwhile);
 				const quantity = Number(l.quantity.toFixed(3));
-				if (quantity > QTY_EPSILON && !isValidQtyForUnit(quantity, row.inventory.unit)) throw new EditError(M.quantityWhole);
+				if (quantity > QTY_EPSILON && !isValidQtyForUnit(quantity, row.inventory)) throw new EditError(M.quantityWhole);
 				const priced = priceAmount(l.cost, vatMode.data, vatRate);
 				const cost = priced.cost;
-				const u = unitWord(row.inventory.unit);
+				const u = unitWord(row.inventory);
 				const label = `"${row.inventory.itemName}"`;
 
 				if (quantity <= QTY_EPSILON) {
@@ -520,7 +520,7 @@ export async function voidPurchaseOrderDelivery(input: { anchorId: number; reaso
 			entityType: "PurchaseOrder",
 			entityId: outcome.po.id,
 			details: `${actor.name} voided a delivery on ${number} from "${outcome.po.supplierName}": ${outcome.rows
-				.map((r) => `${r.inventory.itemName} ${num(r.quantity)} ${unitWord(r.inventory.unit)}${r.cost !== null ? ` (${r.cost} AED)` : ""}`)
+				.map((r) => `${r.inventory.itemName} ${num(r.quantity)} ${unitWord(r.inventory)}${r.cost !== null ? ` (${r.cost} AED)` : ""}`)
 				.join(", ")}${outcome.status.from !== outcome.status.to ? `; order status ${outcome.status.from} → ${outcome.status.to}` : ""}. Reason: ${reason.data}`,
 		});
 		await checkLowStock([...new Set(outcome.rows.map((r) => r.inventoryId))]);

@@ -10,7 +10,7 @@
 import { z } from "zod";
 import { BILL_MESSAGES, MAX_RESTOCK_COST } from "./inventory-bill-rules";
 import { todayYmdDubai } from "./hr-dates";
-import { isValidQtyForUnit } from "./inventory-units";
+import { isValidQtyForUnit , type UnitRef } from "./inventory-units";
 import { isRealYmd } from "./stock-adjustment";
 import { MAX_PO_LINE_COST } from "./purchase-orders";
 import { VAT_MESSAGES, vatModeField, vatRateField, vatRateOptionalField, type VatMode, type VatRateChoice } from "./vat";
@@ -35,7 +35,7 @@ export const WAREHOUSE_EDIT_MESSAGES = {
 	changedMeanwhile: "This record was changed by someone else meanwhile. Reload the page and try again.",
 	quantityRequired: "Enter the quantity.",
 	quantityInvalid: "The quantity must be more than 0.",
-	quantityWhole: "Quantity must be a whole number for items counted in pieces.",
+	quantityWhole: "Quantity must be a whole number for this unit.",
 	costRequired: BILL_MESSAGES.costRequired,
 	costInvalid: BILL_MESSAGES.costInvalid,
 	costTooHigh: BILL_MESSAGES.costTooHigh,
@@ -68,7 +68,7 @@ export const WAREHOUSE_EDIT_MESSAGES = {
 } as const;
 
 /** Single restock (not on a purchase order): the form the admin fills in. Values are the input's text. */
-export function restockEditSchema(unit: string, opts: { costOptional: boolean; vatOptional: boolean }) {
+export function restockEditSchema(unit: UnitRef, opts: { costOptional: boolean; vatOptional: boolean }) {
 	const M = WAREHOUSE_EDIT_MESSAGES;
 	const required = (v: unknown) => (v === "" || v === null || v === undefined ? undefined : v);
 	return z
@@ -156,7 +156,7 @@ export function unitPriceText(cost: number | null | undefined, quantity: number)
  * A received delivery on a purchase order: per item the quantity (0 = it did not arrive: the line is voided) and cost,
  * plus the delivery's date and note. `units` = the unit of each line, in order.
  */
-export function deliveryEditSchema(units: string[], opts: { vatOptional: boolean }) {
+export function deliveryEditSchema(units: UnitRef[], opts: { vatOptional: boolean }) {
 	const M = WAREHOUSE_EDIT_MESSAGES;
 	const blank = (v: unknown) => (v === "" || v === null || v === undefined ? undefined : v);
 	return z

@@ -9,7 +9,7 @@ import path from "path";
 import supabaseAdminClient from "@/lib/supabaseAdmin";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
-import { isValidQtyForUnit, QTY_EPSILON } from "@/lib/inventory-units";
+import { flattenUnit, isValidQtyForUnit, QTY_EPSILON, QTY_WHOLE_MESSAGE, UNIT_SELECT } from "@/lib/inventory-units";
 import { logActivity } from "@/lib/activity-log";
 import { requireRole } from "@/lib/authz";
 import { HR_STAFF_ROLES } from "@/lib/hr-roles";
@@ -456,14 +456,14 @@ export async function getEmployeeInventoryForComplaint(_employeeId?: number) {
 						itemName: true,
 						itemCode: true,
 						category: true,
-						unit: true,
+						...UNIT_SELECT,
 						imageUrl: true,
 					},
 				},
 			},
 			orderBy: { inventory: { itemName: "asc" } },
 		});
-		return stock;
+		return stock.map((s) => ({ ...s, inventory: flattenUnit(s.inventory) }));
 	} catch (error) {
 		console.error("Error fetching employee inventory:", error);
 		return [];
@@ -482,15 +482,15 @@ export async function addComplaintInventoryUsage(complaintId: number, _employeeI
 
 		const stock = await prismaClient.employeeInventory.findUnique({
 			where: { employeeId_inventoryId: { employeeId, inventoryId } },
-			include: { inventory: { select: { unit: true } } },
+			include: { inventory: { select: UNIT_SELECT } },
 		});
 
 		if (!stock) {
 			return { success: false, message: "You do not have this item in your inventory." };
 		}
 
-		if (!isValidQtyForUnit(quantityUsed, stock.inventory.unit)) {
-			return { success: false, message: "Quantity must be a whole number for items counted in pieces." };
+		if (!isValidQtyForUnit(quantityUsed, stock.inventory)) {
+			return { success: false, message: QTY_WHOLE_MESSAGE };
 		}
 
 		const available = Number(stock.quantity.toFixed(3));

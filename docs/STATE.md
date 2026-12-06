@@ -5,7 +5,7 @@ it at the end of any session that changed something** (see "Keeping the docs
 current" in `CLAUDE.md`). Keep it short: replace stale lines, don't append a diary.
 This repo is public — no credentials, customer data or staff names here.
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Snapshot
 
@@ -14,7 +14,7 @@ _Last updated: 2026-12-06_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261206330000_add_inventory_returns`.
+  `20261207020000_add_inventory_units` (other sessions' migrations may also be applied; see their entries).
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -22,6 +22,28 @@ _Last updated: 2026-12-06_
   throwaway scripts; record what was checked in the commit message.
 
 ## Recently shipped (newest first)
+
+- 2026-12-07 — **More units + admin-defined units** (branch `claude/inventory-units-387201`; client request "Gallon, Carton, Roll, Piece,
+  Meter, Box, Other — any new option can be added"). Built-ins: Piece, Meter (as before) + Gallon, Carton, Roll, Box; decimals
+  allowed for Meter and Gallon only (Roll = whole rolls). **Units** page in both inventory sidebars (admin + inventory manager): add a
+  unit (name, Arabic name, short label, Arabic short label, "allow decimals"), rename/edit, deactivate/reactivate, delete if unused. The
+  unit picker on New Item / Edit Item lists built-ins + active custom units; every quantity path (new item, edit, adjust, restock,
+  requests, technician returns, complaint usage, PO lines/deliveries, delivery/restock edits, minimums, low stock) uses the one helper for
+  "decimals allowed?" and printing, so labels also show in transactions, reports, PDFs and Excel. Changing an item's unit is refused when
+  it would leave part quantities in a no-decimals unit. Migration `20261207020000_add_inventory_units` is applied to production
+  (enum values GALLON/CARTON/ROLL/BOX/CUSTOM, table `InventoryUnit`, nullable `customUnitId` on `Inventory` and `PurchaseOrderItem`);
+  the 191 existing items are all PIECES and unchanged. Tested as admin: a scratch script with the login stubbed ran 112 checks
+  against the real actions (an item in every built-in and two custom units — whole and decimal quantities accepted/refused per unit,
+  fractional minimums, unit changes both ways incl. refusals with technician stock / pending request/return / open PO line, adjust,
+  restock with bill, request → approve → technician stock → return → confirm, complaint-usage validation, PO create/receive with custom
+  units, rename, deactivate/reactivate/delete rules, duplicate/built-in name and label clashes, role refusal), and in the browser: Units
+  page (add with validation, deactivate), item page + edit dialog (picker, refused change shown), New Item form (Box refuses 2.5, Gallon
+  accepts, step follows the unit), All Items, Transactions and Usage by Building with custom labels, Excel (usage, restock costs) and
+  PDF (usage, PO) read back. All temporary data deleted (items, units, POs, supplier, storage files, audit-log rows, notifications).
+  **Not checked:** any `EMPLOYEE`/`INVENTORY_MANAGER` login (technician request/return/My Stock pages and the manager Units page were only
+  type-checked / read; an admin gets Access Denied on the manager page), Arabic rendering of the new labels in the browser (the helper
+  supports `"ar"`; pages show the English label and rely on the page translator), the complaint PDF reports with custom units. Code
+  written in parallel (e.g. purchase returns) must read units with `...UNIT_SELECT` and pass the row to `formatQty` — the types force this.
 
 - 2026-12-06 — **Item search** (branch `claude/inventory-search-26661f`). All Items (admin + inventory manager) has a search
   box at the top: case-insensitive partial match on item name or code, over all items (the table already holds every

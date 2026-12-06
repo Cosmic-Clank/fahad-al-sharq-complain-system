@@ -1,3 +1,4 @@
+import { formatQty, type UnitRef } from "./inventory-units";
 // Text helpers for pdf-lib's standard fonts (Helvetica), which only encode
 // WinAnsi (Windows-1252): ASCII, Latin-1 and a few extras. Anything else
 // (e.g. Arabic) makes drawText throw, so it is replaced with "?".
@@ -14,4 +15,9 @@ export function toWinAnsi(s: string | null | undefined): string {
 		out += ok ? ch : "?";
 	}
 	return out;
+}
+
+/** A quantity with its unit, safe for Helvetica (a custom unit's label may contain characters it can't draw). */
+export function pdfQty(quantity: number, unit?: UnitRef): string {
+	return toWinAnsi(formatQty(quantity, unit));
 }

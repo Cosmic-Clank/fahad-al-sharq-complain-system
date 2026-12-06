@@ -75,10 +75,9 @@ completed, else filed).
 
 ## Inventory
 
-- `Inventory` items have `unit` `PIECES | METERS`; all quantities are `Float`.
-  PIECES must be whole numbers, METERS may be decimal — `isValidQtyForUnit()` on
-  client and server. Display with `formatQty(qty, unit)` (`lib/inventory-units.ts`);
-  any `select` for display must include `unit`. Compare with `QTY_EPSILON`.
+- `Inventory` items have a **unit of measure**; all quantities are `Float`. See "Units of measure" below.
+  Display with `formatQty(qty, item)` (`lib/inventory-units.ts`); any `select` for display must include
+  `...UNIT_SELECT` (`unit` + `customUnit`). Compare with `QTY_EPSILON`.
 - **Request → approve flow** (several items per request: see "Request groups" below): employee creates `InventoryRequest` (building
   dropdown, `location` = flat, `technicianName`) → admin/inventory manager
   approves in a transaction: conditional `updateMany` decrements stock (fails if
@@ -107,6 +106,30 @@ completed, else filed).
   `restockVatTotals`; rows without a breakdown show "—" and are in the Total only, with a note of their count and amount.
 - Buildings are deactivated, never deleted (`Buildings.isActive`): hidden from new
   complaints/requests, still shown in history and reports.
+
+**Units of measure** (`lib/inventory-units.ts` = client-safe helpers, `lib/inventory-units-server.ts` = DB lookups,
+`lib/inventory-unit-admin.ts` = Zod rules + messages for the Units page, `lib/inventory-unit-safety.ts`; actions in
+`dashboard/components/inventory-unit-actions.ts`; page `…/units` for ADMIN and INVENTORY_MANAGER via `UnitsPage`/`UnitsClient`):
+- Storage: the Postgres enum `Unit` = `PIECES METERS GALLON CARTON ROLL BOX CUSTOM`. A built-in unit is just the enum value
+  (name, Arabic name, short labels and the **decimals** rule live in `BUILT_IN_UNITS` in code: Piece/Carton/Box/Roll whole numbers
+  only, Meter/Gallon decimals — Roll is whole rolls, a part-used roll is counted in metres). A unit an admin adds is a row of
+  `InventoryUnit` (name, `nameAr`, `shortLabel`, `shortLabelAr`, `allowsDecimals`, `isActive`; case-insensitive unique name via an
+  expression index) and the item has `unit = CUSTOM` + `customUnitId` (FK Restrict; check constraint: set exactly when CUSTOM).
+  `PurchaseOrderItem` snapshots the same pair. Existing items were not touched (all PIECES).
+- Helpers take a `UnitRef` = built-in enum value | an item row (`{ unit, customUnit }`) | a resolved `UnitInfo`. It is deliberately **not**
+  a bare string/Prisma `Unit`, so `formatQty(q, row.unit)` for an item that might be CUSTOM does not compile. Read units with
+  `...UNIT_SELECT` / `include: WITH_UNIT`; for props use `flattenUnit(row)` / `unitRef(row)` (string for built-ins, the row for custom).
+  A CUSTOM ref without its data resolves to "units", whole numbers only (fails safe). `formatQty(q, ref, lang?)`/`unitLabel` also give
+  the Arabic label (`"ar"`); pages render English labels (the page translator handles the rest), PDFs use `pdfQty` (WinAnsi-safe).
+- Forms submit a unit **key** (`"BOX"` or `"CUSTOM:7"`); the server resolves it with `resolveUnitKey` (custom unit must exist and be
+  active, unless it is the item's own current unit) and validates quantity/minimum with `isValidQtyForUnit`. Item schemas are built per
+  unit list: `inventoryItemSchemaFor(units)` / `inventoryEditSchemaFor(units)`; pages pass `await listUnits()` to the forms.
+- Changing an item's unit (edit dialog): refused when the new unit has no decimals and any live quantity has some — stock, technicians'
+  stock, pending requests/returns, open PO lines, the minimum (`hasFractionalQuantities`, inside the transaction). Past transactions just print
+  in the new unit. A custom unit can't be switched to "no decimals" while items using it hold part quantities; a unit in use can't be deleted
+  (only deactivated; deactivated units stay valid on the items that have them but can't be picked). Every unit change is logged
+  (`INVENTORY_UNIT_*`).
+- When adding a new quantity path: validate with `isValidQtyForUnit(qty, itemRow)`, message `QTY_WHOLE_MESSAGE`.
 
 **Purchase orders** (`lib/purchase-orders.ts` = statuses, labels, messages;
 actions in `dashboard/components/purchase-order-actions.ts`,

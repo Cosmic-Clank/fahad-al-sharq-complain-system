@@ -9,7 +9,7 @@
 import prismaClient from "./prisma";
 import { notify, resolveNotifications } from "./notifications";
 import { inventoryBaseForRole } from "./notification-types";
-import { formatQty, QTY_EPSILON } from "./inventory-units";
+import { formatQty, QTY_EPSILON , UNIT_SELECT } from "./inventory-units";
 import { OPEN_PO_STATUSES } from "./purchase-orders";
 import { isLowStock } from "./low-stock-shared";
 
@@ -26,7 +26,7 @@ export async function checkLowStock(itemIds: number | number[]): Promise<void> {
 		if (ids.length === 0) return;
 		const items = await prismaClient.inventory.findMany({
 			where: { id: { in: ids } },
-			select: { id: true, itemName: true, quantity: true, minQuantity: true, unit: true },
+			select: { id: true, itemName: true, quantity: true, minQuantity: true, ...UNIT_SELECT },
 		});
 		for (const item of items) {
 			if (isLowStock(item.quantity, item.minQuantity)) {
@@ -34,7 +34,7 @@ export async function checkLowStock(itemIds: number | number[]): Promise<void> {
 					roles: ["ADMIN", "INVENTORY_MANAGER"],
 					type: "LOW_STOCK",
 					title: `Low stock: ${item.itemName}`,
-					message: `${formatQty(item.quantity, item.unit)} left (minimum ${formatQty(item.minQuantity!, item.unit)})`,
+					message: `${formatQty(item.quantity, item)} left (minimum ${formatQty(item.minQuantity!, item)})`,
 					link: (role) => {
 						const base = inventoryBaseForRole(role);
 						return base ? `${base}/low-stock` : null;

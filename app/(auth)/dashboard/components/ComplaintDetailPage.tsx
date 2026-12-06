@@ -9,6 +9,7 @@ import { auth } from "@/auth";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import { requireRole } from "@/lib/authz";
+import { UNIT_SELECT, unitRef } from "@/lib/inventory-units";
 
 // Define the props that this page component will receive
 interface ComplaintDetailPageProps {
@@ -87,7 +88,7 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 					notes: true,
 					createdAt: true,
 					inventory: {
-						select: { itemName: true, itemCode: true, category: true, unit: true },
+						select: { itemName: true, itemCode: true, category: true, ...UNIT_SELECT },
 					},
 					employee: {
 						select: { fullName: true },
@@ -194,7 +195,7 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 				itemName: u.inventory.itemName,
 				itemCode: u.inventory.itemCode,
 				category: u.inventory.category,
-				unit: u.inventory.unit,
+				unit: unitRef(u.inventory),
 			},
 			employee: { fullName: u.employee.fullName },
 		})),

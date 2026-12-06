@@ -168,6 +168,32 @@ model Buildings {
 enum Unit {
   PIECES
   METERS
+  GALLON
+  CARTON
+  ROLL
+  BOX
+  /// A unit the admin added (InventoryUnit); the row's customUnitId says which one
+  CUSTOM
+}
+
+/// A unit of measure added by an admin (the built-ins live in the Unit enum and in lib/inventory-units.ts).
+/// Deactivated units stay on the items that use them but can't be picked for new ones; a unit that
+/// is in use can't be deleted (onDelete Restrict). Names are unique ignoring case: hand-written
+/// expression index InventoryUnit_name_lower_key in the migration, which Prisma cannot model.
+model InventoryUnit {
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  nameAr             String?
+  /// Short text printed after quantities (e.g. "bag")
+  shortLabel         String
+  shortLabelAr       String?
+  /// Whether quantities in this unit may have decimals (e.g. 2.5)
+  allowsDecimals     Boolean             @default(false)
+  isActive           Boolean             @default(true)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  items              Inventory[]
+  purchaseOrderItems PurchaseOrderItem[]
 }
 
 model Inventory {
@@ -178,6 +204,9 @@ model Inventory {
   description       String?
   quantity          Float
   unit              Unit      @default(PIECES)
+  /// Set only when unit = CUSTOM (check constraint in the migration)
+  customUnitId      Int?
+  customUnit        InventoryUnit? @relation(fields: [customUnitId], references: [id], onDelete: Restrict)
   /// Low-stock alert level: notify when quantity <= minQuantity. null = no alert
   minQuantity       Float?
   unitPrice         Float?
@@ -198,6 +227,7 @@ model Inventory {
   complaintUsages   ComplaintInventoryUsage[]  @relation("InventoryUsages")
 
   @@index([groupId])
+  @@index([customUnitId])
 }
 
 /// Node in the inventory classification tree (main groups -> subgroups -> ...). A group with
@@ -350,6 +380,9 @@ model PurchaseOrderItem {
   itemName         String
   itemCode         String?
   unit             Unit           @default(PIECES)
+  /// Snapshot of the item's custom unit (only when unit = CUSTOM)
+  customUnitId     Int?
+  customUnit       InventoryUnit? @relation(fields: [customUnitId], references: [id], onDelete: Restrict)
   quantity         Float
   /// Agreed price per unit (AED), if known
   unitPrice        Float?
@@ -360,6 +393,7 @@ model PurchaseOrderItem {
 
   @@index([purchaseOrderId])
   @@index([inventoryId])
+  @@index([customUnitId])
 }
 
 model InventoryRequest {

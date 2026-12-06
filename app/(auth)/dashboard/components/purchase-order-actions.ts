@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import type { Unit } from "@/app/generated/prisma";
 import prismaClient from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
@@ -8,7 +9,7 @@ import { logActivity } from "@/lib/activity-log";
 import { round2 } from "@/lib/hr-payroll";
 import { computeVat, storedVat, sumVat, vatModeField, vatRateField } from "@/lib/vat";
 import { todayYmdDubai } from "@/lib/hr-dates";
-import { isValidQtyForUnit, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
+import { isValidQtyForUnit, QTY_EPSILON, unitLabel, type UnitRef, UNIT_SELECT, CUSTOM_UNIT_SELECT, unitRef, flattenUnit } from "@/lib/inventory-units";
 import { BILL_MESSAGES } from "@/lib/inventory-bill-rules";
 import { checkLowStock } from "@/lib/low-stock";
 import { removeBill, signedBillUrls, uploadBill } from "@/lib/inventory-bills";
@@ -157,7 +158,7 @@ export interface PoDetailLine {
 	inventoryId: number | null;
 	itemName: string;
 	itemCode: string | null;
-	unit: string;
+	unit: UnitRef;
 	quantity: number;
 	unitPrice: number | null;
 	quantityReceived: number;
@@ -174,7 +175,7 @@ export interface PoDelivery {
 	/** Dubai "YYYY-MM-DD" */
 	day: string;
 	recordedBy: string | null;
-	lines: { id: number; itemName: string; unit: string; quantity: number; cost: number | null; originalQuantity: number | null }[];
+	lines: { id: number; itemName: string; unit: UnitRef; quantity: number; cost: number | null; originalQuantity: number | null }[];
 	/** VAT-inclusive total of the delivery */
 	totalCost: number;
 	/** VAT of the delivery: null when its lines have no VAT breakdown (recorded before VAT was added) */
@@ -229,7 +230,7 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 		where: { id },
 		include: {
 			supplier: true,
-			items: { orderBy: { id: "asc" } },
+			items: { orderBy: { id: "asc" }, include: { customUnit: { select: CUSTOM_UNIT_SELECT } } },
 			deliveries: {
 				orderBy: [{ createdAt: "asc" }, { id: "asc" }],
 				select: {
@@ -248,7 +249,7 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 					voidedAt: true,
 					voidedByName: true,
 					voidReason: true,
-					inventory: { select: { itemName: true, unit: true } },
+					inventory: { select: { itemName: true, ...UNIT_SELECT } },
 				},
 			},
 		},
@@ -286,7 +287,7 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 			};
 			deliveries.set(key, d);
 		}
-		d.lines.push({ id: t.id, itemName: t.inventory.itemName, unit: t.inventory.unit, quantity: t.quantity, cost: t.cost, originalQuantity: t.originalQuantity });
+		d.lines.push({ id: t.id, itemName: t.inventory.itemName, unit: unitRef(t.inventory), quantity: t.quantity, cost: t.cost, originalQuantity: t.originalQuantity });
 		if (t.editedAt && !d.editedBy) d.editedBy = `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "—"}`;
 		d.totalCost = round2(d.totalCost + (t.cost ?? 0));
 		const parts = vatParts.get(d.key) ?? [];
@@ -308,7 +309,7 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 		inventoryId: i.inventoryId,
 		itemName: i.itemName,
 		itemCode: i.itemCode,
-		unit: i.unit,
+		unit: unitRef(i),
 		quantity: i.quantity,
 		unitPrice: i.unitPrice,
 		quantityReceived: i.quantityReceived,
@@ -349,12 +350,13 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 }
 
 /** Stock items for the order form's item picker. */
-export async function getPurchaseOrderItemOptions(): Promise<{ id: number; itemName: string; itemCode: string | null; unit: string; quantity: number; unitPrice: number | null }[]> {
+export async function getPurchaseOrderItemOptions(): Promise<{ id: number; itemName: string; itemCode: string | null; unit: UnitRef; quantity: number; unitPrice: number | null }[]> {
 	if (!(await requireInventoryAccess())) return [];
-	return prismaClient.inventory.findMany({
+	const rows = await prismaClient.inventory.findMany({
 		orderBy: { itemName: "asc" },
-		select: { id: true, itemName: true, itemCode: true, unit: true, quantity: true, unitPrice: true },
+		select: { id: true, itemName: true, itemCode: true, ...UNIT_SELECT, quantity: true, unitPrice: true },
 	});
+	return rows.map(flattenUnit);
 }
 
 // ─────────────────────────── Creating and editing ───────────────────────────
@@ -408,7 +410,7 @@ const poSchema = z.object({
 type ParsedPo = z.infer<typeof poSchema>;
 
 /** Validates the input and turns each line into a row with the item's name/code/unit snapshot. */
-async function prepareOrder(input: PoInput): Promise<{ error: string } | { data: ParsedPo; lines: { inventoryId: number; itemName: string; itemCode: string | null; unit: "PIECES" | "METERS"; quantity: number; unitPrice: number | null }[] }> {
+async function prepareOrder(input: PoInput): Promise<{ error: string } | { data: ParsedPo; lines: { inventoryId: number; itemName: string; itemCode: string | null; unit: Unit; customUnitId: number | null; quantity: number; unitPrice: number | null }[] }> {
 	const parsed = poSchema.safeParse(input);
 	if (!parsed.success) return { error: parsed.error.errors[0].message };
 	const data = parsed.data;
@@ -416,19 +418,20 @@ async function prepareOrder(input: PoInput): Promise<{ error: string } | { data:
 	const ids = data.items.map((i) => i.inventoryId);
 	if (new Set(ids).size !== ids.length) return { error: PO_MESSAGES.duplicateItem };
 
-	const stock = await prismaClient.inventory.findMany({ where: { id: { in: ids } }, select: { id: true, itemName: true, itemCode: true, unit: true } });
+	const stock = await prismaClient.inventory.findMany({ where: { id: { in: ids } }, select: { id: true, itemName: true, itemCode: true, ...UNIT_SELECT, customUnitId: true } });
 	const byId = new Map(stock.map((s) => [s.id, s]));
 
 	const lines = [];
 	for (const l of data.items) {
 		const item = byId.get(l.inventoryId);
 		if (!item) return { error: PO_MESSAGES.itemMissing };
-		if (!isValidQtyForUnit(l.quantity, item.unit)) return { error: PO_MESSAGES.quantityWhole };
+		if (!isValidQtyForUnit(l.quantity, item)) return { error: PO_MESSAGES.quantityWhole };
 		lines.push({
 			inventoryId: item.id,
 			itemName: item.itemName,
 			itemCode: item.itemCode,
 			unit: item.unit,
+			customUnitId: item.customUnitId,
 			quantity: l.quantity,
 			unitPrice: l.unitPrice === null || l.unitPrice === undefined ? null : round2(l.unitPrice),
 		});
@@ -542,7 +545,7 @@ async function updateAfterDelivery(
 	actor: { id: number; name: string },
 	id: number,
 	data: { supplierId: number; expectedDate: string | null; notes: string | null },
-	lines: { inventoryId: number; itemName: string; itemCode: string | null; unit: "PIECES" | "METERS"; quantity: number; unitPrice: number | null }[],
+	lines: { inventoryId: number; itemName: string; itemCode: string | null; unit: Unit; customUnitId: number | null; quantity: number; unitPrice: number | null }[],
 	supplierName: string
 ): Promise<Result> {
 	const M = WAREHOUSE_EDIT_MESSAGES;
@@ -805,17 +808,17 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 				const locked = await tx.purchaseOrder.updateMany({ where: { id, status: { in: OPEN_PO_STATUSES } }, data: { updatedAt: now } });
 				if (locked.count === 0) throw new PoError(PO_MESSAGES.cannotReceive);
 
-				const items = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: id } });
+				const items = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: id }, include: { customUnit: { select: CUSTOM_UNIT_SELECT } } });
 				const byId = new Map(items.map((i) => [i.id, i]));
-				const received: { itemName: string; unit: string; quantity: number; cost: number; vatRate: number; vatAmount: number; inventoryId: number }[] = [];
+				const received: { itemName: string; unit: UnitRef; quantity: number; cost: number; vatRate: number; vatAmount: number; inventoryId: number }[] = [];
 
 				for (const l of pricedLines) {
 					const item = byId.get(l.lineId);
 					if (!item) throw new PoError(PO_MESSAGES.notFound);
 					if (item.inventoryId === null) throw new PoError(PO_MESSAGES.lineItemDeleted);
-					if (!isValidQtyForUnit(l.quantity, item.unit)) throw new PoError(PO_MESSAGES.quantityWhole);
+					if (!isValidQtyForUnit(l.quantity, item)) throw new PoError(PO_MESSAGES.quantityWhole);
 					if (l.quantity > item.quantity - item.quantityReceived + QTY_EPSILON) throw new PoError(PO_MESSAGES.tooMuchReceived);
-					received.push({ itemName: item.itemName, unit: item.unit, quantity: l.quantity, cost: l.vat.gross, vatRate: l.vat.rate, vatAmount: l.vat.vat, inventoryId: item.inventoryId });
+					received.push({ itemName: item.itemName, unit: unitRef(item), quantity: l.quantity, cost: l.vat.gross, vatRate: l.vat.rate, vatAmount: l.vat.vat, inventoryId: item.inventoryId });
 				}
 
 				for (const l of lines) {

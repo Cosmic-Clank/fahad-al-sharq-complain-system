@@ -176,10 +176,10 @@ export function RequestGroupCard({ lines, groupId, onApprovalChange }: RequestGr
 							</div>
 							<div className='text-sm'>
 								<p>
-									<span className='text-gray-500'>Requested:</span> <b>{formatQty(line.quantity, line.inventory.unit)}</b>
+									<span className='text-gray-500'>Requested:</span> <b>{formatQty(line.quantity, line.inventory)}</b>
 								</p>
 								<p className={short ? "text-red-600" : "text-gray-500"}>
-									In stock: {formatQty(line.inventory.quantity, line.inventory.unit)}
+									In stock: {formatQty(line.inventory.quantity, line.inventory)}
 									{short ? " — not enough" : ""}
 								</p>
 							</div>

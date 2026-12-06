@@ -446,7 +446,7 @@ model InventoryReturnItem {
   inventoryId      Int
   /// Quantity the technician hands back (leaves their stock on confirmation)
   quantity         Float
-  /// Quantity the warehouse accepted (set on confirmation, 0..quantity; the rest is written off, e.g. damaged)
+  /// Quantity the warehouse accepted (set on confirmation, 0..quantity); only this moves, the rest stays in the technician's stock
   quantityReceived Float?
 
   inventoryReturn  InventoryReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)

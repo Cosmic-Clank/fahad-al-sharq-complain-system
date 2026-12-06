@@ -75,7 +75,7 @@ export const directReturnSchema = createReturnSchema.extend({
 
 export const confirmReturnSchema = z.object({
 	returnId: z.number().int().positive(RETURN_MESSAGES.notFound),
-	/** Quantity actually accepted per item (default: all of it). Anything lower is not accepted (e.g. damaged). */
+	/** Quantity actually accepted per item (default: all of it). Only this moves; the rest stays in the technician's stock. */
 	received: z
 		.array(z.object({ inventoryId: z.number().int().positive(), quantity: z.number().finite().min(0, RETURN_MESSAGES.receivedRange) }))
 		.max(MAX_RETURN_LINES)

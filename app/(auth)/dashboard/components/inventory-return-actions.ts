@@ -7,9 +7,9 @@
 //    complaints, and confirming re-checks what they hold (refused if it is no longer enough).
 //  - The warehouse (ADMIN / INVENTORY_MANAGER) confirms (all items or none) or rejects it, or records a return
 //    directly for a technician (created RECEIVED).
-//  - Confirming takes the full handed-over quantity out of the technician's stock and adds the ACCEPTED quantity
-//    (<= handed over; the rest, e.g. damaged, is not added to the warehouse) — both with conditional updates in one
-//    transaction, so stock can never go negative and two approvers can't both confirm.
+//  - Confirming moves only the ACCEPTED quantity (<= handed over): it leaves the technician's stock and enters the
+//    warehouse, with conditional updates in one transaction, so stock can never go negative and two approvers can't
+//    both confirm. What was not accepted (e.g. damaged) simply stays in the technician's own stock; nothing is written off.
 
 import { z } from "zod";
 import prisma from "@/lib/prisma";
@@ -59,10 +59,11 @@ function revalidateReturns() {
 type ItemRow = { id: number; inventoryId: number; quantity: number; inventory: { itemName: string; unit: string } };
 
 /**
- * The stock movement of a confirmed return, inside the caller's transaction: the technician's stock goes down by
- * what they handed over (conditional on still holding it), the warehouse goes up by what it accepted, each item
- * records what was accepted, and one RETURN transaction per item is written. Throws ReturnError when the technician
- * no longer holds enough of an item (the caller's transaction rolls back, including its claim of the return).
+ * The stock movement of a confirmed return, inside the caller's transaction: the ACCEPTED quantity of each item leaves
+ * the technician's stock (conditional on still holding it) and enters the warehouse; the not-accepted remainder stays with
+ * the technician. Each item records what was accepted and one RETURN transaction per item that moved is written. Throws
+ * ReturnError when the technician no longer holds enough of an item (the caller's transaction rolls back, including its
+ * claim of the return).
  */
 async function moveReturnStock(
 	tx: Prisma.TransactionClient,
@@ -73,35 +74,36 @@ async function moveReturnStock(
 	technicianName: string,
 	extra: { direct: boolean; note: string | null },
 ) {
+	const moving = items.filter((i) => (accepted.get(i.inventoryId) ?? 0) > QTY_EPSILON);
 	const taken = await Promise.all(
-		items.map((item) =>
+		moving.map((item) =>
 			tx.employeeInventory.updateMany({
-				where: { employeeId: ret.employeeId, inventoryId: item.inventoryId, quantity: { gte: item.quantity - QTY_EPSILON } },
-				data: { quantity: { decrement: item.quantity } },
+				where: { employeeId: ret.employeeId, inventoryId: item.inventoryId, quantity: { gte: accepted.get(item.inventoryId)! - QTY_EPSILON } },
+				data: { quantity: { decrement: accepted.get(item.inventoryId)! } },
 			}),
 		),
 	);
 	if (taken.some((t) => t.count !== 1)) {
-		const rows = await tx.employeeInventory.findMany({ where: { employeeId: ret.employeeId, inventoryId: { in: items.map((i) => i.inventoryId) } }, select: { inventoryId: true, quantity: true } });
+		const rows = await tx.employeeInventory.findMany({ where: { employeeId: ret.employeeId, inventoryId: { in: moving.map((i) => i.inventoryId) } }, select: { inventoryId: true, quantity: true } });
 		const held = new Map(rows.map((r) => [r.inventoryId, r.quantity]));
 		// rows were not changed for the short items (conditional update); the others were decremented but roll back with the throw
-		const list = items
+		const list = moving
 			.filter((_, i) => taken[i].count !== 1)
-			.map((item) => `${item.inventory.itemName} (holds ${formatQty(Math.max(0, held.get(item.inventoryId) ?? 0), item.inventory.unit)}, handing back ${formatQty(item.quantity, item.inventory.unit)})`)
+			.map((item) => `${item.inventory.itemName} (holds ${formatQty(Math.max(0, held.get(item.inventoryId) ?? 0), item.inventory.unit)}, accepting ${formatQty(accepted.get(item.inventoryId)!, item.inventory.unit)})`)
 			.join("; ");
 		throw new ReturnError(`The technician no longer holds enough to receive this return: ${list}. Nothing was changed.`);
 	}
 
-	await Promise.all(items.filter((i) => (accepted.get(i.inventoryId) ?? 0) > QTY_EPSILON).map((i) => tx.inventory.update({ where: { id: i.inventoryId }, data: { quantity: { increment: accepted.get(i.inventoryId)! } } })));
+	await Promise.all(moving.map((i) => tx.inventory.update({ where: { id: i.inventoryId }, data: { quantity: { increment: accepted.get(i.inventoryId)! } } })));
 	await Promise.all(items.map((i) => tx.inventoryReturnItem.update({ where: { id: i.id }, data: { quantityReceived: accepted.get(i.inventoryId) ?? 0 } })));
 
 	await tx.inventoryTransaction.createMany({
-		data: items.map((i) => {
+		data: moving.map((i) => {
 			const got = accepted.get(i.inventoryId) ?? 0;
 			const shortfall = i.quantity - got;
 			const parts = [
 				`Return #${ret.id} from ${technicianName}${extra.direct ? " (recorded at the counter)" : ""}, received by ${actor.name}`,
-				shortfall > QTY_EPSILON ? `${formatQty(got, i.inventory.unit)} accepted of ${formatQty(i.quantity, i.inventory.unit)} handed back (${formatQty(shortfall, i.inventory.unit)} not accepted)` : null,
+				shortfall > QTY_EPSILON ? `${formatQty(got, i.inventory.unit)} accepted of ${formatQty(i.quantity, i.inventory.unit)} handed back (${formatQty(shortfall, i.inventory.unit)} not accepted, stays with the technician)` : null,
 				extra.note ? `Note: ${extra.note}` : null,
 			];
 			return {
@@ -115,6 +117,16 @@ async function moveReturnStock(
 			};
 		}),
 	});
+}
+
+/** "4 m of Cable accepted (the rest stays in your stock)" per item, for the technician's notification. */
+function acceptedSummary(items: { quantity: number; inventory: { itemName: string; unit: string } }[], accepted: Map<number, number>, inventoryIdOf: (i: any) => number): string {
+	const parts = items.map((i) => {
+		const got = accepted.get(inventoryIdOf(i)) ?? 0;
+		return `${formatQty(got, i.inventory.unit)} of ${i.inventory.itemName}${got < i.quantity - QTY_EPSILON ? ` (of ${formatQty(i.quantity, i.inventory.unit)} handed back)` : ""}`;
+	});
+	const partial = items.some((i) => (accepted.get(inventoryIdOf(i)) ?? 0) < i.quantity - QTY_EPSILON);
+	return `${parts.join(", ")}${partial ? ". What was not accepted stays in your stock" : ""}`;
 }
 
 function itemsSummary(items: { quantity: number; inventory: { itemName: string; unit: string } }[]): string {
@@ -342,7 +354,7 @@ export async function confirmInventoryReturn(input: ConfirmInput): Promise<Retur
 			details: `${actor.name} received return #${ret.id} from ${ret.employee.fullName}: ${detail}${note ? ` (${note})` : ""}`,
 		});
 		await checkLowStock(ret.items.filter((i) => (accepted.get(i.inventoryId) ?? 0) > QTY_EPSILON).map((i) => i.inventoryId));
-		await notify({ userIds: [ret.employeeId], type: "INVENTORY_RETURN", title: "Your return was received", message: `The warehouse received ${itemsSummary(ret.items)}`, link: EMPLOYEE_RETURNS_PATH });
+		await notify({ userIds: [ret.employeeId], type: "INVENTORY_RETURN", title: "Your return was received", message: `The warehouse accepted ${acceptedSummary(ret.items, accepted, (i) => i.inventoryId)}`, link: EMPLOYEE_RETURNS_PATH });
 		revalidateReturns();
 		return { success: true, message: M.received, returnId: ret.id };
 	} catch (error) {

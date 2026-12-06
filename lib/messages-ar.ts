@@ -478,7 +478,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
 	[/^Rejected all (\d+) items of the request\.$/, (m) => `تم رفض جميع الأصناف (${m[1]}) في الطلب.`],
 	[/^Not enough stock to approve: (.+). Nothing was approved. Approve the other items one by one, or reject these.$/, (m) => `المخزون غير كافٍ للموافقة: ${m[1].replace(/available/g, "المتوفر").replace(/requested/g, "المطلوب")}. لم تتم الموافقة على أي بند. وافق على بقية الأصناف واحداً تلو الآخر، أو ارفض هذه.`],
 	[/^Not enough in your stock to return: (.+)\.$/, (m) => `لا يوجد في مخزونك ما يكفي للإرجاع: ${m[1].replace(/you can return/g, "يمكنك إرجاع")}.`],
-	[/^The technician no longer holds enough to receive this return: (.+)\. Nothing was changed\.$/, (m) => `لم يعد لدى الفني ما يكفي لاستلام هذا المرتجع: ${m[1].replace(/holds/g, "لديه").replace(/handing back/g, "المُسلَّم")}. لم يتم تغيير أي شيء.`],
+	[/^The technician no longer holds enough to receive this return: (.+)\. Nothing was changed\.$/, (m) => `لم يعد لدى الفني ما يكفي لاستلام هذا المرتجع: ${m[1].replace(/holds/g, "لديه").replace(/accepting/g, "المقبول")}. لم يتم تغيير أي شيء.`],
 	[/^Cannot return more than (.+) available$/, (m) => `لا يمكن إرجاع أكثر من ${m[1]} المتوفر`],
 	[/^Cannot request more than (.+) available$/,(m) => `لا يمكن طلب أكثر من ${m[1]} المتوفر`],
 	[/^A request can have at most (\d+) items$/, (m) => `يمكن أن يحتوي الطلب على ${m[1]} أصناف كحد أقصى`],

@@ -244,17 +244,17 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
   recorded at the counter, `decidedById/decidedAt/decisionNote`) + `InventoryReturnItem` (`quantity` handed back,
   `quantityReceived` set on confirmation; unique per return + item). Status is stored. Ledger rows are `InventoryTransaction`
   of type `RETURN` with `returnId`, `employeeId` = the technician, `recordedByName` = who received it, `quantity` = what the
-  warehouse **accepted** (0 is possible), notes state the shortfall.
+  warehouse **accepted** (lines with nothing accepted write no transaction), notes state accepted vs handed back.
 - **Pending returns don't reserve stock** (reserving would block usage on complaints and need release logic). Creating
   checks `held − quantity in the technician's other pending returns` as early feedback only; **confirming is the authority**.
 - `confirmInventoryReturn` (ADMIN / INVENTORY_MANAGER): one interactive transaction (`maxWait 5000, timeout 15000`): load, validate
   accepted quantities (0..handed back, whole for PIECES, at least one > 0), claim PENDING→RECEIVED with a conditional
   `updateMany` (two approvers racing: one wins), then `moveReturnStock`: conditional `updateMany` on `EmployeeInventory`
-  (`quantity >= handed back − QTY_EPSILON`, decrement the **full handed-back quantity**) — any short item throws and rolls back the
-  whole return (nothing changes, the message names the item) — then `Inventory.quantity` += accepted, `quantityReceived` per
-  item, one `RETURN` transaction per item. Afterwards `logActivity` (`INVENTORY_RETURN_CONFIRM`), `checkLowStock` for the items
-  that came back, notify the technician. The unaccepted remainder simply leaves the system (damaged / not taken back); it is
-  recorded in the transaction notes.
+  (`quantity >= accepted − QTY_EPSILON`, decrement only the **accepted quantity**) — any short item throws and rolls back the
+  whole return (nothing changes, the message names the item) — then `Inventory.quantity` += the same accepted quantity,
+  `quantityReceived` per item, one `RETURN` transaction per item that moved. Afterwards `logActivity` (`INVENTORY_RETURN_CONFIRM`), `checkLowStock` for the items
+  that came back, notify the technician (how much was accepted, and that the rest stays in their stock). **The not-accepted
+  remainder stays in the technician's `EmployeeInventory`** — nothing is written off — and the transaction note says so.
 - `rejectInventoryReturn` (reason kept, nothing moves, technician notified), `cancelInventoryReturn` (EMPLOYEE, own PENDING only),
   `recordDirectInventoryReturn` (approvers; creates the return already RECEIVED, in full, same stock rules and refusals).
   Technician-side actions use `requireRole(["EMPLOYEE"])` and always act on the logged-in user.

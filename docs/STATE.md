@@ -29,10 +29,12 @@ _Last updated: 2026-12-06_
   for metres) + optional note → a **pending** return; their stock is **not** moved or reserved yet (they can still use it on
   complaints; confirming re-checks) and they can cancel it while pending. Admin + inventory manager get an "Item return
   from …" notification and a **Returns** page (amber pending badge in the sidebar; status tabs and the same date filter as
-  Requests): **Confirm received** (optionally a lower received quantity per item, e.g. damaged, + a note; all items or
+  Requests): **Confirm received** (optionally a lower accepted quantity per item, e.g. damaged, + a note; all items or
   none) or **Reject** (reason); **Record a Return** lets them record one at the counter for a technician (received at once,
-  in full). Confirming takes the full handed-back quantity out of the technician's stock and adds the **accepted** quantity
-  to the warehouse (the shortfall is written off and noted on the transaction), writes a `RETURN` transaction per item
+  in full). Confirming moves only the **accepted** quantity (decision by the client): it leaves the technician's stock and enters
+  the warehouse; whatever was not accepted (e.g. damaged) **stays in the technician's stock**, nothing is written off, and
+  the transaction note records accepted vs handed back. The technician is notified how much was accepted and that the rest
+  stays with them. It writes a `RETURN` transaction per item that moved
   (shown in Transactions with a Return filter, "+" quantity), logs activity, re-runs the low-stock check and notifies the
   technician. Not a purchase: Restock Costs only reads `ADD` rows and the usage reports read requests, so they are
   unchanged. Migration `20261206330000_add_inventory_returns` is applied to production (enum value `RETURN`, enum
@@ -190,7 +192,6 @@ _Last updated: 2026-12-06_
 
 - Client fills in minimum levels (Low Stock → Set minimums).
 - Ask the client whether the 5% estimate for old restocks (before VAT was added) is wanted — today they show "—".
-- Client to confirm how a *partly accepted* return should work (today: the technician's stock drops by the full handed-back quantity, the warehouse gains only what was accepted).
 - Next inventory request from the client's list (the orchestrating session knows the numbering).
 - Decide which existing events should also notify (new inventory request,
   leave requests, request approved/rejected, …).

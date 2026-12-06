@@ -115,7 +115,7 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 							</p>
 							{pending && viewer === "warehouse" ? (
 								<label className='text-xs text-gray-600'>
-									Received
+									Accepted
 									<Input
 										type='number'
 										min='0'
@@ -131,8 +131,8 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 								</label>
 							) : status === "RECEIVED" && got !== null ? (
 								<p className={`text-sm ${short ? "text-amber-700 font-medium" : "text-green-700"}`}>
-									Received {formatQty(got, item.inventory.unit)}
-									{short ? ` (${formatQty(item.quantity - got, item.inventory.unit)} not accepted)` : ""}
+									Accepted {formatQty(got, item.inventory.unit)}
+									{short ? ` (${formatQty(item.quantity - got, item.inventory.unit)} not accepted, stays with the technician)` : ""}
 								</p>
 							) : null}
 						</div>
@@ -159,6 +159,7 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 
 			{pending && viewer === "warehouse" && (
 				<div className='space-y-2 border-t pt-3'>
+					{!rejecting && <p className='text-xs text-gray-500'>Only the accepted quantity moves into the warehouse. Anything you don&apos;t accept stays in the technician&apos;s stock.</p>}
 					<Textarea
 						placeholder={rejecting ? "Reason for rejecting (optional)..." : "Note about what was received (optional), e.g. 1 damaged..."}
 						value={note}

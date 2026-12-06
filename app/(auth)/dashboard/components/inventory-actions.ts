@@ -7,7 +7,7 @@ import { nanoid } from "nanoid";
 import path from "path";
 import { revalidatePath } from "next/cache";
 import { isValidQtyForUnit, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
-import { inventoryItemFields, inventoryItemSchema, pieceQuantityCheck, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
+import { inventoryItemSchema, inventoryEditFields, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
 import { logActivity } from "@/lib/activity-log";
 import { getActor, requireRole } from "@/lib/authz";
 import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
@@ -150,12 +150,21 @@ export async function createInventoryItem(formData: FormData) {
 	}
 }
 
-const serverInventoryUpdateSchema = z
-	.object({ id: z.string({ required_error: "Item ID is required" }), ...inventoryItemFields })
-	.superRefine(pieceQuantityCheck);
+const serverInventoryUpdateSchema = z.object({ id: z.string({ required_error: "Item ID is required" }), ...inventoryEditFields }).superRefine((data, ctx) => {
+	if (data.minQuantity !== undefined && !isValidQtyForUnit(data.minQuantity, data.unit)) {
+		ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["minQuantity"], message: INVENTORY_ITEM_MESSAGES.minQuantityWhole });
+	}
+});
 
+/**
+ * Edits an item's descriptive fields (name, code, category, group, unit, price, supplier, location,
+ * division, minimum, description, photo). The quantity is NOT editable here — stock changes go through
+ * `adjustInventoryStock` / restock / requests so that each one leaves a transaction. Any `quantity`
+ * sent by an old client is ignored.
+ */
 export async function updateInventoryItem(formData: FormData) {
-	if (!(await requireRole(["ADMIN", "INVENTORY_MANAGER"]))) {
+	const actor = await requireRole(["ADMIN", "INVENTORY_MANAGER"]);
+	if (!actor) {
 		return { success: false, message: "Unauthorized. Please log in." };
 	}
 	try {
@@ -166,7 +175,6 @@ export async function updateInventoryItem(formData: FormData) {
 			itemCode: formData.get("itemCode"),
 			category: formData.get("category"),
 			description: formData.get("description"),
-			quantity: formData.get("quantity"),
 			unit: formData.get("unit") ?? "PIECES",
 			unitPrice: formData.get("unitPrice"),
 			supplier: formData.get("supplier"),
@@ -189,7 +197,6 @@ export async function updateInventoryItem(formData: FormData) {
 		}
 		const itemId = Number(validatedData.id);
 
-		// Get the current inventory item to check quantity change
 		const currentItem = await prismaClient.inventory.findUnique({
 			where: { id: itemId },
 		});
@@ -215,16 +222,6 @@ export async function updateInventoryItem(formData: FormData) {
 			return { success: false, message: INVENTORY_ITEM_MESSAGES.photoRequired };
 		}
 
-		// The edit form sends the quantity it was opened with. If the admin didn't touch it, stock is
-		// left alone (approvals/restocks since then must not be undone); if they changed it, it is only
-		// applied while stock still matches what they saw.
-		const originalRaw = formData.get("originalQuantity");
-		const originalQuantity = originalRaw === null || originalRaw === "" ? null : Number(originalRaw);
-		const hasOriginal = originalQuantity !== null && Number.isFinite(originalQuantity);
-		const changeQuantity = !hasOriginal || Math.abs(validatedData.quantity - originalQuantity) > QTY_EPSILON;
-		const baseQuantity = hasOriginal ? originalQuantity : currentItem.quantity;
-		const quantityDiff = changeQuantity ? validatedData.quantity - baseQuantity : 0;
-
 		const details = {
 			itemName: validatedData.itemName,
 			itemCode: validatedData.itemCode,
@@ -243,36 +240,20 @@ export async function updateInventoryItem(formData: FormData) {
 		const toPieces = validatedData.unit === "PIECES" && currentItem.unit !== "PIECES";
 
 		const saved = await prismaClient.$transaction(async (tx) => {
-			if (toPieces) {
-				// Store, technicians' stock and pending requests must all be whole numbers first
-				const fresh = await tx.inventory.findUnique({ where: { id: itemId }, select: { quantity: true } });
-				const storeQty = changeQuantity ? validatedData.quantity : (fresh?.quantity ?? 0);
-				const held = await tx.employeeInventory.findMany({ where: { inventoryId: itemId }, select: { quantity: true } });
-				const pending = await tx.inventoryRequest.findMany({ where: { inventoryId: itemId, status: "PENDING" }, select: { quantity: true } });
-				if ([storeQty, ...held.map((h) => h.quantity), ...pending.map((p) => p.quantity)].some((q) => !isValidQtyForUnit(q, "PIECES"))) {
-					return "fractional" as const;
-				}
-			}
-			if (!changeQuantity) {
+			if (!toPieces) {
 				await tx.inventory.update({ where: { id: itemId }, data: details });
 				return true;
 			}
-			const updated = await tx.inventory.updateMany({
-				where: { id: itemId, ...(hasOriginal ? { quantity: { gte: baseQuantity - QTY_EPSILON, lte: baseQuantity + QTY_EPSILON } } : {}) },
-				data: { ...details, quantity: validatedData.quantity },
-			});
-			if (updated.count !== 1) return false;
-			if (Math.abs(quantityDiff) > QTY_EPSILON) {
-				await tx.inventoryTransaction.create({
-					data: {
-						inventoryId: itemId,
-						quantity: Math.abs(quantityDiff),
-						transactionType: quantityDiff > 0 ? "ADD" : "REMOVE",
-						notes: "Manual adjustment via edit",
-					},
-				});
+			// Store, technicians' stock and pending requests must all be whole numbers first
+			const fresh = await tx.inventory.findUnique({ where: { id: itemId }, select: { quantity: true } });
+			const held = await tx.employeeInventory.findMany({ where: { inventoryId: itemId }, select: { quantity: true } });
+			const pending = await tx.inventoryRequest.findMany({ where: { inventoryId: itemId, status: "PENDING" }, select: { quantity: true } });
+			if ([fresh?.quantity ?? 0, ...held.map((h) => h.quantity), ...pending.map((p) => p.quantity)].some((q) => !isValidQtyForUnit(q, "PIECES"))) {
+				return "fractional" as const;
 			}
-			return true;
+			// Written only while the store quantity is still the one just checked
+			const updated = await tx.inventory.updateMany({ where: { id: itemId, quantity: fresh?.quantity }, data: details });
+			return updated.count === 1;
 		});
 		if (saved === "fractional") {
 			return { success: false, message: "This item has part-meter quantities in stock, with technicians or in pending requests. It can't be switched to pieces." };
@@ -281,21 +262,37 @@ export async function updateInventoryItem(formData: FormData) {
 			return { success: false, message: "The stock changed since you opened this item. Reload the page and try again." };
 		}
 
+		// What changed, for the activity log (old → new; the description and photo are only flagged)
+		const changes: string[] = [];
+		const diff = (label: string, before: string | number | null | undefined, after: string | number | null | undefined) => {
+			if ((before ?? "") !== (after ?? "")) changes.push(`${label} "${before ?? ""}" → "${after ?? ""}"`);
+		};
+		diff("name", currentItem.itemName, validatedData.itemName);
+		diff("code", currentItem.itemCode, validatedData.itemCode);
+		diff("category", currentItem.category, validatedData.category);
+		diff("unit", unitLabel(currentItem.unit), unitLabel(validatedData.unit));
+		diff("unit price", currentItem.unitPrice, validatedData.unitPrice);
+		diff("supplier", currentItem.supplier, validatedData.supplier);
+		diff("location", currentItem.location, validatedData.location);
+		diff("division", currentItem.division, validatedData.division);
+		if ((currentItem.description ?? "") !== validatedData.description) changes.push("description changed");
+		if (imageUrl !== currentItem.imageUrl) changes.push("photo replaced");
 		const newMin = validatedData.minQuantity ?? null;
 		const minChanged = setsMinimum && (newMin === null ? currentItem.minQuantity !== null : currentItem.minQuantity === null || Math.abs(currentItem.minQuantity - newMin) > QTY_EPSILON);
-		const minNote = minChanged ? (newMin === null ? " (minimum removed)" : ` (minimum ${newMin})`) : "";
-		const groupChanged = setsGroup && newGroupId !== currentItem.groupId;
-		const groupNote = groupChanged ? (newGroupId === null ? " (removed from its group)" : ` (group: ${groupPath(groups, newGroupId)})`) : "";
-		const actor = await getActor();
+		if (minChanged) changes.push(newMin === null ? "minimum removed" : `minimum ${currentItem.minQuantity ?? "none"} → ${newMin}`);
+		if (setsGroup && newGroupId !== currentItem.groupId) {
+			const allGroups = await loadGroupFlat();
+			changes.push(newGroupId === null ? "removed from its group" : `group ${currentItem.groupId !== null ? `${groupPath(allGroups, currentItem.groupId)} → ` : ""}${groupPath(allGroups, newGroupId)}`);
+		}
 		await logActivity({
-			actorId: actor?.id,
+			actorId: actor.id,
 			action: "INVENTORY_UPDATE",
 			entityType: "Inventory",
 			entityId: itemId,
-			details: `${actor?.name ?? "Someone"} updated inventory item "${validatedData.itemName}"${quantityDiff !== 0 ? ` (quantity ${quantityDiff > 0 ? "+" : ""}${quantityDiff})` : ""}${minNote}${groupNote}`,
+			details: `${actor.name} updated inventory item "${validatedData.itemName}"${changes.length > 0 ? `: ${changes.join("; ")}` : " (no changes)"}`,
 		});
 
-		await checkLowStock(itemId);
+		if (minChanged || toPieces) await checkLowStock(itemId);
 
 		// Revalidate relevant paths
 		revalidatePath("/dashboard/inventory_manager");

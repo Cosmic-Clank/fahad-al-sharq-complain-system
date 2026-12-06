@@ -392,6 +392,21 @@ const MESSAGES_AR: Record<string, string> = {
 	"Select at least one item.": "اختر صنفاً واحداً على الأقل.",
 	"You can move at most 500 items at once.": "يمكنك نقل 500 صنف كحد أقصى في المرة الواحدة.",
 	"Some of the selected items no longer exist. Please reload the page.": "بعض الأصناف المحددة لم تعد موجودة. يرجى إعادة تحميل الصفحة.",
+
+	// ── Inventory: stock adjustments (lib/stock-adjustment.ts ADJUSTMENT_MESSAGES) ──
+	"Only admins and the inventory manager can adjust stock.": "يمكن للمسؤولين ومدير المخزون فقط تعديل المخزون.",
+	"Enter the counted quantity.": "أدخل الكمية المعدودة.",
+	"The counted quantity must be 0 or more.": "يجب ألا تقل الكمية المعدودة عن 0.",
+	"Please give a reason for the adjustment.": "يرجى ذكر سبب التعديل.",
+	"The reason must be at least 3 characters long.": "يجب أن يتكون السبب من 3 أحرف على الأقل.",
+	"The reason must be at most 500 characters long.": "يجب ألا يزيد السبب عن 500 حرف.",
+	"Choose the adjustment date.": "اختر تاريخ التعديل.",
+	"Enter a valid adjustment date.": "أدخل تاريخ تعديل صالحاً.",
+	"The adjustment date can't be in the future.": "لا يمكن أن يكون تاريخ التعديل في المستقبل.",
+	"The adjustment date is too far in the past.": "تاريخ التعديل قديم جداً.",
+	"The counted quantity is the same as the system quantity. Nothing to adjust.": "الكمية المعدودة مطابقة لكمية النظام. لا يوجد ما يستدعي التعديل.",
+	"Failed to adjust the stock. Please try again.": "فشل تعديل المخزون. يرجى المحاولة مرة أخرى.",
+	"The stock changed while you were adjusting it. Reload the page and try again.": "تغيّر المخزون أثناء التعديل. أعد تحميل الصفحة وحاول مرة أخرى.",
 };
 
 const ATTENDANCE_STATUS_AR: Record<string, string> = { present: "حاضر", late: "متأخر", absent: "غائب" };
@@ -404,6 +419,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
 	[/^Some files are invalid: Max size is 5MB, supported types are (.+)\.$/, (m) => `بعض الملفات غير صالحة: الحد الأقصى للحجم 5 ميجابايت، والأنواع المدعومة هي ${m[1]}.`],
 	[/^Invalid file detected: (.+)\. Max size is 5MB, supported types are (.+)\.$/, (m) => `تم اكتشاف ملف غير صالح: ${m[1]}. الحد الأقصى للحجم 5 ميجابايت، والأنواع المدعومة هي ${m[2]}.`],
 	[/^Failed to upload image (.+) to Database\. Please try again\.$/, (m) => `فشل رفع الصورة ${m[1]}. يرجى المحاولة مرة أخرى.`],
+	[/^Stock adjusted: (.+) → (.+)$/, (m) => `تم تعديل المخزون: ${m[1]} ← ${m[2]}`],
+	[/^The stock changed while you were adjusting it \(it is now (.+)\)\. Reload the page and try again\.$/, (m) => `تغيّر المخزون أثناء التعديل (الكمية الآن ${m[1]}). أعد تحميل الصفحة وحاول مرة أخرى.`],
 	[/^Quantity must be between (.+) and (.+)\.$/, (m) => `يجب أن تكون الكمية بين ${m[1]} و ${m[2]}.`],
 	[/^Successfully added (.+)\. New quantity: (.+)$/, (m) => `تمت إضافة ${m[1]} بنجاح. الكمية الجديدة: ${m[2]}`],
 	[/^Insufficient stock\. You only have (.+) unit\(s\) available\.$/, (m) => `المخزون غير كافٍ. لديك ${m[1]} وحدة فقط.`],

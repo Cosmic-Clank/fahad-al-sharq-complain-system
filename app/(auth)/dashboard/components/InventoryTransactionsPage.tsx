@@ -6,10 +6,24 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Package } from "lucide-react";
 import { formatQty } from "@/lib/inventory-units";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
+import { formatYmd } from "@/lib/stock-adjustment";
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+
+const TYPE_FILTERS = [
+	{ value: "", label: "All" },
+	{ value: "ADD", label: "Add" },
+	{ value: "REMOVE", label: "Remove" },
+	{ value: "REQUEST", label: "Request" },
+	{ value: "ADJUST", label: "Adjustment" },
+] as const;
 
 /** Inventory transaction history (shared by the admin and inventory-manager dashboards). */
-export default async function InventoryTransactionsPage() {
+export default async function InventoryTransactionsPage({ searchParams }: { searchParams?: Promise<{ type?: string }> }) {
+	const requestedType = (await searchParams)?.type;
+	const type = TYPE_FILTERS.find((f) => f.value !== "" && f.value === requestedType)?.value ?? "";
 	const transactions = await prismaClient.inventoryTransaction.findMany({
+		...(type ? { where: { transactionType: type } } : {}),
 		orderBy: {
 			createdAt: "desc",
 		},
@@ -50,6 +64,11 @@ export default async function InventoryTransactionsPage() {
 			return `+${formatted}`;
 		}
 
+		// Stock adjustments store the signed difference
+		if (type === "ADJUST") {
+			return `${qty > 0 ? "+" : qty < 0 ? "-" : ""}${formatQty(Math.abs(qty), unit)}`;
+		}
+
 		if (type === "REMOVE" || type === "REQUEST") {
 			return `-${formatted}`;
 		}
@@ -68,8 +87,20 @@ export default async function InventoryTransactionsPage() {
 			</div>
 
 			<Card className='p-6'>
-				{transactions.length === 0 ? (
-					<p className='text-sm text-gray-500'>No transactions recorded.</p>
+					<div className='mb-4 flex flex-wrap items-center gap-2'>
+						<span className='text-sm font-medium'>Type</span>
+						{TYPE_FILTERS.map((f) => (
+							<Link
+								key={f.value || "all"}
+								href={f.value ? `?type=${f.value}` : "?"}
+								className={cn("rounded-full border px-3 py-1 text-sm", f.value === type ? "border-primary bg-primary text-primary-foreground" : "bg-white hover:bg-gray-50")}
+							>
+								{f.label}
+							</Link>
+						))}
+					</div>
+					{transactions.length === 0 ? (
+						<p className='text-sm text-gray-500'>{type ? "No transactions of this type." : "No transactions recorded."}</p>
 				) : (
 					<Table>
 						<TableHeader>
@@ -78,7 +109,7 @@ export default async function InventoryTransactionsPage() {
 								<TableHead>Item</TableHead>
 								<TableHead>Type</TableHead>
 								<TableHead>Qty</TableHead>
-								<TableHead>Employee</TableHead>
+								<TableHead>Employee / Recorded by</TableHead>
 								<TableHead>Notes</TableHead>
 							</TableRow>
 						</TableHeader>
@@ -93,7 +124,7 @@ export default async function InventoryTransactionsPage() {
 										) : null}
 									</TableCell>
 									<TableCell>
-										<Badge variant={getTypeBadgeVariant(txn.transactionType)}>{txn.transactionType}</Badge>
+										<Badge variant={getTypeBadgeVariant(txn.transactionType)}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType}</Badge>
 									</TableCell>
 									<TableCell className='font-medium'>
 										{getSignedQty(txn.transactionType, txn.quantity, txn.inventory?.unit)}
@@ -104,13 +135,27 @@ export default async function InventoryTransactionsPage() {
 												<div className='text-sm'>{txn.employee.fullName}</div>
 												<div className='text-xs text-gray-500'>@{txn.employee.username}</div>
 											</div>
-										) : (
-											<span className='text-xs text-gray-500'>-</span>
-										)}
-									</TableCell>
-									<TableCell className='text-sm text-gray-500'>
-										{txn.notes || "-"}
-									</TableCell>
+										) : txn.recordedByName ? (
+												<div className='text-sm'>{txn.recordedByName}</div>
+											) : (
+												<span className='text-xs text-gray-500'>-</span>
+											)}
+										</TableCell>
+										<TableCell className='text-sm text-gray-500'>
+											{txn.transactionType === "ADJUST" ? (
+												<div className='space-y-0.5'>
+													{txn.quantityBefore !== null && txn.quantityAfter !== null && (
+														<div className='font-medium text-gray-700'>
+															{formatQty(txn.quantityBefore, txn.inventory?.unit)} → {formatQty(txn.quantityAfter, txn.inventory?.unit)}
+														</div>
+													)}
+													<div>Reason: {txn.reason || "-"}</div>
+													<div className='text-xs'>Adjustment date: {txn.adjustmentDate ? formatYmd(txn.adjustmentDate) : "-"}</div>
+												</div>
+											) : (
+												txn.notes || "-"
+											)}
+										</TableCell>
 								</TableRow>
 							))}
 						</TableBody>

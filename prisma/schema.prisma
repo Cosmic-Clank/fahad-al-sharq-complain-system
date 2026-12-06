@@ -245,6 +245,13 @@ model InventoryTransaction {
   recordedByName    String?
   /// Set when the stock came in as a delivery on a purchase order
   purchaseOrderId   Int?
+  /// ADJUST only (stock adjustment): `quantity` is then the SIGNED difference (after - before)
+  quantityBefore    Float?
+  quantityAfter     Float?
+  /// Why the system quantity was corrected (required for adjustments)
+  reason            String?
+  /// Dubai calendar day the count refers to, "YYYY-MM-DD" (createdAt = when it was saved)
+  adjustmentDate    String?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Package, Banknote, MapPin, Building2, Barcode, Tag, FileText, Calendar, ArrowLeft, Plus, Globe, Trash2, FolderTree } from "lucide-react";
+import { Pencil, Package, Banknote, MapPin, Building2, Barcode, Tag, FileText, Calendar, ArrowLeft, Plus, Globe, Trash2, FolderTree, Scale, ArrowRight } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { toast } from "@/lib/notify";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,7 +22,9 @@ import { inventoryBasePath } from "@/lib/inventory-paths";
 import { isLowStock } from "@/lib/low-stock-shared";
 import type { GroupOption } from "@/lib/item-groups";
 import { ItemGroupPicker } from "./GroupSelect";
-import { inventoryItemSchema, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
+import AdjustStockDialog from "./AdjustStockDialog";
+import { formatYmd } from "@/lib/stock-adjustment";
+import { inventoryEditSchema, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
 
 interface InventoryItemData {
 	id: string;
@@ -51,6 +53,13 @@ interface InventoryItemData {
 		transactionType: string;
 		notes: string;
 		createdAt: string;
+		/** Stock adjustments only (transactionType ADJUST; `quantity` is then the signed difference) */
+		quantityBefore: number | null;
+		quantityAfter: number | null;
+		reason: string;
+		/** Dubai day the count refers to, "YYYY-MM-DD" */
+		adjustmentDate: string;
+		recordedByName: string;
 	}[];
 }
 
@@ -67,6 +76,8 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [newImage, setNewImage] = useState<File | null>(null);
+	const [isAdjustOpen, setIsAdjustOpen] = useState(false);
+	const adjustments = item.transactions.filter((txn) => txn.transactionType === "ADJUST");
 
 	// Edit form state — rebuilt from the item each time the dialog opens, so it never edits stale values
 	const formFromItem = () => ({
@@ -74,7 +85,6 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 		itemCode: item.itemCode,
 		category: item.category,
 		description: item.description,
-		quantity: String(item.quantity),
 		unit: item.unit,
 		unitPrice: item.unitPrice || "",
 		supplier: item.supplier,
@@ -123,7 +133,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 
 	const handleEditSubmit = async () => {
 		// Every field is mandatory — same rules as the server, checked here first
-		const check = inventoryItemSchema.safeParse(editedItem);
+		const check = inventoryEditSchema.safeParse(editedItem);
 		if (!check.success) {
 			setError(translateMessage(check.error.errors[0].message));
 			return;
@@ -142,8 +152,6 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 		formData.append("itemCode", editedItem.itemCode);
 		formData.append("category", editedItem.category);
 		formData.append("description", editedItem.description);
-		formData.append("quantity", editedItem.quantity);
-		formData.append("originalQuantity", String(item.quantity));
 		formData.append("unit", editedItem.unit);
 		formData.append("unitPrice", editedItem.unitPrice ? String(editedItem.unitPrice) : "");
 		formData.append("supplier", editedItem.supplier);
@@ -182,6 +190,10 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 					<Button variant='outline' onClick={() => router.push(`${inventoryBasePath(role)}/restock/${item.id}`)} className='flex items-center gap-2'>
 						<Plus size={16} />
 						Restock
+					</Button>
+					<Button variant='outline' onClick={() => setIsAdjustOpen(true)} className='flex items-center gap-2'>
+						<Scale size={16} />
+						Adjust stock
 					</Button>
 					<Button onClick={openEditDialog} className='flex items-center gap-2'>
 						<Pencil size={16} />
@@ -329,6 +341,44 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 				</div>
 			</Card>
 
+			{/* Stock adjustments (counted quantity vs system quantity) */}
+			<Card className='p-6'>
+				<h2 className='text-xl font-semibold mb-1 flex items-center gap-2'>
+					<Scale size={20} />
+					Stock Adjustments
+				</h2>
+				<p className='text-sm text-gray-500 mb-4'>Corrections of the system quantity to the quantity actually counted.</p>
+				{adjustments.length === 0 ? (
+					<p className='text-gray-500 text-sm'>No stock adjustments recorded.</p>
+				) : (
+					<div className='space-y-3'>
+						{adjustments.map((txn) => (
+							<div key={txn.id} className='p-3 bg-gray-50 rounded-lg border'>
+								<div className='flex flex-wrap items-center justify-between gap-2'>
+									<div className='flex flex-wrap items-center gap-2 font-medium'>
+										<span>{txn.quantityBefore !== null ? formatQty(txn.quantityBefore, item.unit) : "?"}</span>
+										<ArrowRight size={14} className='text-gray-400' />
+										<span>{txn.quantityAfter !== null ? formatQty(txn.quantityAfter, item.unit) : "?"}</span>
+										<span className={txn.quantity < 0 ? "text-red-700" : "text-green-700"}>
+											({txn.quantity > 0 ? "+" : txn.quantity < 0 ? "-" : ""}
+											{formatQty(Math.abs(txn.quantity), item.unit)})
+										</span>
+									</div>
+									<span className='text-xs text-gray-500'>Adjustment date: {txn.adjustmentDate ? formatYmd(txn.adjustmentDate) : "-"}</span>
+								</div>
+								<p className='text-sm mt-1'>
+									<strong>Reason:</strong> {txn.reason || "-"}
+								</p>
+								<p className='text-xs text-gray-500 mt-1'>
+									Recorded {txn.createdAt}
+									{txn.recordedByName ? ` by ${txn.recordedByName}` : ""}
+								</p>
+							</div>
+						))}
+					</div>
+				)}
+			</Card>
+
 			{/* Transaction History */}
 			<Card className='p-6'>
 				<h2 className='text-xl font-semibold mb-4'>Transaction History</h2>
@@ -339,12 +389,18 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 						{item.transactions.map((txn) => (
 							<div key={txn.id} className='flex items-center justify-between p-3 bg-gray-50 rounded-lg border'>
 								<div className='flex items-center gap-3'>
-									<Badge variant={txn.transactionType === "ADD" ? "default" : txn.transactionType === "REMOVE" ? "destructive" : "secondary"}>{txn.transactionType}</Badge>
+									<Badge variant={txn.transactionType === "ADD" ? "default" : txn.transactionType === "REMOVE" ? "destructive" : "secondary"}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType}</Badge>
 									<div>
 										<p className='font-medium'>
-											{txn.transactionType === "ADD" ? "+" : txn.transactionType === "REMOVE" || txn.transactionType === "REQUEST" ? "-" : "±"}
-											{formatQty(txn.quantity, item.unit)}
+											{txn.transactionType === "ADJUST" ? (txn.quantity > 0 ? "+" : txn.quantity < 0 ? "-" : "") : txn.transactionType === "ADD" ? "+" : txn.transactionType === "REMOVE" || txn.transactionType === "REQUEST" ? "-" : "±"}
+											{formatQty(txn.transactionType === "ADJUST" ? Math.abs(txn.quantity) : txn.quantity, item.unit)}
 										</p>
+										{txn.transactionType === "ADJUST" && txn.quantityBefore !== null && txn.quantityAfter !== null && (
+											<p className='text-sm text-gray-500'>
+												{formatQty(txn.quantityBefore, item.unit)} → {formatQty(txn.quantityAfter, item.unit)}
+												{txn.reason ? ` — ${txn.reason}` : ""}
+											</p>
+										)}
 										{txn.notes && <p className='text-sm text-gray-500'>{txn.notes}</p>}
 									</div>
 								</div>
@@ -355,12 +411,14 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 				)}
 			</Card>
 
+			<AdjustStockDialog item={{ id: Number(item.id), itemName: item.itemName, quantity: item.quantity, unit: item.unit }} open={isAdjustOpen} onOpenChange={setIsAdjustOpen} />
+
 			{/* Edit Dialog */}
 			<Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
 				<DialogContent className='max-w-2xl max-h-[90vh] overflow-y-auto'>
 					<DialogHeader>
 						<DialogTitle>Edit Inventory Item</DialogTitle>
-						<DialogDescription>Update the details of this inventory item.</DialogDescription>
+						<DialogDescription>Update the details of this inventory item. To change the quantity, use Adjust stock.</DialogDescription>
 					</DialogHeader>
 
 					<div className='space-y-4 py-4'>
@@ -417,10 +475,25 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 						</div>
 
 						<div>
-							<Label htmlFor='quantity'>
-								Quantity ({unitLabel(editedItem.unit)}) <span className='text-red-500'>*</span>
-							</Label>
-							<Input id='quantity' type='number' step={qtyStep(editedItem.unit)} value={editedItem.quantity} onChange={(e) => setEditedItem({ ...editedItem, quantity: e.target.value })} disabled={isLoading} />
+							<Label>Quantity in stock</Label>
+							<div className='flex flex-wrap items-center gap-3 rounded-md border bg-gray-50 px-3 py-2'>
+								<span className='font-semibold'>{formatQty(item.quantity, item.unit)}</span>
+								<Button
+									type='button'
+									variant='outline'
+									size='sm'
+									className='gap-1'
+									disabled={isLoading}
+									onClick={() => {
+										setIsEditDialogOpen(false);
+										setIsAdjustOpen(true);
+									}}
+								>
+									<Scale size={14} />
+									Adjust stock
+								</Button>
+							</div>
+							<p className='text-xs text-gray-500 mt-1'>The quantity isn&apos;t edited here: an adjustment records the counted quantity, the reason and the date.</p>
 						</div>
 
 						<div>

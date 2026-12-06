@@ -61,6 +61,11 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 			transactionType: txn.transactionType,
 			notes: txn.notes || "",
 			createdAt: formatDubaiDateTime(txn.createdAt),
+			quantityBefore: txn.quantityBefore,
+			quantityAfter: txn.quantityAfter,
+			reason: txn.reason || "",
+			adjustmentDate: txn.adjustmentDate || "",
+			recordedByName: txn.recordedByName || "",
 		})),
 	};
 

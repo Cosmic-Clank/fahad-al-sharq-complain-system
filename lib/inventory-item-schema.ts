@@ -64,3 +64,15 @@ export const inventoryItemSchema = z.object(inventoryItemFields).superRefine(pie
 
 export const INVENTORY_IMAGE_TYPES = ["image/jpeg", "image/png", "image/jpg"];
 export const MAX_INVENTORY_IMAGE_BYTES = 5 * 1024 * 1024;
+
+// Editing an existing item: every descriptive field, but NOT the quantity. Stock only changes through
+// restocks, request approvals, purchase-order deliveries and "Adjust stock" (lib/stock-adjustment.ts),
+// so every change leaves a transaction with who/when/why.
+const { quantity: _quantityNotEditable, ...editableFields } = inventoryItemFields;
+export const inventoryEditFields = editableFields;
+
+export const inventoryEditSchema = z.object(inventoryEditFields).superRefine((data, ctx) => {
+	if (data.minQuantity !== undefined && !isValidQtyForUnit(data.minQuantity, data.unit)) {
+		ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["minQuantity"], message: INVENTORY_ITEM_MESSAGES.minQuantityWhole });
+	}
+});

@@ -5,13 +5,14 @@ import DataTable from "react-data-table-component";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { FolderInput, Plus, X } from "lucide-react";
+import { FolderInput, Plus, Scale, X } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { descendantIds, groupOptions, NO_GROUP, type ItemGroupRow } from "@/lib/item-groups";
 import { GroupSelect } from "./GroupSelect";
 import { moveItemsToGroup } from "./item-group-actions";
 import { formatQty } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
+import AdjustStockDialog, { type AdjustableItem } from "./AdjustStockDialog";
 
 type InventoryRowData = {
 	id: string;
@@ -49,6 +50,9 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 	const [clearToggle, setClearToggle] = React.useState(false);
 	const [moveTarget, setMoveTarget] = React.useState<string>("");
 	const [moving, setMoving] = React.useState(false);
+	// Item whose "Adjust stock" dialog is open
+	const [adjusting, setAdjusting] = React.useState<AdjustableItem | null>(null);
+	const [adjustOpen, setAdjustOpen] = React.useState(false);
 
 	// Follow the link the user clicked (e.g. from the Item Groups page). Only when ?group= itself changes —
 	// not when the server re-sends the groups after a bulk move, which would throw away the chosen filter.
@@ -99,6 +103,12 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 	const handleRestockClick = (e: React.MouseEvent, itemId: string) => {
 		e.stopPropagation(); // Prevent row click
 		router.push(`${inventoryBasePath(role)}/restock/${itemId}`);
+	};
+
+	const handleAdjustClick = (e: React.MouseEvent, row: InventoryRowData) => {
+		e.stopPropagation(); // Prevent row click
+		setAdjusting({ id: Number(row.id), itemName: row.itemName, quantity: row.quantity, unit: row.unit });
+		setAdjustOpen(true);
 	};
 
 	const columns = [
@@ -153,17 +163,18 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 		{
 			name: "Actions",
 			cell: (row: InventoryRowData) => (
-				<Button
-					size="sm"
-					variant="outline"
-					onClick={(e) => handleRestockClick(e, row.id)}
-					className="flex items-center gap-1"
-				>
-					<Plus className="h-3 w-3" />
-					Restock
-				</Button>
+				<div className="flex items-center gap-2">
+					<Button size="sm" variant="outline" onClick={(e) => handleRestockClick(e, row.id)} className="flex items-center gap-1">
+						<Plus className="h-3 w-3" />
+						Restock
+					</Button>
+					<Button size="sm" variant="outline" onClick={(e) => handleAdjustClick(e, row)} className="flex items-center gap-1">
+						<Scale className="h-3 w-3" />
+						Adjust
+					</Button>
+				</div>
 			),
-			width: "120px",
+			width: "230px",
 		},
 	];
 
@@ -243,6 +254,8 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 				clearSelectedRows={clearToggle}
 				noDataComponent={<p className='p-6 text-gray-500'>No items in this group.</p>}
 			/>
+
+			<AdjustStockDialog item={adjusting} open={adjustOpen} onOpenChange={setAdjustOpen} />
 		</div>
 	);
 }

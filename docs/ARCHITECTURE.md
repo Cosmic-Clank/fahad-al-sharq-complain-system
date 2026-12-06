@@ -134,6 +134,20 @@ client-safe; actions in `dashboard/components/low-stock-actions.ts`; page
 - Sidebar "Low Stock" badge (`lowStockCount`, sidebars are async server components),
   banner + "Low" marker on All Items and the item page.
 
+**Stock adjustments** (`lib/stock-adjustment.ts` = shared Zod rules + messages; action
+`adjustInventoryStock` in `dashboard/components/stock-adjustment-actions.ts`; UI `AdjustStockDialog.tsx`,
+opened from All Items and the item page):
+- Quantity is **not** editable in the edit dialog (`inventoryEditSchema` omits it; `updateInventoryItem`
+  ignores any `quantity`). Stock changes only via restock, request approval, PO delivery or an adjustment.
+- An adjustment is an `InventoryTransaction` of the existing `ADJUST` type: `quantity` = SIGNED difference,
+  plus `quantityBefore`, `quantityAfter`, `reason`, `adjustmentDate` (Dubai "YYYY-MM-DD", not future) and
+  `recordedByName`. Atomic: inside a transaction it re-reads the item, refuses if the stock no longer equals the
+  quantity the user saw, then a conditional `updateMany` on the exact quantity. Then `logActivity`
+  (`INVENTORY_ADJUST`) and `checkLowStock`. Only store stock is adjusted, not technicians' stock.
+- Reports: Restock Costs only reads `ADD` rows with cost, and usage reports read requests, so adjustments
+  aren't counted there. Older "Manual adjustment via edit" rows are plain ADD/REMOVE.
+- Transactions page filters by `?type=`; item names are not unique (never were).
+
 **Item groups** (`lib/item-groups.ts` = tree helpers + messages, client-safe; actions in
 `dashboard/components/item-group-actions.ts`; page `…/groups` for ADMIN and INVENTORY_MANAGER
 via `ItemGroupsPage` → `ItemGroupsClient`; `GroupSelect.tsx` = tree-aware picker):

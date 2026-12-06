@@ -1,3 +1,4 @@
+import NotificationBell from "@/app/(auth)/dashboard/components/NotificationBell";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -10,6 +11,7 @@ export async function AppHeader({ name }: { name: string }) {
 				<Separator orientation='vertical' className='mx-2 data-[orientation=vertical]:h-4' />
 				<h1 className='text-base font-medium'>HR Dashboard</h1>
 				<div className='ml-auto flex items-center gap-2'>
+					<NotificationBell base='/dashboard/hr_manager' />
 					<Avatar>
 						<AvatarImage src={"https://static.vecteezy.com/system/resources/thumbnails/009/636/683/small_2x/admin-3d-illustration-icon-png.png"} alt={"profile picture"} />
 						<AvatarFallback>{name.charAt(0)}</AvatarFallback>

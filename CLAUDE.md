@@ -116,6 +116,7 @@ lib/
   messages-ar.ts            # English→Arabic message dictionary (translateMessage)
   notify.ts                 # toast / showAlert / askConfirm — translated; use instead of sonner/alert
   activity-log.ts           # logActivity — call after every successful write
+  notifications.ts          # notify() — in-app notifications to roles/users (bell in every header)
   signature-server.ts       # isValidSignature for base64 PNG signatures
   xlsx-reports.ts           # Excel workbook builders (exceljs)
   utils.ts                  # cn() utility

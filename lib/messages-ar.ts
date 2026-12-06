@@ -354,6 +354,9 @@ const MESSAGES_AR: Record<string, string> = {
 	"Only draft orders can be deleted.": "يمكن حذف المسودات فقط.",
 	"Draft deleted.": "تم حذف المسودة.",
 
+	// ── Notifications (lib/notification-types.ts NOTIFICATION_MESSAGES) ──
+	"All notifications marked as read.": "تم تحديد جميع الإشعارات كمقروءة.",
+
 	// ── Inventory: suppliers (lib/purchase-orders.ts SUPPLIER_MESSAGES) ──
 	"Please enter the supplier's name.": "يرجى إدخال اسم المورد.",
 	"A supplier with this name already exists.": "يوجد مورد بهذا الاسم بالفعل.",

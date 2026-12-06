@@ -14,7 +14,7 @@ _Last updated: 2026-12-06_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261206120000_add_purchase_orders`.
+  `20261206150000_add_notifications`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -23,6 +23,11 @@ _Last updated: 2026-12-06_
 
 ## Recently shipped (newest first)
 
+- 2026-12-06 — **Notifications** (all roles): bell in the header + Notifications
+  page; `notify()` sends to roles/users, one row per recipient. No feature sends any
+  yet — low stock is the first planned. Tested as admin with temporary notifications
+  (since deleted): targeting, dedupe/resolve, off-site link dropped, click → read +
+  open, filters, mark all read (another user's stayed unread).
 - 2026-12-06 — **Purchase orders + suppliers** (admin and inventory manager):
   supplier list, POs Draft → Ordered → Partly received / Received (or Closed /
   Cancelled), receiving a delivery adds stock with cost + bill (shows in Restock
@@ -62,4 +67,7 @@ _Last updated: 2026-12-06_
 
 ## Next up
 
-- (nothing queued — add the next task here when one is agreed)
+- Inventory request #2: minimum stock level per item → low-stock notifications
+  (admin + inventory manager) via `notify()`, Low Stock page, reorder via PO.
+- Then: decide which existing events should also notify (new inventory request,
+  leave requests, request approved/rejected, …).

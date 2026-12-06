@@ -42,6 +42,32 @@ model User {
   jointLetters JointLetter[]
   activityLogsAuthored ActivityLog[] @relation("ActivityLogsAuthored")
   activityLogsAbout ActivityLog[] @relation("ActivityLogsAbout")
+  notifications Notification[]
+}
+
+/// One notification for one user (an event is copied to every user who may see it,
+/// chosen by role or by id when it is sent — see lib/notifications.ts).
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  /// What happened, e.g. "LOW_STOCK" — picks the icon and groups the list
+  type      String
+  title     String
+  message   String?
+  /// Page opened when the notification is clicked (already built for the user's role)
+  link      String?
+  /// While set, the same key is never sent twice to the same user (e.g. "LOW_STOCK-12"
+  /// while item 12 stays low); cleared when the condition ends so it can fire again
+  dedupeKey String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@index([dedupeKey])
 }
 
 enum Role {

@@ -152,6 +152,28 @@ create/delete/credential edits stay admin-only.
 - PDFs in `admin/hr/hrReportActions.ts`; Excel workbooks in `lib/xlsx-reports.ts`
   (exceljs, pure builders). `DownloadPdfButton` honours `result.mime`.
 
+## Notifications
+
+In-app only (there is no email/SMS sending). Bell in every role's header
+(`NotificationBell`, in each `components/app-header.tsx`) with the unread count and
+the latest 8; full list at `/dashboard/<role>/notifications` (`NotificationsPage`).
+- **Sending:** `notify()` in `lib/notifications.ts` (server-only, never throws — call
+  after the write it describes, like `logActivity`). Pass `roles` and/or `userIds`;
+  one `Notification` row is written **per recipient user**, so each user only ever
+  reads their own rows (who may see what is decided at send time; a later role change
+  doesn't expose old ones). `link` can be a function of the recipient's role, since
+  admin and inventory-manager pages live at different paths (`lib/notification-types.ts`
+  has `dashboardBasePath` / `inventoryBaseForRole`). Only in-app paths are stored.
+- **No repeats:** give a `dedupeKey` (e.g. `LOW_STOCK-12`) and the same key is never
+  sent twice to a user; call `resolveNotifications(key)` when the condition ends so it
+  can fire again (old rows stay in the list).
+- New kinds: add the `type` to `NOTIFICATION_TYPES` (label, colour) and an icon in
+  `NotificationParts.tsx`; `type` is plain text, no migration needed.
+- Reads: `notification-actions.ts` (any signed-in role, always filtered by the
+  caller's own `userId`). The bell polls every 60 s while the tab is visible and
+  refreshes on focus and when the page marks things read. Read rows older than 180
+  days are pruned whenever new ones are sent.
+
 ## Cross-cutting conventions
 
 - **Activity log:** call `logActivity` (`lib/activity-log.ts`, never throws) after

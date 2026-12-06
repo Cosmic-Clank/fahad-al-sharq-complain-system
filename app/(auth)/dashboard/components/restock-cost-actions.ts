@@ -62,7 +62,7 @@ function deliveryNoteOf(notes: string | null, purchaseOrderId: number): string |
 	if (!notes) return null;
 	const prefix = `Received on ${poNumber(purchaseOrderId)}`;
 	if (!notes.startsWith(prefix)) return notes;
-	return notes.slice(prefix.length).replace(/^s*—s*/, "").trim() || null;
+	return notes.slice(prefix.length).replace(/^\s*—\s*/, "").trim() || null;
 }
 
 function dubaiStamp(d: Date): string {

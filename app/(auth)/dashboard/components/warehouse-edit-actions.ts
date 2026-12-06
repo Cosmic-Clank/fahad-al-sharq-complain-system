@@ -251,8 +251,10 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 			if (newBillPath) await removeBill(newBillPath);
 			return { success: false, message: M.nothingChanged };
 		}
-		await replaceBill([outcome.oldBill], newBillPath);
-		newBillPath = null; // saved — keep the file
+		// saved — the record points at the new file now, so the catch below must never delete it
+		const committedBill = newBillPath;
+		newBillPath = null;
+		await replaceBill([outcome.oldBill], committedBill);
 
 		await logActivity({
 			actorId: actor.id,
@@ -345,6 +347,7 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 	if (lines.every((l) => l.quantity <= QTY_EPSILON)) return { success: false, message: M.deliveryAllZero };
 	const totalCost = round2(lines.filter((l) => l.quantity > QTY_EPSILON).reduce((s, l) => s + l.cost, 0));
 	if (totalCost <= 0) return { success: false, message: M.deliveryCostTotalZero };
+	if (totalCost > MAX_PO_LINE_COST) return { success: false, message: M.costTooHigh };
 
 	const date = restockDateField.safeParse(formData.get("date"));
 	if (!date.success) return { success: false, message: firstMessage(date.error) };
@@ -434,8 +437,9 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 			if (newBillPath) await removeBill(newBillPath);
 			return { success: false, message: M.nothingChanged };
 		}
-		await replaceBill(outcome.oldBills, newBillPath);
+		const committedBill = newBillPath; // saved — the records point at it now, so the catch below must not delete it
 		newBillPath = null;
+		await replaceBill(outcome.oldBills, committedBill);
 
 		await logActivity({
 			actorId: actor.id,

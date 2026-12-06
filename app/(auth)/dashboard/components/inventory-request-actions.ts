@@ -65,17 +65,15 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 
 		const created = await prismaClient.$transaction(async (tx) => {
 			const group = lines.length > 1 ? await tx.inventoryRequestGroup.create({ data: { employeeId: empId }, select: { id: true } }) : null;
-			const requests = [];
-			for (const line of lines) {
-				requests.push(
-					await tx.inventoryRequest.create({
-						data: { ...shared, inventoryId: line.itemId, quantity: line.quantity, groupId: group?.id ?? null },
-						select: { id: true },
-					}),
-				);
-			}
+			const rows = await tx.inventoryRequest.createManyAndReturn({
+				data: lines.map((line) => ({ ...shared, inventoryId: line.itemId, quantity: line.quantity, groupId: group?.id ?? null })),
+				select: { id: true, inventoryId: true },
+			});
+			// Back in the order of `lines` (items are unique per batch)
+			const idByItem = new Map(rows.map((r) => [r.inventoryId, r.id]));
+			const requests = lines.map((l) => ({ id: idByItem.get(l.itemId)! }));
 			return { groupId: group?.id ?? null, requests };
-		});
+		}, { maxWait: 5000, timeout: 15000 });
 
 		for (const [i, line] of lines.entries()) {
 			const item = itemById.get(line.itemId)!;

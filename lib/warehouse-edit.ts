@@ -122,11 +122,14 @@ export function dubaiDayOf(d: Date): string {
 	return new Date(d.getTime() + DUBAI_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** The same Dubai time of day as `original`, on the Dubai day `ymd` (used to change a restock's date). */
+/** The same Dubai time of day as `original`, on the Dubai day `ymd` (used to change a restock's date), never later than now. */
 export function moveToDubaiDay(original: Date, ymd: string): Date {
 	const dubaiMs = original.getTime() + DUBAI_OFFSET_MS;
 	const timeOfDay = ((dubaiMs % 86_400_000) + 86_400_000) % 86_400_000;
-	return new Date(Date.parse(`${ymd}T00:00:00Z`) + timeOfDay - DUBAI_OFFSET_MS);
+	const moved = new Date(Date.parse(`${ymd}T00:00:00Z`) + timeOfDay - DUBAI_OFFSET_MS);
+	// Moving to today must not land later than now (the date field only checks the day, not the time)
+	const now = new Date();
+	return moved > now ? now : moved;
 }
 
 /** The text part of a restock's note: "Restocked via restock form" counts as no note. */

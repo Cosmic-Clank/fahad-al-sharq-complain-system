@@ -161,19 +161,22 @@ export async function reorderItemGroup(id: number, direction: "up" | "down"): Pr
 
 	try {
 		const found = await prismaClient.$transaction(async (tx) => {
-			const current = await tx.itemGroup.findUnique({ where: { id }, select: { parentId: true } });
-			if (!current) return false;
+			const current = await tx.itemGroup.findUnique({ where: { id }, select: { parentId: true, name: true } });
+			if (!current) return null;
 			const siblings = await tx.itemGroup.findMany({ where: { parentId: current.parentId }, select: { id: true, name: true, sortOrder: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }] });
 			const index = siblings.findIndex((s) => s.id === id);
 			const target = direction === "up" ? index - 1 : index + 1;
-			if (index < 0 || target < 0 || target >= siblings.length) return true; // already first / last
+			if (index < 0 || target < 0 || target >= siblings.length) return { name: current.name, moved: false }; // already first / last
 			const order = siblings.map((s) => s.id);
 			[order[index], order[target]] = [order[target], order[index]];
 			// renumber every sibling so equal sort orders (all 0) can't leave the swap ambiguous
 			await Promise.all(order.map((groupId, position) => tx.itemGroup.update({ where: { id: groupId }, data: { sortOrder: position } })));
-			return true;
+			return { name: current.name, moved: true };
 		});
 		if (!found) return { success: false, message: MSG.notFound };
+		if (found.moved) {
+			await logActivity({ actorId: actor.id, action: "ITEM_GROUP_REORDER", entityType: "ItemGroup", entityId: id, details: `${actor.name} moved item group "${found.name}" ${direction}` });
+		}
 		revalidateGroups();
 		return { success: true, message: MSG.moved };
 	} catch (error) {

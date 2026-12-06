@@ -7,6 +7,9 @@ import { requireRole } from "@/lib/authz";
 import { QTY_EPSILON, formatQty } from "@/lib/inventory-units";
 import { checkLowStock } from "@/lib/low-stock";
 import type { Prisma } from "@/app/generated/prisma";
+import { z } from "zod";
+
+const groupIdSchema = z.number().int().positive();
 
 const APPROVER_ROLES = ["ADMIN", "INVENTORY_MANAGER"] as const;
 
@@ -86,6 +89,74 @@ async function approveLineInTx(tx: Prisma.TransactionClient, requestId: number, 
 	return { ok: true, request };
 }
 
+/**
+ * Approve every pending line of a group in one transaction with few round trips (a group can have ~30 lines and
+ * each query is a network call): claim all lines in one update, take stock per line (conditional, as in
+ * approveLineInTx), then write the transactions and the employee's stock in bulk. Same all-or-nothing behaviour.
+ */
+async function approveGroupInTx(tx: Prisma.TransactionClient, groupId: number, actor: Actor): Promise<LineRequest[]> {
+	const lines = await tx.inventoryRequest.findMany({
+		where: { groupId, status: "PENDING" },
+		include: { inventory: { select: { itemName: true } }, employee: { select: { fullName: true } } },
+		orderBy: { id: "asc" },
+	});
+	if (lines.length === 0) return [];
+
+	const claimed = await tx.inventoryRequest.updateMany({
+		where: { id: { in: lines.map((l) => l.id) }, status: "PENDING" },
+		data: { status: "APPROVED", approvedBy: actor.id, approvedAt: new Date() },
+	});
+	if (claimed.count !== lines.length) throw new GroupLineError("Only pending requests can be approved or rejected."); // decided meanwhile
+
+	// each update is conditional and atomic on its own, so they can run side by side
+	const taken = await Promise.all(
+		lines.map((line) =>
+			tx.inventory.updateMany({
+				where: { id: line.inventoryId, quantity: { gte: line.quantity - QTY_EPSILON } },
+				data: { quantity: { decrement: line.quantity } },
+			}),
+		),
+	);
+	if (taken.some((t) => t.count !== 1)) throw new InsufficientStockError();
+
+	await tx.inventoryTransaction.createMany({
+		data: lines.map((line) => ({
+			inventoryId: line.inventoryId,
+			quantity: line.quantity,
+			transactionType: "REQUEST" as const,
+			notes: `Approved request #${line.id} for ${line.employee.fullName} (approved by ${actor.name})`,
+			employeeId: line.employeeId,
+		})),
+	});
+
+	// The employee's own stock: add to the rows that exist, create the rest (sums per employee + item)
+	const wanted = new Map<string, { employeeId: number; inventoryId: number; quantity: number }>();
+	for (const line of lines) {
+		const key = `${line.employeeId}:${line.inventoryId}`;
+		const w = wanted.get(key);
+		if (w) w.quantity += line.quantity;
+		else wanted.set(key, { employeeId: line.employeeId, inventoryId: line.inventoryId, quantity: line.quantity });
+	}
+	const existing = await tx.employeeInventory.findMany({
+		where: { employeeId: { in: [...new Set(lines.map((l) => l.employeeId))] }, inventoryId: { in: [...new Set(lines.map((l) => l.inventoryId))] } },
+		select: { employeeId: true, inventoryId: true },
+	});
+	const have = new Set(existing.map((e) => `${e.employeeId}:${e.inventoryId}`));
+	const toCreate = [...wanted.entries()].filter(([key]) => !have.has(key)).map(([, w]) => w);
+	if (toCreate.length) await tx.employeeInventory.createMany({ data: toCreate });
+	await Promise.all(
+		[...wanted.entries()]
+			.filter(([key]) => have.has(key))
+			.map(([, w]) =>
+				tx.employeeInventory.update({
+					where: { employeeId_inventoryId: { employeeId: w.employeeId, inventoryId: w.inventoryId } },
+					data: { quantity: { increment: w.quantity } },
+				}),
+			),
+	);
+	return lines;
+}
+
 function approveLog(actor: Actor, request: LineRequest, groupId?: number | null) {
 	return logActivity({
 		actorId: actor.id,
@@ -140,21 +211,15 @@ export async function approveInventoryRequest(requestId: number, _approverId?: n
 export async function approveInventoryRequestGroup(groupId: number): Promise<ApprovalResult> {
 	const actor = await requireRole([...APPROVER_ROLES]);
 	if (!actor) return { success: false, message: "Unauthorized. Please log in." };
+	if (!groupIdSchema.safeParse(groupId).success) return { success: false, message: "Inventory request not found." };
 
 	try {
 		const approved = await prisma.$transaction(async (tx) => {
-			const pending = await tx.inventoryRequest.findMany({ where: { groupId, status: "PENDING" }, select: { id: true }, orderBy: { id: "asc" } });
-			const done: LineRequest[] = [];
-			for (const { id } of pending) {
-				const res = await approveLineInTx(tx, id, actor);
-				if (!res.ok) throw new GroupLineError(res.message); // a line was decided meanwhile: undo everything
-				done.push(res.request);
-			}
-			return done;
-		});
+			return approveGroupInTx(tx, groupId, actor);
+		}, { maxWait: 5000, timeout: 15000 });
 		if (approved.length === 0) return { success: false, message: "Only pending requests can be approved or rejected." };
 
-		for (const request of approved) await approveLog(actor, request, groupId);
+		await Promise.all(approved.map((request) => approveLog(actor, request, groupId)));
 		await logActivity({
 			actorId: actor.id,
 			targetUserId: approved[0].employeeId,
@@ -240,32 +305,41 @@ export async function rejectInventoryRequest(requestId: number, _approverId?: nu
 export async function rejectInventoryRequestGroup(groupId: number, rejectionReason?: string): Promise<ApprovalResult> {
 	const actor = await requireRole([...APPROVER_ROLES]);
 	if (!actor) return { success: false, message: "Unauthorized. Please log in." };
+	if (!groupIdSchema.safeParse(groupId).success) return { success: false, message: "Inventory request not found." };
 
 	const reason = rejectionReason?.trim().slice(0, 500) || "";
 	try {
 		const rejected = await prisma.$transaction(async (tx) => {
 			const pending = await tx.inventoryRequest.findMany({ where: { groupId, status: "PENDING" }, include: { employee: { select: { fullName: true } } }, orderBy: { id: "asc" } });
-			for (const line of pending) {
-				const claimed = await tx.inventoryRequest.updateMany({
-					where: { id: line.id, status: "PENDING" },
-					data: { status: "REJECTED", approvedBy: actor.id, approvedAt: new Date(), ...(reason ? { notes: withRejectionNote(line.notes, reason) } : {}) },
-				});
-				if (claimed.count !== 1) throw new GroupLineError("Only pending requests can be approved or rejected.");
-			}
+			// Lines of one group normally share the same notes, so this is one update per distinct notes value
+			const byNotes = new Map<string | null, number[]>();
+			for (const line of pending) byNotes.set(line.notes, [...(byNotes.get(line.notes) ?? []), line.id]);
+			const results = await Promise.all(
+				[...byNotes.entries()].map(async ([notes, ids]) => ({
+					ids,
+					claimed: await tx.inventoryRequest.updateMany({
+						where: { id: { in: ids }, status: "PENDING" },
+						data: { status: "REJECTED", approvedBy: actor.id, approvedAt: new Date(), ...(reason ? { notes: withRejectionNote(notes, reason) } : {}) },
+					}),
+				})),
+			);
+			if (results.some((r) => r.claimed.count !== r.ids.length)) throw new GroupLineError("Only pending requests can be approved or rejected.");
 			return pending;
-		});
+		}, { maxWait: 5000, timeout: 15000 });
 		if (rejected.length === 0) return { success: false, message: "Only pending requests can be approved or rejected." };
 
-		for (const line of rejected) {
-			await logActivity({
-				actorId: actor.id,
-				targetUserId: line.employeeId,
-				action: "INVENTORY_REQUEST_REJECT",
-				entityType: "InventoryRequest",
-				entityId: line.id,
-				details: `${actor.name} rejected request #${line.id} of ${line.employee.fullName} (request group #${groupId})${reason ? `: ${reason}` : ""}`,
-			});
-		}
+		await Promise.all(
+			rejected.map((line) =>
+				logActivity({
+					actorId: actor.id,
+					targetUserId: line.employeeId,
+					action: "INVENTORY_REQUEST_REJECT",
+					entityType: "InventoryRequest",
+					entityId: line.id,
+					details: `${actor.name} rejected request #${line.id} of ${line.employee.fullName} (request group #${groupId})${reason ? `: ${reason}` : ""}`,
+				}),
+			),
+		);
 		await logActivity({
 			actorId: actor.id,
 			targetUserId: rejected[0].employeeId,

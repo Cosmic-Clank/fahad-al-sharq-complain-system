@@ -16,9 +16,6 @@ async function page() {
 	// Fetch all requests (unfiltered) initially
 	const allRequests = await getAllInventoryRequests();
 
-	const pendingRequests = allRequests.filter((r: any) => r.status === "PENDING");
-	const approvedRequests = allRequests.filter((r: any) => r.status === "APPROVED");
-	const rejectedRequests = allRequests.filter((r: any) => r.status === "REJECTED");
 
 	return (
 		<div className='p-4 space-y-4'>
@@ -37,9 +34,6 @@ async function page() {
 			<RequestFilterClient
 				allRequests={allRequests}
 				approverId={approverId}
-				pendingCount={pendingRequests.length}
-				approvedCount={approvedRequests.length}
-				rejectedCount={rejectedRequests.length}
 			/>
 		</div>
 	);

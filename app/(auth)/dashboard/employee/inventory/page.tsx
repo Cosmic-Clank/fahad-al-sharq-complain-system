@@ -11,8 +11,11 @@ import { formatQty } from "@/lib/inventory-units";
 import { requestBuildingLabel, splitRejection } from "@/lib/inventory-requests";
 import { withRole } from "@/lib/page-guard";
 import { dubaiDateString } from "@/lib/dubai-time";
+import { isInRange, resolveRange } from "@/lib/request-date-range";
+import { RequestDateFilter } from "../../components/RequestDateFilter";
 
-async function page() {
+async function page({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
+	const sp = await searchParams;
 	const session = await auth();
 	const employeeId = (session?.user as any)?.id;
 
@@ -20,7 +23,11 @@ async function page() {
 		return <div>Error: Could not get user information</div>;
 	}
 
-	const requests = await getEmployeeInventoryRequests(employeeId);
+	const allRequests = await getEmployeeInventoryRequests(employeeId);
+	// Date range (Dubai days) from the URL; counts cover the whole range
+	const range = resolveRange(sp);
+	const requests = allRequests.filter((r) => isInRange(r.createdAt, range));
+	const countOf = (status: string) => requests.filter((r) => r.status === status).length;
 
 	const getStatusColor = (status: string) => {
 		switch (status) {
@@ -54,8 +61,12 @@ async function page() {
 				<p className='text-gray-600'>View and manage your inventory requests</p>
 			</div>
 
+			{allRequests.length > 0 && (
+				<RequestDateFilter counts={{ requests: requests.length, pending: countOf("PENDING"), approved: countOf("APPROVED"), rejected: countOf("REJECTED") }} />
+			)}
+
 			{/* Request List */}
-			{requests.length === 0 ? (
+			{allRequests.length === 0 ? (
 				<Card className='p-8 text-center'>
 					<Package className="h-12 w-12 text-gray-300 mx-auto mb-4" />
 					<p className='text-gray-500 mb-6'>No inventory requests yet</p>
@@ -65,6 +76,11 @@ async function page() {
 							Create Your First Request
 						</Button>
 					</Link>
+				</Card>
+			) : requests.length === 0 ? (
+				<Card className='p-8 text-center'>
+					<Package className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+					<p className='text-gray-500'>No requests in this period</p>
 				</Card>
 			) : (
 				<div className='space-y-3'>

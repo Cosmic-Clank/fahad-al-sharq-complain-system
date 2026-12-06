@@ -24,15 +24,18 @@ _Last updated: 2026-12-06_
 ## Recently shipped (newest first)
 
 - 2026-12-06 — **Stock adjustments + full item edit** (admin + inventory manager, on branch
-  `claude/inventory-adjustment-8e8491`, **not yet browser-tested**): "Adjust stock" button on All Items
+  `claude/inventory-adjustment-8e8491`): "Adjust stock" button on All Items
   and the item page (counted quantity, required reason, date not in the future, shows system → counted
   → difference); stored as an `ADJUST` transaction. The edit dialog no longer edits quantity (read-only
   with an Adjust link); all other fields editable. Adjustment history card on the item page; Transactions
   list has a type filter and shows before → after, reason and date. Migration
-  `20261206240000_add_stock_adjustment_fields` is applied to production (4 nullable columns). Checked:
-  tsc, lint (still 47), migration applied, temp item created and deleted. **NOT checked in the browser**:
-  rename, adjust down/up, missing reason, future date, stale-quantity conflict, low-stock crossing,
-  history display, inventory-manager page refusing an admin.
+  `20261206240000_add_stock_adjustment_fields` is applied to production (4 nullable columns). Tested as admin with a
+  temporary item (since deleted, 4 audit-log rows remain): rename, adjust down / up (also from an All Items
+  row), reason-less attempt, future date (blocked in the form), stale-quantity conflict (stock bumped by
+  script behind an open dialog: refused, nothing written), crossing the minimum (1 LOW_STOCK notification
+  per recipient, resolved when adjusted back above), history card, filtered Transactions list; the
+  inventory-manager item and transactions pages refuse an admin. Not checked: the server-side future-date
+  refusal (only the form's), an `INVENTORY_MANAGER` login, METERS decimals, Arabic display.
 
 - 2026-12-06 — **Item groups tree** (admin + inventory manager): main groups →
   subgroups to any depth (`ItemGroup`, nullable `Inventory.groupId`; the free-text

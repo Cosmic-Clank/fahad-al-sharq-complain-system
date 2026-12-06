@@ -6,6 +6,7 @@ import {
 	buildItemsTable,
 	buildLowStockTable,
 	buildPurchaseOrdersTable,
+	buildPurchaseReturnsTable,
 	buildRequestsTable,
 	buildRestockCostsTable,
 	buildReturnsTable,
@@ -45,6 +46,9 @@ export async function exportInventoryList(input: unknown): Promise<PdfResult> {
 				break;
 			case "purchase-orders":
 				table = await buildPurchaseOrdersTable(req);
+				break;
+			case "purchase-returns":
+				table = await buildPurchaseReturnsTable(req);
 				break;
 			case "restock-costs":
 				// Excel already has its own sheet (exportRestockCostsXlsx), only the PDF goes through here

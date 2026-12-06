@@ -3,12 +3,12 @@
 // Columns follow the page; filtering mirrors what the page does (some pages filter in the browser, so the
 // same rules are applied here on the server to every matching row).
 import prismaClient from "@/lib/prisma";
-import { formatQty } from "@/lib/inventory-units";
+import { formatQty, UNIT_SELECT, WITH_UNIT } from "@/lib/inventory-units";
 import { formatDubaiDateTime, dubaiDateString } from "@/lib/dubai-time";
 import { descendantIds, pathMap, type ItemGroupFlat } from "@/lib/item-groups";
 import { isLowStock } from "@/lib/low-stock-shared";
 import { matchesItemSearch, parseItemSearch } from "@/lib/item-search";
-import { signedQtyText, TYPE_FILTERS } from "@/lib/inventory-transactions";
+import { signedQtyText, typeLabel, TYPE_FILTERS } from "@/lib/inventory-transactions";
 import { formatYmd } from "@/lib/stock-adjustment";
 import { buildRequestEntries, STATUS_LABEL } from "@/lib/inventory-request-groups";
 import { isInRange, resolveRange } from "@/lib/request-date-range";
@@ -23,6 +23,7 @@ import { getAllInventoryRequests } from "@/app/(auth)/dashboard/components/inven
 import { getAllInventoryReturns } from "@/app/(auth)/dashboard/components/inventory-return-actions";
 import { getPurchaseOrderList } from "@/app/(auth)/dashboard/components/purchase-order-actions";
 import { getRestockCostReport } from "@/app/(auth)/dashboard/components/restock-cost-actions";
+import { getPurchaseReturns } from "@/app/(auth)/dashboard/components/purchase-return-actions";
 
 const dt = (d: Date | string | null | undefined) => (d ? formatDubaiDateTime(new Date(d)) : "");
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -32,7 +33,7 @@ const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2,
 export async function buildItemsTable(f: { q?: string; group?: string }): Promise<ExportTable> {
 	const q = parseItemSearch(f.q);
 	const [items, groups] = await Promise.all([
-		prismaClient.inventory.findMany({ orderBy: { createdAt: "desc" } }),
+		prismaClient.inventory.findMany({ orderBy: { createdAt: "desc" }, ...WITH_UNIT }),
 		prismaClient.itemGroup.findMany({ select: { id: true, name: true, parentId: true, sortOrder: true } }) as Promise<ItemGroupFlat[]>,
 	]);
 	const paths = pathMap(groups);
@@ -58,7 +59,7 @@ export async function buildItemsTable(f: { q?: string; group?: string }): Promis
 			i.category,
 			i.groupId !== null ? (paths.get(i.groupId) ?? null) : null,
 			i.description,
-			formatQty(i.quantity, i.unit),
+			formatQty(i.quantity, i),
 			isLowStock(i.quantity, i.minQuantity) ? "Low" : null,
 			i.unitPrice,
 			i.supplier,
@@ -135,13 +136,13 @@ export async function buildTransactionsTable(f: { type?: string }): Promise<Expo
 		// one more than we will export, so the caller can tell "too many" without loading everything
 		take: MAX_EXPORT_ROWS_XLSX + 1,
 		include: {
-			inventory: { select: { itemName: true, itemCode: true, unit: true } },
+			inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } },
 			employee: { select: { fullName: true, username: true } },
 		},
 	});
 
 	const rows = txns.map((t) => {
-		const unit = t.inventory?.unit;
+		const unit = t.inventory;
 		const notes: string[] = [];
 		if (t.voidedAt) notes.push(`Voided ${dt(t.voidedAt)} by ${t.voidedByName ?? "—"}${t.voidReason ? ` — ${t.voidReason}` : ""}`);
 		if (t.editedAt && !t.voidedAt) {
@@ -158,7 +159,7 @@ export async function buildTransactionsTable(f: { type?: string }): Promise<Expo
 			dt(t.createdAt),
 			t.inventory?.itemName || "Unknown item",
 			t.inventory?.itemCode ?? null,
-			t.transactionType === "ADJUST" ? "ADJUSTMENT" : t.transactionType,
+			typeLabel(t.transactionType),
 			signedQtyText(t.transactionType, t.quantity, unit) + (t.voidedAt ? " (voided)" : ""),
 			t.employee ? `${t.employee.fullName} (@${t.employee.username})` : (t.recordedByName ?? "-"),
 			notes.join(" | "),
@@ -201,7 +202,7 @@ export async function buildRequestsTable(f: { status: string; range?: string; fr
 				l.technicianName,
 				l.inventory.itemName,
 				l.inventory.itemCode,
-				formatQty(l.quantity, l.inventory.unit),
+				formatQty(l.quantity, l.inventory),
 				l.status,
 				l.approver ? `${l.approver.fullName}${l.approvedAt ? ` (${dt(l.approvedAt)})` : ""}` : null,
 				l.reason,
@@ -248,8 +249,8 @@ export async function buildReturnsTable(f: { status: string; range?: string; fro
 			r.employee.fullName,
 			i.inventory.itemName,
 			i.inventory.itemCode,
-			formatQty(i.quantity, i.inventory.unit),
-			i.quantityReceived !== null ? formatQty(i.quantityReceived, i.inventory.unit) : null,
+			formatQty(i.quantity, i.inventory),
+			i.quantityReceived !== null ? formatQty(i.quantityReceived, i.inventory) : null,
 			RETURN_STATUS_LABEL[r.status as keyof typeof RETURN_STATUS_LABEL] ?? r.status,
 			r.decidedBy ? `${r.decidedBy.fullName}${r.decidedAt ? ` (${dt(r.decidedAt)})` : ""}` : null,
 			r.recordedBy ? `Recorded at the counter by ${r.recordedBy.fullName}` : null,
@@ -329,13 +330,17 @@ export async function buildRestockCostsTable(f: { from?: string; to?: string }):
 		fileBase: "restock-costs",
 		filters: [`Period: ${period}`],
 		summary: [
-			`Total material cost incl. VAT: AED ${aed(report.totalCost)} · Restocks: ${report.rows.length} · Without a recorded cost: ${report.withoutCost}`,
-			report.vat.rows > 0 ? `Net (before VAT): AED ${aed(report.vat.net)} · VAT: AED ${aed(report.vat.vat)} (for the ${report.vat.rows} restocks that have a VAT breakdown)` : "No VAT breakdown recorded in this period",
+			`Total material cost incl. VAT${report.returns.count > 0 ? ", net of returns" : ""}: AED ${aed(report.totalCost)} · Restocks: ${report.restockCount} · Without a recorded cost: ${report.withoutCost}`,
+			...(report.returns.count > 0
+				? [`Purchases AED ${aed(report.totalCost + report.returns.total)} minus ${report.returns.count} return line(s) to suppliers AED ${aed(report.returns.total)} (shown as negative rows)`]
+				: []),
+			report.vat.rows > 0 ? `Net (before VAT): AED ${aed(report.vat.net)} · VAT: AED ${aed(report.vat.vat)} (for the ${report.vat.rows} rows that have a VAT breakdown)` : "No VAT breakdown recorded in this period",
 			...(report.withoutVat.count > 0 ? [`${report.withoutVat.count} older restock(s) (AED ${aed(report.withoutVat.total)}) were recorded before VAT was added: only their total is known.`] : []),
 		],
 		landscape: true,
 		columns: [
 			{ header: "Date", weight: 1.5 },
+			{ header: "Type", weight: 1.3 },
 			{ header: "Item", weight: 3 },
 			{ header: "Item Code", weight: 1.2 },
 			{ header: "Quantity", weight: 1.2, align: "right" },
@@ -349,6 +354,7 @@ export async function buildRestockCostsTable(f: { from?: string; to?: string }):
 		],
 		rows: report.rows.map((r) => [
 			r.date,
+			r.kind === "RETURN" ? `Return to supplier${r.returnNumber ? ` ${r.returnNumber}` : ""}` : "Restock",
 			r.itemName,
 			r.itemCode,
 			formatQty(r.quantity, r.unit),
@@ -360,5 +366,62 @@ export async function buildRestockCostsTable(f: { from?: string; to?: string }):
 			r.recordedBy,
 			r.notes,
 		]),
+	};
+}
+
+// ───────────────────────────── Purchase Returns ─────────────────────────────
+
+export async function buildPurchaseReturnsTable(f: { from?: string; to?: string }): Promise<ExportTable> {
+	const returns = await getPurchaseReturns({ from: f.from, to: f.to });
+	const live = returns.filter((r) => !r.voided);
+	const sum = (list: number[]) => list.reduce((s, n) => s + Math.round(n * 100), 0) / 100;
+	const period = f.from || f.to ? `${f.from || "…"} to ${f.to || "…"}` : "All time";
+
+	// One row per item line; the lines of one return share its number
+	const rows = returns.flatMap((r) =>
+		r.items.map((i) => [
+			r.number,
+			r.returnDate,
+			r.poNumber,
+			r.supplierName,
+			i.itemName,
+			i.itemCode,
+			formatQty(i.quantity, i.unit),
+			i.net,
+			i.vatAmount,
+			i.cost,
+			r.reason,
+			r.hasCreditNote ? "Yes" : "No",
+			`${r.recordedByName} (${r.recordedAt})`,
+			r.voided ? `Voided ${r.voidedBy ?? ""}${r.voidReason ? ` — ${r.voidReason}` : ""}` : null,
+		]),
+	);
+
+	return {
+		title: "Inventory — Purchase Returns",
+		fileBase: "purchase-returns",
+		filters: [`Return date: ${period}`],
+		summary: [
+			`Returns: ${live.length}${returns.length !== live.length ? ` (+ ${returns.length - live.length} voided, not counted)` : ""} · Credited incl. VAT: AED ${aed(sum(live.map((r) => r.total)))}`,
+			live.some((r) => r.vatItems > 0) ? `Net (before VAT): AED ${aed(sum(live.map((r) => r.net)))} · VAT: AED ${aed(sum(live.map((r) => r.vat)))} (lines with a VAT breakdown)` : "No VAT breakdown on these returns",
+		],
+		landscape: true,
+		columns: [
+			{ header: "Return", weight: 1 },
+			{ header: "Return date", weight: 1.1 },
+			{ header: "Order", weight: 1 },
+			{ header: "Supplier", weight: 1.8 },
+			{ header: "Item", weight: 2.6 },
+			{ header: "Item Code", weight: 1.1 },
+			{ header: "Quantity", weight: 1.1, align: "right" },
+			{ header: "Net (AED)", weight: 1.1, align: "right", money: true },
+			{ header: "VAT (AED)", weight: 1, align: "right", money: true },
+			{ header: "Total (AED)", weight: 1.1, align: "right", money: true },
+			{ header: "Reason", weight: 2.2 },
+			{ header: "Credit note", weight: 0.9 },
+			{ header: "Recorded by", weight: 1.8 },
+			{ header: "Voided", weight: 1.8 },
+		],
+		rows,
 	};
 }

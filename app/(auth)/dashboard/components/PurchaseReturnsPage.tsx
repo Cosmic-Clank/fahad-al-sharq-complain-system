@@ -11,6 +11,7 @@ import { currentMonthDubai, daysInMonth, todayYmdDubai } from "@/lib/hr-dates";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { getPurchaseReturns, type PurchaseReturnFilters } from "./purchase-return-actions";
 import { VoidPurchaseReturnButton } from "./PurchaseReturnButtons";
+import InventoryExportButtons from "./InventoryExportButtons";
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -86,6 +87,9 @@ export default async function PurchaseReturnsPage({ filters, role }: { filters: 
 						<Link className='underline text-primary' href={`${base}/purchase-returns`}>
 							All time
 						</Link>
+					</div>
+					<div className='ml-auto'>
+						<InventoryExportButtons request={{ kind: "purchase-returns", from: filters.from || undefined, to: filters.to || undefined }} />
 					</div>
 				</form>
 			</Card>

@@ -9,7 +9,7 @@ import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 import { checkLowStock } from "@/lib/low-stock";
 import { removeBill, signedBillUrls, uploadBill } from "@/lib/inventory-bills";
-import { formatQty, isValidQtyForUnit, QTY_EPSILON } from "@/lib/inventory-units";
+import { CUSTOM_UNIT_SELECT, formatQty, isValidQtyForUnit, QTY_EPSILON, UNIT_SELECT, unitLabel, unitRef, type CustomUnitData, type UnitRef } from "@/lib/inventory-units";
 import { DELIVERY_EDITABLE_STATUSES, poNumber } from "@/lib/purchase-orders";
 import { allocateReturn, purchaseReturnNumber, PURCHASE_RETURN_MESSAGES as M, returnDateField, returnLinesSchema, returnReasonField, returnState, voidReturnReasonField } from "@/lib/purchase-returns";
 import { dubaiDayOf, moveToDubaiDay } from "@/lib/warehouse-edit";
@@ -26,7 +26,9 @@ const DUBAI_OFFSET_MS = 4 * 60 * 60 * 1000;
 
 const round3 = (n: number) => Number(n.toFixed(3));
 const aedText = (n: number) => n.toFixed(2);
-const unitWord = (u: string) => (u === "METERS" ? "m" : "pcs");
+/** A return line's unit: its snapshot, with the custom unit taken from the order line's snapshot (or the item) when it is CUSTOM. */
+const returnItemUnit = (i: { unit: string; purchaseOrderItem: { customUnit: CustomUnitData | null } | null; inventory: { customUnit: CustomUnitData | null } | null }): UnitRef =>
+	unitRef({ unit: i.unit, customUnit: i.purchaseOrderItem?.customUnit ?? i.inventory?.customUnit ?? null });
 
 function requireInventoryAccess() {
 	return requireRole(["ADMIN", "INVENTORY_MANAGER"]);
@@ -55,7 +57,7 @@ export interface ReturnableLine {
 	transactionId: number;
 	itemName: string;
 	itemCode: string | null;
-	unit: string;
+	unit: UnitRef;
 	delivered: number;
 	returned: number;
 	/** delivered − returned */
@@ -94,7 +96,7 @@ export interface PurchaseReturnView {
 	voided: boolean;
 	voidedBy: string | null;
 	voidReason: string | null;
-	items: { itemName: string; itemCode: string | null; unit: string; quantity: number; cost: number; vatRate: number | null; vatAmount: number | null; net: number | null }[];
+	items: { itemName: string; itemCode: string | null; unit: UnitRef; quantity: number; cost: number; vatRate: number | null; vatAmount: number | null; net: number | null }[];
 	/** VAT-inclusive value credited */
 	total: number;
 	/** Net / VAT over the items that have a VAT breakdown */
@@ -104,7 +106,10 @@ export interface PurchaseReturnView {
 }
 
 const RETURN_INCLUDE = {
-	items: { orderBy: { id: "asc" as const } },
+	items: {
+		orderBy: { id: "asc" as const },
+		include: { purchaseOrderItem: { select: { customUnit: { select: CUSTOM_UNIT_SELECT } } }, inventory: { select: { customUnit: { select: CUSTOM_UNIT_SELECT } } } },
+	},
 	purchaseOrder: { select: { id: true, supplier: { select: { name: true } } } },
 };
 
@@ -134,7 +139,7 @@ async function toViews(rows: ReturnRow[]): Promise<PurchaseReturnView[]> {
 			voided: !!r.voidedAt,
 			voidedBy: r.voidedAt ? `${dubaiStamp(r.voidedAt)} by ${r.voidedByName ?? "—"}` : null,
 			voidReason: r.voidReason,
-			items: r.items.map((i, idx) => ({ itemName: i.itemName, itemCode: i.itemCode, unit: i.unit, quantity: i.quantity, cost: i.cost, vatRate: i.vatRate, vatAmount: i.vatAmount, net: parts[idx].net })),
+			items: r.items.map((i, idx) => ({ itemName: i.itemName, itemCode: i.itemCode, unit: returnItemUnit(i), quantity: i.quantity, cost: i.cost, vatRate: i.vatRate, vatAmount: i.vatAmount, net: parts[idx].net })),
 			total: t.total,
 			net: t.vat.net,
 			vat: t.vat.vat,
@@ -167,7 +172,7 @@ export async function getPurchaseOrderReturnData(poId: number): Promise<{ return
 		prismaClient.inventoryTransaction.findMany({
 			where: { purchaseOrderId: poId, transactionType: "ADD", voidedAt: null },
 			orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-			select: { id: true, quantity: true, cost: true, vatRate: true, vatAmount: true, billPath: true, createdAt: true, inventory: { select: { itemName: true, itemCode: true, unit: true, quantity: true } } },
+			select: { id: true, quantity: true, cost: true, vatRate: true, vatAmount: true, billPath: true, createdAt: true, inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT, quantity: true } } },
 		}),
 	]);
 
@@ -195,7 +200,7 @@ export async function getPurchaseOrderReturnData(poId: number): Promise<{ return
 			transactionId: a.id,
 			itemName: a.inventory.itemName,
 			itemCode: a.inventory.itemCode,
-			unit: a.inventory.unit,
+			unit: unitRef(a.inventory),
 			delivered: a.quantity,
 			returned,
 			remaining: remaining < QTY_EPSILON ? 0 : remaining,
@@ -266,7 +271,7 @@ export async function createPurchaseReturn(formData: FormData): Promise<Result> 
 			const ids = lines.map((l) => l.transactionId);
 			const rows = await tx.inventoryTransaction.findMany({
 				where: { id: { in: ids }, purchaseOrderId: poId, transactionType: "ADD", voidedAt: null },
-				select: { id: true, inventoryId: true, quantity: true, cost: true, vatRate: true, vatAmount: true, createdAt: true, inventory: { select: { itemName: true, itemCode: true, unit: true } } },
+				select: { id: true, inventoryId: true, quantity: true, cost: true, vatRate: true, vatAmount: true, createdAt: true, inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } } },
 			});
 			if (rows.length !== ids.length) throw new ReturnError(M.lineMissing);
 			const byId = new Map(rows.map((r) => [r.id, r]));
@@ -287,7 +292,7 @@ export async function createPurchaseReturn(formData: FormData): Promise<Result> 
 			}[] = [];
 			for (const l of lines) {
 				const row = byId.get(l.transactionId)!;
-				const unit = row.inventory.unit;
+				const unit = row.inventory;
 				const quantity = round3(l.quantity);
 				if (!isValidQtyForUnit(quantity, unit)) throw new ReturnError(M.quantityWhole);
 				if (date.data < dubaiDayOf(row.createdAt)) throw new ReturnError(M.dateBeforeDelivery);
@@ -306,7 +311,7 @@ export async function createPurchaseReturn(formData: FormData): Promise<Result> 
 
 			// Stock out (conditional, so a concurrent request or usage can't push it below zero), and the order line's returned quantity
 			for (const p of planned) {
-				const unit = p.row.inventory.unit;
+				const unit = p.row.inventory;
 				const took = await tx.inventory.updateMany({ where: { id: p.row.inventoryId, quantity: { gte: p.quantity - QTY_EPSILON } }, data: { quantity: { decrement: p.quantity } } });
 				if (took.count === 0) {
 					const current = await tx.inventory.findUnique({ where: { id: p.row.inventoryId }, select: { quantity: true } });
@@ -369,7 +374,7 @@ export async function createPurchaseReturn(formData: FormData): Promise<Result> 
 			entityType: "PurchaseReturn",
 			entityId: outcome.id,
 			details: `${actor.name} returned goods to "${order.supplier.name}" on ${number} (${purchaseReturnNumber(outcome.id)}, dated ${date.data}), ${aedText(total)} AED incl. VAT: ${outcome.planned
-				.map((p) => `${p.row.inventory.itemName} ${round3(p.quantity)} ${unitWord(p.row.inventory.unit)} (${aedText(p.gross)} AED${p.vat !== null ? `, VAT ${p.vatRate}% = ${aedText(p.vat)}` : ""})`)
+				.map((p) => `${p.row.inventory.itemName} ${round3(p.quantity)} ${unitLabel(p.row.inventory)} (${aedText(p.gross)} AED${p.vat !== null ? `, VAT ${p.vatRate}% = ${aedText(p.vat)}` : ""})`)
 				.join(", ")}${outcome.state === "ALL" ? " — the whole order is back with the supplier" : ""}. Reason: ${reason.data}`,
 		});
 		await checkLowStock([...new Set(outcome.planned.map((p) => p.row.inventoryId))]);
@@ -404,7 +409,7 @@ export async function voidPurchaseReturn(input: { id: number; reason: string }):
 			const claimed = await tx.purchaseReturn.updateMany({ where: { id: input.id, voidedAt: null }, data: { voidedAt: now, voidedByName: actor.name, voidReason: reason.data } });
 			if (claimed.count === 0) throw new ReturnError(M.alreadyVoided);
 
-			const items = await tx.purchaseReturnItem.findMany({ where: { returnId: input.id } });
+			const items = await tx.purchaseReturnItem.findMany({ where: { returnId: input.id }, include: RETURN_INCLUDE.items.include });
 			for (const i of items) {
 				if (i.inventoryId !== null) await tx.inventory.update({ where: { id: i.inventoryId }, data: { quantity: { increment: i.quantity } } });
 				if (i.purchaseOrderItemId !== null) {
@@ -421,7 +426,7 @@ export async function voidPurchaseReturn(input: { id: number; reason: string }):
 			action: "PURCHASE_RETURN_VOID",
 			entityType: "PurchaseReturn",
 			entityId: input.id,
-			details: `${actor.name} voided ${purchaseReturnNumber(input.id)} on ${poNumber(head.purchaseOrderId)}; stock put back: ${outcome.items.map((i) => `${i.itemName} ${round3(i.quantity)} ${unitWord(i.unit)}`).join(", ")}. Reason: ${reason.data}`,
+			details: `${actor.name} voided ${purchaseReturnNumber(input.id)} on ${poNumber(head.purchaseOrderId)}; stock put back: ${outcome.items.map((i) => `${i.itemName} ${round3(i.quantity)} ${unitLabel(returnItemUnit(i))}`).join(", ")}. Reason: ${reason.data}`,
 		});
 		await checkLowStock([...new Set(outcome.items.map((i) => i.inventoryId).filter((v): v is number => v !== null))]);
 		revalidateReturns();

@@ -146,7 +146,7 @@ async function loadRestocks(filters: RestockCostFilters, withBillLinks: boolean,
 						purchaseReturnId: true,
 						purchaseOrder: { select: { supplier: { select: { name: true } } } },
 						purchaseReturn: { select: { reason: true, creditNotePath: true } },
-						inventory: { select: { itemName: true, itemCode: true, unit: true } },
+						inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } },
 					},
 				});
 
@@ -165,7 +165,7 @@ async function loadRestocks(filters: RestockCostFilters, withBillLinks: boolean,
 			itemName: t.inventory.itemName,
 			itemCode: t.inventory.itemCode,
 			quantity: 0 - t.quantity, // (0 - x, so a zero VAT doesn't print as -0.00)
-			unit: t.inventory.unit,
+			unit: unitRef(t.inventory),
 			cost: 0 - gross,
 			vatRate: t.vatRate,
 			vatAmount: t.vatAmount !== null ? 0 - t.vatAmount : null,

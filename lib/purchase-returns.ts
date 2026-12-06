@@ -35,7 +35,7 @@ export const PURCHASE_RETURN_MESSAGES = {
 	linesInvalid: "The items to return are not valid. Reload the page and try again.",
 	duplicateLine: "Each delivery line can only appear once on a return.",
 	quantityInvalid: "The quantity to return must be more than 0.",
-	quantityWhole: "Quantity must be a whole number for items counted in pieces.",
+	quantityWhole: "Quantity must be a whole number for this unit.",
 	lineMissing: "One of the delivery lines was changed or voided meanwhile. Reload the page and try again.",
 	itemDeleted: "This item was deleted from inventory, so it can't be returned.",
 	reasonRequired: "Please give the reason for the return.",

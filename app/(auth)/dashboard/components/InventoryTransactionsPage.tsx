@@ -4,12 +4,12 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Package } from "lucide-react";
-import { formatQty, UNIT_SELECT, type UnitRef } from "@/lib/inventory-units";
+import { formatQty, UNIT_SELECT } from "@/lib/inventory-units";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { formatYmd } from "@/lib/stock-adjustment";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { signedQtyText, TYPE_FILTERS } from "@/lib/inventory-transactions";
+import { signedQtyText, typeLabel, TYPE_FILTERS } from "@/lib/inventory-transactions";
 import InventoryExportButtons from "./InventoryExportButtons";
 
 /** Inventory transaction history (shared by the admin and inventory-manager dashboards). */
@@ -105,7 +105,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 										) : null}
 									</TableCell>
 									<TableCell>
-										<Badge variant={getTypeBadgeVariant(txn.transactionType)}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType === "PURCHASE_RETURN" ? "SUPPLIER RETURN" : txn.transactionType}</Badge>
+										<Badge variant={getTypeBadgeVariant(txn.transactionType)}>{typeLabel(txn.transactionType)}</Badge>
 									</TableCell>
 									<TableCell className={txn.voidedAt ? "font-medium line-through text-gray-400" : "font-medium"}>
 										{signedQtyText(txn.transactionType, txn.quantity, txn.inventory)}

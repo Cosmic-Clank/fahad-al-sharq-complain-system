@@ -31,7 +31,7 @@ const range = z.object({
 	to: ymd.optional(),
 });
 
-export const TRANSACTION_TYPES = ["ADD", "REMOVE", "REQUEST", "ADJUST", "RETURN"] as const;
+export const TRANSACTION_TYPES = ["ADD", "REMOVE", "REQUEST", "ADJUST", "RETURN", "PURCHASE_RETURN"] as const;
 
 const format = z.enum(["xlsx", "pdf"]);
 
@@ -48,6 +48,7 @@ export const inventoryExportSchema = z.discriminatedUnion("kind", [
 		supplier: z.number().int().positive().optional(),
 	}),
 	z.object({ kind: z.literal("restock-costs"), format, from: ymd.optional(), to: ymd.optional() }),
+	z.object({ kind: z.literal("purchase-returns"), format, from: ymd.optional(), to: ymd.optional() }),
 ]);
 
 export type InventoryExportInput = z.input<typeof inventoryExportSchema>;

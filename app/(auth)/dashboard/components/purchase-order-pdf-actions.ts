@@ -151,7 +151,7 @@ export async function exportPurchaseOrderPdf(id: number): Promise<PdfResult> {
 		if (item.quantityReturned > 0) {
 			// goods that were delivered and then sent back to the supplier (purchase returns)
 			y -= 11;
-			text(fit(`Returned to supplier: ${formatQty(item.quantityReturned, item.unit)} of ${formatQty(item.quantityReceived, item.unit)} received`, font, 7.5, itemWidth), cols.item, 7.5, { color: rgb(0.76, 0.25, 0.05) });
+			text(fit(`Returned to supplier: ${pdfQty(item.quantityReturned, item)} of ${pdfQty(item.quantityReceived, item)} received`, font, 7.5, itemWidth), cols.item, 7.5, { color: rgb(0.76, 0.25, 0.05) });
 		}
 		page.drawLine({ start: { x: M, y: y - 6 }, end: { x: A4W - M, y: y - 6 }, thickness: 0.5, color: line });
 	});

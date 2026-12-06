@@ -308,7 +308,7 @@ INVENTORY_MANAGER, "Purchase Returns" in both sidebars):
 - `createPurchaseReturn` (ADMIN / INVENTORY_MANAGER; FormData `purchaseOrderId`, `lines` JSON `[{transactionId, quantity}]`, `returnDate`, `reason`,
   optional `creditNote` file, same limits as bills): one interactive transaction (`maxWait 5000, timeout 15000`) that first locks the order row with a
   conditional `updateMany` on status (the same lock receiving / delivery corrections / PO edits use, so they serialize), re-reads the delivery rows
-  (live ADD rows of this order), refuses more than `delivered − already returned` (live returns only), whole numbers for PIECES, a date before the
+  (live ADD rows of this order), refuses more than `delivered − already returned` (live returns only), whole numbers unless the item's unit allows decimals (`isValidQtyForUnit` with the item row), a date before the
   delivery, then a conditional `inventory.updateMany` (`quantity >= q − QTY_EPSILON`) per line — short stock rolls the whole return back and names the item.
   Three concurrent returns of the same line: one wins. Afterwards `logActivity` (`PURCHASE_RETURN_CREATE`) and `checkLowStock`.
 - **Value is never taken from the browser**: `allocateReturn` shares the delivery row's *remaining* VAT-inclusive cost by the remaining quantity (BigInt
@@ -349,8 +349,11 @@ One shared path for "this list as a file" (`Download PDF` / `Download Excel` nex
 - Limits: Excel ≤ 20,000 rows, PDF ≤ 5,000 rows (a 5,000-row PDF takes ~15 s to build and is ~1.2 MB); over the limit the user gets a
   message ("use Excel / narrow the filters"). Nothing is streamed — the file comes back in the action response (Vercel's 4.5 MB limit is
   far above these sizes).
-- Covered: All Items, Low Stock (low tab), Transactions (type filter), Requests, Returns, Purchase Orders (status + supplier), Restock Costs
-  PDF (its Excel is the older `exportRestockCostsXlsx`). Usage report already had both. Not covered: Suppliers, "Set minimums" tab, item groups.
+- Covered: All Items, Low Stock (low tab), Transactions (type filter, incl. Return and Supplier return), Requests, Returns, Purchase Orders
+  (status + supplier), Purchase Returns (return-date range; one row per returned line, voided ones marked and left out of the totals),
+  Restock Costs PDF (its Excel is the older `exportRestockCostsXlsx`; the PDF has a Type column, return rows are negative like on the page).
+  Transaction type names/signs for the page, the item history and the exports come from `lib/inventory-transactions.ts`
+  (`TYPE_FILTERS`, `typeLabel`, `signedQtyText`). Usage report already had both. Not covered: Suppliers, "Set minimums" tab, item groups.
 
 ## HR
 

@@ -1,5 +1,5 @@
 // Field rules for creating / editing an inventory item. Every field is
-// mandatory (client request) — shared by AddInventoryForm and the server
+// mandatory (client request) except the minimum stock level — shared by AddInventoryForm and the server
 // actions so the browser and the server can never disagree.
 import { z } from "zod";
 import { isValidQtyForUnit } from "./inventory-units";
@@ -10,7 +10,23 @@ export const INVENTORY_ITEM_MESSAGES = {
 	photoRequired: "An item photo is required.",
 	unitPriceRequired: "Unit price is required",
 	unitPricePositive: "Unit price must be greater than 0",
+	minQuantityInvalid: "Minimum stock level must be 0 or more",
+	minQuantityWhole: "Minimum stock level must be a whole number for items counted in pieces",
 };
+
+/** Largest minimum stock level accepted (guards against typos like 10000000). */
+export const MAX_MIN_QUANTITY = 1_000_000;
+
+/** Optional minimum stock level: blank = no low-stock alert. */
+export const minQuantityField = z.preprocess(
+	(v) => (v === "" || v === null || v === undefined ? undefined : v),
+	z.coerce
+		.number({ invalid_type_error: INVENTORY_ITEM_MESSAGES.minQuantityInvalid })
+		.finite({ message: INVENTORY_ITEM_MESSAGES.minQuantityInvalid })
+		.min(0, { message: INVENTORY_ITEM_MESSAGES.minQuantityInvalid })
+		.max(MAX_MIN_QUANTITY, { message: INVENTORY_ITEM_MESSAGES.minQuantityInvalid })
+		.optional()
+);
 
 export const inventoryItemFields = {
 	itemName: z.string({ required_error: "Item name is required" }).trim().min(2, { message: "Item name must be at least 2 characters long" }).max(100, { message: "Item name must be at most 100 characters long" }),
@@ -30,11 +46,15 @@ export const inventoryItemFields = {
 	supplier: requiredText("Supplier is required"),
 	location: requiredText("Location is required"),
 	division: z.enum(["DUBAI", "SHARJAH"], { required_error: "Division is required" }),
+	minQuantity: minQuantityField,
 };
 
-export const pieceQuantityCheck = (data: { unit: string; quantity: number }, ctx: z.RefinementCtx) => {
+export const pieceQuantityCheck = (data: { unit: string; quantity: number; minQuantity?: number }, ctx: z.RefinementCtx) => {
 	if (!isValidQtyForUnit(data.quantity, data.unit)) {
 		ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quantity"], message: "Quantity must be a whole number for items counted in pieces" });
+	}
+	if (data.minQuantity !== undefined && !isValidQtyForUnit(data.minQuantity, data.unit)) {
+		ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["minQuantity"], message: INVENTORY_ITEM_MESSAGES.minQuantityWhole });
 	}
 };
 

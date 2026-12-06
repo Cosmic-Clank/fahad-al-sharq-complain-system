@@ -41,6 +41,7 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 		description: item.description || "",
 		quantity: item.quantity,
 		unit: item.unit,
+		minQuantity: item.minQuantity,
 		unitPrice: item.unitPrice || null,
 		supplier: item.supplier || "",
 		location: item.location || "",

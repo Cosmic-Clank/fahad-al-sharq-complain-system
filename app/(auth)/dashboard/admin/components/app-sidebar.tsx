@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote, ClipboardList, Truck } from "lucide-react";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { lowStockCount } from "@/lib/low-stock";
+import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote, ClipboardList, Truck, PackageMinus } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -82,6 +83,12 @@ const inventoryItems = [
 		icon: Package,
 	},
 	{
+		title: "Low Stock",
+		url: "/dashboard/admin/inventory/low-stock",
+		icon: PackageMinus,
+		lowStockBadge: true,
+	},
+	{
 		title: "Transactions",
 		url: "/dashboard/admin/inventory/transactions",
 		icon: List,
@@ -146,7 +153,9 @@ const hrItems = [
 	},
 ];
 
-export function AppSidebar() {
+export async function AppSidebar() {
+	// Items at/below their minimum stock level — red badge on "Low Stock"
+	const lowCount = await lowStockCount();
 	return (
 		<Sidebar variant='inset' collapsible='icon'>
 			<SidebarHeader>
@@ -225,6 +234,14 @@ export function AppSidebar() {
 											<span>{item.title}</span>
 										</a>
 									</SidebarMenuButton>
+									{"lowStockBadge" in item && lowCount > 0 && (
+										<SidebarMenuBadge
+											className='bg-red-600 text-white peer-hover/menu-button:text-white peer-data-[active=true]/menu-button:text-white'
+											translate='no'
+											title={`${lowCount} item(s) at or below minimum`}>
+											{lowCount}
+										</SidebarMenuBadge>
+									)}
 								</SidebarMenuItem>
 							))}
 						</SidebarMenu>

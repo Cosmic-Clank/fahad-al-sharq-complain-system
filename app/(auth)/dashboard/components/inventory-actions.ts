@@ -13,6 +13,7 @@ import { getActor, requireRole } from "@/lib/authz";
 import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
 import { removeBill, uploadBill } from "@/lib/inventory-bills";
 import { round2 } from "@/lib/hr-payroll";
+import { checkLowStock } from "@/lib/low-stock";
 
 /** Uploads the item photo to the inventory-images bucket and returns its public URL. */
 async function uploadInventoryImage(file: File): Promise<{ url: string } | { error: string }> {
@@ -58,6 +59,7 @@ export async function createInventoryItem(formData: FormData) {
 			supplier: formData.get("supplier"),
 			location: formData.get("location"),
 			division: formData.get("division"),
+			minQuantity: formData.get("minQuantity"),
 		};
 
 		// Validate data
@@ -88,6 +90,7 @@ export async function createInventoryItem(formData: FormData) {
 				location: validatedData.location,
 				imageUrl: imageUrl,
 				division: validatedData.division,
+				minQuantity: validatedData.minQuantity ?? null,
 				// created together with the item, so stock never exists without its ADD record
 				transactions: {
 					create: { quantity: validatedData.quantity, transactionType: "ADD", notes: "Initial inventory addition" },
@@ -101,8 +104,9 @@ export async function createInventoryItem(formData: FormData) {
 			action: "INVENTORY_CREATE",
 			entityType: "Inventory",
 			entityId: inventoryItem.id,
-			details: `${actor?.name ?? "Someone"} created inventory item "${validatedData.itemName}" (${validatedData.quantity} ${unitLabel(validatedData.unit)})`,
+			details: `${actor?.name ?? "Someone"} created inventory item "${validatedData.itemName}" (${validatedData.quantity} ${unitLabel(validatedData.unit)}${validatedData.minQuantity !== undefined ? `, minimum ${validatedData.minQuantity}` : ""})`,
 		});
+		await checkLowStock(inventoryItem.id);
 
 		// Revalidate relevant paths
 		revalidatePath("/dashboard/inventory_manager");
@@ -154,10 +158,13 @@ export async function updateInventoryItem(formData: FormData) {
 			supplier: formData.get("supplier"),
 			location: formData.get("location"),
 			division: formData.get("division"),
+			minQuantity: formData.get("minQuantity"),
 		};
 
 		// Validate data
 		const validatedData = serverInventoryUpdateSchema.parse(rawData);
+		// Only touch the minimum when the form sent the field (blank = remove it)
+		const setsMinimum = formData.has("minQuantity");
 		const itemId = Number(validatedData.id);
 
 		// Get the current inventory item to check quantity change
@@ -207,6 +214,7 @@ export async function updateInventoryItem(formData: FormData) {
 			location: validatedData.location,
 			imageUrl,
 			division: validatedData.division,
+			...(setsMinimum ? { minQuantity: validatedData.minQuantity ?? null } : {}),
 		};
 
 		const toPieces = validatedData.unit === "PIECES" && currentItem.unit !== "PIECES";
@@ -250,14 +258,19 @@ export async function updateInventoryItem(formData: FormData) {
 			return { success: false, message: "The stock changed since you opened this item. Reload the page and try again." };
 		}
 
+		const newMin = validatedData.minQuantity ?? null;
+		const minChanged = setsMinimum && (newMin === null ? currentItem.minQuantity !== null : currentItem.minQuantity === null || Math.abs(currentItem.minQuantity - newMin) > QTY_EPSILON);
+		const minNote = minChanged ? (newMin === null ? " (minimum removed)" : ` (minimum ${newMin})`) : "";
 		const actor = await getActor();
 		await logActivity({
 			actorId: actor?.id,
 			action: "INVENTORY_UPDATE",
 			entityType: "Inventory",
 			entityId: itemId,
-			details: `${actor?.name ?? "Someone"} updated inventory item "${validatedData.itemName}"${quantityDiff !== 0 ? ` (quantity ${quantityDiff > 0 ? "+" : ""}${quantityDiff})` : ""}`,
+			details: `${actor?.name ?? "Someone"} updated inventory item "${validatedData.itemName}"${quantityDiff !== 0 ? ` (quantity ${quantityDiff > 0 ? "+" : ""}${quantityDiff})` : ""}${minNote}`,
 		});
+
+		await checkLowStock(itemId);
 
 		// Revalidate relevant paths
 		revalidatePath("/dashboard/inventory_manager");
@@ -381,6 +394,7 @@ export async function restockInventoryItem(formData: FormData) {
 			entityId: itemId,
 			details: `${actor.name} restocked "${item.itemName}" by ${validatedData.quantityToAdd} ${unitLabel(item.unit)} for ${cost} AED (new total ${newQuantity})`,
 		});
+		await checkLowStock(itemId);
 
 		// Revalidate paths
 		revalidatePath("/dashboard/inventory_manager");

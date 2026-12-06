@@ -43,6 +43,7 @@ function AddInventoryForm({ role = "inventory_manager" }: { role?: string }) {
 			supplier: "",
 			location: "",
 			division: "DUBAI",
+			minQuantity: undefined,
 		},
 	});
 
@@ -89,6 +90,7 @@ function AddInventoryForm({ role = "inventory_manager" }: { role?: string }) {
 		formData.append("supplier", values.supplier || "");
 		formData.append("location", values.location || "");
 		formData.append("division", values.division);
+		formData.append("minQuantity", values.minQuantity === undefined || values.minQuantity === null ? "" : String(values.minQuantity));
 
 		images.forEach((file) => {
 			formData.append("images", file);
@@ -215,6 +217,22 @@ function AddInventoryForm({ role = "inventory_manager" }: { role?: string }) {
 							<FormControl>
 								<Input type='number' step={qtyStep(form.watch("unit"))} placeholder='Enter quantity' {...field} value={(field.value as string | number | undefined) ?? ""} disabled={isSubmitting} />
 							</FormControl>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+
+				{/* Minimum stock level (optional) */}
+				<FormField
+					control={form.control}
+					name='minQuantity'
+					render={({ field }) => (
+						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
+							<FormLabel>Minimum stock level</FormLabel>
+							<FormControl>
+								<Input type='number' min='0' step={qtyStep(form.watch("unit"))} placeholder='Optional — e.g. 5' {...field} value={(field.value as string | number | undefined) ?? ""} disabled={isSubmitting} />
+							</FormControl>
+							<p className='text-xs text-gray-500'>You get a notification when the quantity reaches or falls below this. Leave blank for no alert.</p>
 							<FormMessage />
 						</FormItem>
 					)}

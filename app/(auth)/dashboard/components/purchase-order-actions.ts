@@ -9,6 +9,7 @@ import { round2 } from "@/lib/hr-payroll";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import { isValidQtyForUnit, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
 import { BILL_MESSAGES } from "@/lib/inventory-bill-rules";
+import { checkLowStock } from "@/lib/low-stock";
 import { removeBill, signedBillUrls, uploadBill } from "@/lib/inventory-bills";
 import {
 	MAX_PO_LINE_COST,
@@ -693,6 +694,7 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 				.map((r) => `${r.itemName} ${r.quantity} ${unitLabel(r.unit)}`)
 				.join(", ")}${outcome.complete ? " (order complete)" : ""}`,
 		});
+		await checkLowStock(outcome.received.map((r) => r.inventoryId));
 		revalidatePurchaseOrders(true);
 		return { success: true, message: outcome.complete ? PO_MESSAGES.receivedAll : PO_MESSAGES.received };
 	} catch (error) {

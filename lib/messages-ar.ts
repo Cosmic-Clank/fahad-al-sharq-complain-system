@@ -354,6 +354,14 @@ const MESSAGES_AR: Record<string, string> = {
 	"Only draft orders can be deleted.": "يمكن حذف المسودات فقط.",
 	"Draft deleted.": "تم حذف المسودة.",
 
+	// ── Inventory: minimum stock levels (lib/low-stock-shared.ts, lib/inventory-item-schema.ts) ──
+	"Minimum stock level saved.": "تم حفظ الحد الأدنى للمخزون.",
+	"Minimum stock level removed.": "تمت إزالة الحد الأدنى للمخزون.",
+	"Failed to save the minimum stock level. Please try again.": "تعذر حفظ الحد الأدنى للمخزون. يرجى المحاولة مرة أخرى.",
+	"Select at least one item to order.": "اختر صنفاً واحداً على الأقل لطلبه.",
+	"Minimum stock level must be 0 or more": "يجب أن يكون الحد الأدنى للمخزون 0 أو أكثر",
+	"Minimum stock level must be a whole number for items counted in pieces": "يجب أن يكون الحد الأدنى للمخزون عدداً صحيحاً للأصناف المعدودة بالقطعة",
+
 	// ── Notifications (lib/notification-types.ts NOTIFICATION_MESSAGES) ──
 	"All notifications marked as read.": "تم تحديد جميع الإشعارات كمقروءة.",
 

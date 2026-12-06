@@ -1,7 +1,11 @@
 import React from "react";
+import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 import CustomInventoryDataTable from "./inventory-data-table";
 import prismaClient from "@/lib/prisma";
 import { dubaiDateString } from "@/lib/dubai-time";
+import { inventoryBasePath } from "@/lib/inventory-paths";
+import { isLowStock } from "@/lib/low-stock-shared";
 
 async function InventoryTable({ role = "inventory_manager" }: { role?: string }) {
 	const data = await prismaClient.inventory.findMany({
@@ -18,6 +22,8 @@ async function InventoryTable({ role = "inventory_manager" }: { role?: string })
 		description: item.description || "-",
 		quantity: item.quantity,
 		unit: item.unit,
+		minQuantity: item.minQuantity,
+		low: isLowStock(item.quantity, item.minQuantity),
 		unitPrice: item.unitPrice ? `AED ${item.unitPrice.toFixed(2)}` : "-",
 		supplier: item.supplier || "-",
 		location: item.location || "-",
@@ -27,7 +33,26 @@ async function InventoryTable({ role = "inventory_manager" }: { role?: string })
 		updatedAt: dubaiDateString(item.updatedAt),
 	}));
 
-	return <CustomInventoryDataTable data={formattedData} role={role} />;
+	const lowCount = formattedData.filter((i) => i.low).length;
+
+	return (
+		<>
+			{lowCount > 0 && (
+				<div className='mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900'>
+					<span className='flex items-center gap-2 text-sm'>
+						<AlertTriangle className='h-4 w-4 shrink-0' />
+						<span>
+							<span translate='no'>{lowCount}</span> item(s) at or below their minimum stock level.
+						</span>
+					</span>
+					<Link href={`${inventoryBasePath(role)}/low-stock`} className='text-sm font-medium underline'>
+						View low stock
+					</Link>
+				</div>
+			)}
+			<CustomInventoryDataTable data={formattedData} role={role} />
+		</>
+	);
 }
 
 export default InventoryTable;

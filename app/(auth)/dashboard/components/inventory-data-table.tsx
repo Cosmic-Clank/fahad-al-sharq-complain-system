@@ -17,6 +17,10 @@ type InventoryRowData = {
 	description: string;
 	quantity: number;
 	unit: string;
+	/** null = no minimum stock level set */
+	minQuantity: number | null;
+	/** At or below the minimum */
+	low: boolean;
 	unitPrice: string;
 	supplier: string;
 	location: string;
@@ -64,7 +68,22 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 			},
 			sortable: true,
 		},
-		{ name: "Quantity", selector: (row: InventoryRowData) => row.quantity, format: (row: InventoryRowData) => formatQty(row.quantity, row.unit), sortable: true },
+		{
+			name: "Quantity",
+			selector: (row: InventoryRowData) => row.quantity,
+			// data-tag keeps the row clickable through this custom cell
+			cell: (row: InventoryRowData) => (
+				<div data-tag='allowRowEvents' className={row.low ? "font-semibold text-amber-700" : undefined} title={row.minQuantity !== null ? `Minimum: ${formatQty(row.minQuantity, row.unit)}` : undefined}>
+					{formatQty(row.quantity, row.unit)}
+					{row.low && (
+						<span data-tag='allowRowEvents' className='ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800'>
+							Low
+						</span>
+					)}
+				</div>
+			),
+			sortable: true,
+		},
 		{ name: "Unit Price", selector: (row: InventoryRowData) => row.unitPrice, sortable: true },
 		{ name: "Supplier", selector: (row: InventoryRowData) => row.supplier, sortable: true },
 		{ name: "Location", selector: (row: InventoryRowData) => row.location, sortable: true },

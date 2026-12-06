@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { logActivity } from "@/lib/activity-log";
 import { requireRole } from "@/lib/authz";
 import { QTY_EPSILON } from "@/lib/inventory-units";
+import { checkLowStock } from "@/lib/low-stock";
 
 const APPROVER_ROLES = ["ADMIN", "INVENTORY_MANAGER"] as const;
 
@@ -99,6 +100,7 @@ export async function approveInventoryRequest(requestId: number, _approverId?: n
 			entityId: requestId,
 			details: `${actor.name} approved request #${requestId}: ${request.quantity} of "${request.inventory.itemName}" for ${request.employee.fullName}`,
 		});
+		await checkLowStock(request.inventoryId);
 		revalidateRequests();
 		return { success: true, message: "Inventory request approved." };
 	} catch (error) {

@@ -5,16 +5,28 @@ import { inventoryBasePath } from "@/lib/inventory-paths";
 import { canEditPurchaseOrder } from "@/lib/purchase-orders";
 import { getPurchaseOrderDetail, getPurchaseOrderItemOptions } from "./purchase-order-actions";
 import { getSupplierOptions } from "./supplier-actions";
+import { getReorderLines } from "./low-stock-actions";
 import PurchaseOrderForm from "./PurchaseOrderForm";
 
-/** Loads what the order form needs. With `id`, edits that order; otherwise a new one (optionally for `supplierId`). */
-export default async function PurchaseOrderFormPage({ role, id, supplierId }: { role: "admin" | "inventory_manager"; id?: number; supplierId?: number }) {
+/** `?items=1,2` (from the Low Stock page) → item ids. */
+export function parseItemIds(value: string | undefined): number[] {
+	return (value ?? "")
+		.split(",")
+		.map((s) => Number(s))
+		.filter((n) => Number.isInteger(n) && n > 0);
+}
+
+/**
+ * Loads what the order form needs. With `id`, edits that order; otherwise a new one
+ * (optionally for `supplierId`, and pre-filled with reorder lines for `itemIds`).
+ */
+export default async function PurchaseOrderFormPage({ role, id, supplierId, itemIds }: { role: "admin" | "inventory_manager"; id?: number; supplierId?: number; itemIds?: number[] }) {
 	const base = `${inventoryBasePath(role)}/purchase-orders`;
 
 	if (id === undefined) {
-		const [suppliers, items] = await Promise.all([getSupplierOptions(), getPurchaseOrderItemOptions()]);
+		const [suppliers, items, lines] = await Promise.all([getSupplierOptions(), getPurchaseOrderItemOptions(), itemIds?.length ? getReorderLines(itemIds) : Promise.resolve([])]);
 		const preset = supplierId && suppliers.some((s) => s.id === supplierId) ? String(supplierId) : "";
-		return <PurchaseOrderForm role={role} suppliers={suppliers} items={items} initial={{ supplierId: preset, expectedDate: "", notes: "", lines: [] }} />;
+		return <PurchaseOrderForm role={role} suppliers={suppliers} items={items} initial={{ supplierId: preset, expectedDate: "", notes: "", lines }} />;
 	}
 
 	const po = await getPurchaseOrderDetail(id);

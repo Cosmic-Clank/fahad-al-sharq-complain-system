@@ -14,7 +14,7 @@ _Last updated: 2026-12-06_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261206150000_add_notifications`.
+  `20261206180000_add_inventory_min_quantity`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -23,9 +23,21 @@ _Last updated: 2026-12-06_
 
 ## Recently shipped (newest first)
 
+- 2026-12-06 — **Minimum stock levels** (admin + inventory manager): optional
+  minimum per item (new-item form, edit dialog, bulk "Set minimums" tab); at or below
+  it, admins and inventory managers get one LOW_STOCK notification (not repeated
+  until stock goes back above). **Low Stock** page with on-order quantities and
+  "Create purchase order" pre-filled with suggested quantities; red count badge in
+  both inventory sidebars, banner + "Low" marker on All Items. No real item has a
+  minimum yet — the client needs to fill them in. Tested as admin with a temporary
+  item/supplier/PO (since deleted): set minimum, drop to it → 1 notification per
+  recipient with role links, second drop → none, PO delivery above → resolved, drop
+  again → new one; page, badge, banner, PO pre-fill, clearing the minimum. Request
+  approval and the restock form call the same check but weren't exercised; the
+  inventory-manager page was only checked to refuse an admin.
 - 2026-12-06 — **Notifications** (all roles): bell in the header + Notifications
-  page; `notify()` sends to roles/users, one row per recipient. No feature sends any
-  yet — low stock is the first planned. Tested as admin with temporary notifications
+  page; `notify()` sends to roles/users, one row per recipient. Low stock is the
+  first sender. Tested as admin with temporary notifications
   (since deleted): targeting, dedupe/resolve, off-site link dropped, click → read +
   open, filters, mark all read (another user's stayed unread).
 - 2026-12-06 — **Purchase orders + suppliers** (admin and inventory manager):
@@ -60,6 +72,11 @@ _Last updated: 2026-12-06_
 - `reportActions.ts` is one ~143 KB file with embedded assets.
 - `README.md` is still the create-next-app template.
 - No automated tests.
+- React hydration warning on pages with react-data-table pagination (All Items,
+  …): its pagination renders differently on the server (no window width). Harmless,
+  the table re-renders on the client.
+- Notification titles/messages are stored in English and not run through
+  `translateMessage` (only the Google-Translate toggle translates them).
 
 ## Open questions / waiting on the client
 
@@ -67,7 +84,7 @@ _Last updated: 2026-12-06_
 
 ## Next up
 
-- Inventory request #2: minimum stock level per item → low-stock notifications
-  (admin + inventory manager) via `notify()`, Low Stock page, reorder via PO.
-- Then: decide which existing events should also notify (new inventory request,
+- Client fills in minimum levels (Low Stock → Set minimums).
+- Next inventory request from the client's list (#3 onward).
+- Decide which existing events should also notify (new inventory request,
   leave requests, request approved/rejected, …).

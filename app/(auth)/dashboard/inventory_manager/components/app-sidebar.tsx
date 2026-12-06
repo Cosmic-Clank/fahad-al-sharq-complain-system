@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { Package, Plus, ArrowUpCircle, Users, List, Building, Receipt, ClipboardList, Truck } from "lucide-react";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { lowStockCount } from "@/lib/low-stock";
+import { Package, Plus, ArrowUpCircle, Users, List, Building, Receipt, ClipboardList, Truck, PackageMinus } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -9,6 +10,12 @@ const inventoryItems = [
 		title: "All Items",
 		url: "/dashboard/inventory_manager",
 		icon: Package,
+	},
+	{
+		title: "Low Stock",
+		url: "/dashboard/inventory_manager/low-stock",
+		icon: PackageMinus,
+		lowStockBadge: true,
 	},
 	{
 		title: "Transactions",
@@ -55,7 +62,9 @@ const employeeItems = [
 	},
 ];
 
-export function AppSidebar() {
+export async function AppSidebar() {
+	// Items at/below their minimum stock level — red badge on "Low Stock"
+	const lowCount = await lowStockCount();
 	return (
 		<Sidebar variant='inset' collapsible='icon'>
 			<SidebarHeader>
@@ -83,6 +92,14 @@ export function AppSidebar() {
 											<span>{item.title}</span>
 										</a>
 									</SidebarMenuButton>
+									{"lowStockBadge" in item && lowCount > 0 && (
+										<SidebarMenuBadge
+											className='bg-red-600 text-white peer-hover/menu-button:text-white peer-data-[active=true]/menu-button:text-white'
+											translate='no'
+											title={`${lowCount} item(s) at or below minimum`}>
+											{lowCount}
+										</SidebarMenuBadge>
+									)}
 								</SidebarMenuItem>
 							))}
 						</SidebarMenu>

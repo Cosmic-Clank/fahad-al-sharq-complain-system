@@ -115,6 +115,25 @@ actions in `dashboard/components/purchase-order-actions.ts`,
   So deliveries appear in **Restock Costs**; the PO page groups them back by bill.
 - Overdue = `expectedDate` (Dubai "YYYY-MM-DD") before today on an open order.
 
+**Minimum stock levels** (`lib/low-stock.ts` server, `lib/low-stock-shared.ts`
+client-safe; actions in `dashboard/components/low-stock-actions.ts`; page
+`…/low-stock` for ADMIN and INVENTORY_MANAGER via `LowStockPage`):
+- `Inventory.minQuantity` (null = no alert). Low = `quantity <= minQuantity + QTY_EPSILON`
+  (`isLowStock`). Set on the new-item form, the edit dialog (omitted field = left
+  alone, blank = removed) or the "Set minimums" tab (`setMinimumStock`); whole
+  numbers for PIECES.
+- **Every write that changes `quantity` or `minQuantity` must call
+  `checkLowStock(ids)`** afterwards (today: item create/edit, restock, request
+  approval, PO receive, `setMinimumStock`). It notifies ADMIN + INVENTORY_MANAGER
+  with `dedupeKey` `LOW_STOCK-<id>` (so once per drop) and resolves the key when the
+  item is back above its minimum. Technician-side usage doesn't touch store stock.
+- Low Stock page: shortfall, what open POs (ORDERED / PARTIALLY_RECEIVED) still owe,
+  suggested order = max(2×min, min+1) − stock − on order (pieces round up); items
+  covered by open orders start unticked. "Create purchase order" opens
+  `…/purchase-orders/new?items=1,2`, which pre-fills those lines (`getReorderLines`).
+- Sidebar "Low Stock" badge (`lowStockCount`, sidebars are async server components),
+  banner + "Low" marker on All Items and the item page.
+
 ## HR
 
 Models: `EmployeeProfile` (1:1 User), `AttendanceRecord`, `EmployeeDocument`,

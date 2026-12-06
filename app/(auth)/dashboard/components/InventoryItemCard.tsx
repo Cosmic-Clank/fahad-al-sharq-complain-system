@@ -19,6 +19,7 @@ import { Loading } from "@/components/ui/loading";
 import Image from "next/image";
 import { UNIT_OPTIONS, formatQty, qtyStep, unitLabel } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
+import { isLowStock } from "@/lib/low-stock-shared";
 import { inventoryItemSchema, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
 
 interface InventoryItemData {
@@ -29,6 +30,8 @@ interface InventoryItemData {
 	description: string;
 	quantity: number;
 	unit: string;
+	/** Low-stock alert level; null = none */
+	minQuantity: number | null;
 	unitPrice: number | null;
 	supplier: string;
 	location: string;
@@ -69,6 +72,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 		supplier: item.supplier,
 		location: item.location,
 		division: item.division,
+		minQuantity: item.minQuantity !== null ? String(item.minQuantity) : "",
 	});
 	const [editedItem, setEditedItem] = useState(formFromItem);
 
@@ -136,6 +140,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 		formData.append("supplier", editedItem.supplier);
 		formData.append("location", editedItem.location);
 		formData.append("division", editedItem.division);
+		formData.append("minQuantity", editedItem.minQuantity.trim());
 		if (newImage) formData.append("images", newImage);
 
 		try {
@@ -228,7 +233,9 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 								<div className='flex items-center gap-2 mt-1'>
 									<Package size={18} className='text-blue-600' />
 									<span className='text-2xl font-semibold'>{formatQty(item.quantity, item.unit)}</span>
+									{isLowStock(item.quantity, item.minQuantity) && <span className='rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800'>Low</span>}
 								</div>
+								<p className='text-xs text-gray-500 mt-1'>Minimum: {item.minQuantity !== null ? formatQty(item.minQuantity, item.unit) : "not set"}</p>
 							</div>
 							{item.unitPrice && (
 								<div>
@@ -392,6 +399,21 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 								Quantity ({unitLabel(editedItem.unit)}) <span className='text-red-500'>*</span>
 							</Label>
 							<Input id='quantity' type='number' step={qtyStep(editedItem.unit)} value={editedItem.quantity} onChange={(e) => setEditedItem({ ...editedItem, quantity: e.target.value })} disabled={isLoading} />
+						</div>
+
+						<div>
+							<Label htmlFor='minQuantity'>Minimum stock level ({unitLabel(editedItem.unit)})</Label>
+							<Input
+								id='minQuantity'
+								type='number'
+								min='0'
+								step={qtyStep(editedItem.unit)}
+								placeholder='No alert'
+								value={editedItem.minQuantity}
+								onChange={(e) => setEditedItem({ ...editedItem, minQuantity: e.target.value })}
+								disabled={isLoading}
+							/>
+							<p className='text-xs text-gray-500 mt-1'>Notify when the quantity reaches or falls below this. Blank = no alert.</p>
 						</div>
 
 						<div>

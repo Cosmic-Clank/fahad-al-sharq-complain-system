@@ -31,7 +31,16 @@ export function useRequestDateRange() {
  * single day (fill only "From"), plus the number of requests in the range.
  * The range is kept in the URL, so it survives a reload and can be shared.
  */
-export function RequestDateFilter({ counts }: { counts: RequestCounts }) {
+/** Wording of the filter; the default is for inventory requests (the returns lists pass their own). */
+export interface DateFilterLabels {
+	one: string;
+	many: string;
+	approved: string;
+}
+
+const REQUEST_LABELS: DateFilterLabels = { one: "request", many: "requests", approved: "Approved" };
+
+export function RequestDateFilter({ counts, labels = REQUEST_LABELS }: { counts: RequestCounts; labels?: DateFilterLabels }) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const sp = useSearchParams();
@@ -89,16 +98,16 @@ export function RequestDateFilter({ counts }: { counts: RequestCounts }) {
 					<CalendarDays className='h-5 w-5 text-primary self-center' />
 					<span className='text-3xl font-bold text-primary' data-testid='request-count-total'>{counts.requests}</span>
 					<span className='text-sm text-gray-600'>
-						{counts.requests === 1 ? "request" : "requests"} · {filtered ? range.label : "All time"}
+						{counts.requests === 1 ? labels.one : labels.many} · {filtered ? range.label : "All time"}
 					</span>
 				</div>
 				<div className='flex flex-wrap gap-4 text-sm'>
 					<span className='text-yellow-700'>Pending <b>{counts.pending}</b></span>
-					<span className='text-green-700'>Approved <b>{counts.approved}</b></span>
+					<span className='text-green-700'>{labels.approved} <b>{counts.approved}</b></span>
 					<span className='text-red-700'>Rejected <b>{counts.rejected}</b></span>
 					{!!counts.partial && <span className='text-blue-700'>Partly approved <b>{counts.partial}</b></span>}
 					{counts.lines !== undefined && counts.lines !== counts.requests && (
-						<span className='text-gray-600'>Items in these requests <b>{counts.lines}</b></span>
+						<span className='text-gray-600'>Items in these {labels.many} <b>{counts.lines}</b></span>
 					)}
 				</div>
 			</div>

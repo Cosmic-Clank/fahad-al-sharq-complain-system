@@ -396,10 +396,10 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 						{item.transactions.map((txn) => (
 							<div key={txn.id} className={`flex items-center justify-between p-3 bg-gray-50 rounded-lg border ${txn.voided ? "opacity-60" : ""}`}>
 								<div className='flex items-center gap-3'>
-									<Badge variant={txn.transactionType === "ADD" ? "default" : txn.transactionType === "REMOVE" ? "destructive" : "secondary"}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType}</Badge>
+									<Badge variant={txn.transactionType === "ADD" || txn.transactionType === "RETURN" ? "default" : txn.transactionType === "REMOVE" ? "destructive" : "secondary"}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType}</Badge>
 									<div>
 										<p className={`font-medium ${txn.voided ? "line-through" : ""}`}>
-											{txn.transactionType === "ADJUST" ? (txn.quantity > 0 ? "+" : txn.quantity < 0 ? "-" : "") : txn.transactionType === "ADD" ? "+" : txn.transactionType === "REMOVE" || txn.transactionType === "REQUEST" ? "-" : "±"}
+											{txn.transactionType === "ADJUST" ? (txn.quantity > 0 ? "+" : txn.quantity < 0 ? "-" : "") : txn.transactionType === "ADD" || txn.transactionType === "RETURN" ? "+" : txn.transactionType === "REMOVE" || txn.transactionType === "REQUEST" ? "-" : "±"}
 											{formatQty(txn.transactionType === "ADJUST" ? Math.abs(txn.quantity) : txn.quantity, item.unit)}
 										</p>
 										{txn.transactionType === "ADJUST" && txn.quantityBefore !== null && txn.quantityAfter !== null && (

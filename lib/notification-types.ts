@@ -31,6 +31,7 @@ export const NOTIFICATION_TYPES: Record<string, { label: string; tone: "info" | 
 	GENERAL: { label: "General", tone: "info" },
 	LOW_STOCK: { label: "Low stock", tone: "warning" },
 	INVENTORY_REQUEST: { label: "Inventory request", tone: "info" },
+	INVENTORY_RETURN: { label: "Inventory return", tone: "info" },
 };
 
 /** Where each role reviews technicians' inventory requests (null for roles that don't). */

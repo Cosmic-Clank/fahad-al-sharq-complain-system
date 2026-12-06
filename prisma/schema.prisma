@@ -157,6 +157,7 @@ model Inventory {
   updatedAt         DateTime  @updatedAt
   transactions      InventoryTransaction[]
   requests          InventoryRequest[]
+  purchaseOrderItems PurchaseOrderItem[]
   employeeStocks    EmployeeInventory[]        @relation("EmployeeInventoryStock")
   complaintUsages   ComplaintInventoryUsage[]  @relation("InventoryUsages")
 }
@@ -190,11 +191,91 @@ model InventoryTransaction {
   cost              Float?
   billPath          String?
   recordedByName    String?
+  /// Set when the stock came in as a delivery on a purchase order
+  purchaseOrderId   Int?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
-  
+
   inventory         Inventory         @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
   employee          User?             @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  purchaseOrder     PurchaseOrder?    @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+
+  @@index([purchaseOrderId])
+}
+
+// ───────────────────────── Purchase orders ─────────────────────────
+
+model Supplier {
+  id             Int       @id @default(autoincrement())
+  name           String
+  contactPerson  String?
+  phone          String?
+  email          String?
+  address        String?
+  /// UAE VAT Tax Registration Number, printed on the purchase order
+  trn            String?
+  notes          String?
+  /// Deactivated suppliers can't get new orders but stay on old ones
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  purchaseOrders PurchaseOrder[]
+}
+
+/// DRAFT → ORDERED → PARTIALLY_RECEIVED → RECEIVED; CLOSED = partly received, rest not coming; CANCELLED = nothing received
+enum PurchaseOrderStatus {
+  DRAFT
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CLOSED
+  CANCELLED
+}
+
+model PurchaseOrder {
+  id              Int                  @id @default(autoincrement())
+  supplierId      Int
+  status          PurchaseOrderStatus  @default(DRAFT)
+  /// "YYYY-MM-DD" (Dubai) the supplier is expected to deliver
+  expectedDate    String?
+  notes           String?
+  createdByName   String
+  orderedAt       DateTime?
+  orderedByName   String?
+  /// When it reached RECEIVED, CLOSED or CANCELLED
+  finishedAt      DateTime?
+  finishedByName  String?
+  /// Why it was closed or cancelled
+  finishReason    String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  supplier        Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  items           PurchaseOrderItem[]
+  deliveries      InventoryTransaction[]
+
+  @@index([supplierId])
+  @@index([status])
+}
+
+model PurchaseOrderItem {
+  id               Int            @id @default(autoincrement())
+  purchaseOrderId  Int
+  /// null if the stock item was later deleted; the snapshots below keep the line readable
+  inventoryId      Int?
+  itemName         String
+  itemCode         String?
+  unit             Unit           @default(PIECES)
+  quantity         Float
+  /// Agreed price per unit (AED), if known
+  unitPrice        Float?
+  quantityReceived Float          @default(0)
+
+  purchaseOrder    PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  inventory        Inventory?     @relation(fields: [inventoryId], references: [id], onDelete: SetNull)
+
+  @@index([purchaseOrderId])
+  @@index([inventoryId])
 }
 
 model InventoryRequest {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { Package, Plus, ArrowUpCircle, Users, List, Building, Receipt } from "lucide-react";
+import { Package, Plus, ArrowUpCircle, Users, List, Building, Receipt, ClipboardList, Truck } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -29,6 +29,16 @@ const inventoryItems = [
 		title: "Restock Costs",
 		url: "/dashboard/inventory_manager/restock-costs",
 		icon: Receipt,
+	},
+	{
+		title: "Purchase Orders",
+		url: "/dashboard/inventory_manager/purchase-orders",
+		icon: ClipboardList,
+	},
+	{
+		title: "Suppliers",
+		url: "/dashboard/inventory_manager/suppliers",
+		icon: Truck,
 	},
 	{
 		title: "New Item",

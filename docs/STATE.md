@@ -5,7 +5,7 @@ it at the end of any session that changed something** (see "Keeping the docs
 current" in `CLAUDE.md`). Keep it short: replace stale lines, don't append a diary.
 This repo is public — no credentials, customer data or staff names here.
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-12-06_
 
 ## Snapshot
 
@@ -14,7 +14,7 @@ _Last updated: 2026-11-29_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261107120000_add_restock_costs_and_private_charges`.
+  `20261206120000_add_purchase_orders`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -23,6 +23,13 @@ _Last updated: 2026-11-29_
 
 ## Recently shipped (newest first)
 
+- 2026-12-06 — **Purchase orders + suppliers** (admin and inventory manager):
+  supplier list, POs Draft → Ordered → Partly received / Received (or Closed /
+  Cancelled), receiving a delivery adds stock with cost + bill (shows in Restock
+  Costs), PO PDF for the supplier. Tested end to end as admin with temporary data
+  (since deleted, ids restarted at 1); the inventory-manager pages were only
+  checked to refuse an admin, not opened as `INVENTORY_MANAGER`. Arabic toasts not
+  viewed in the browser (dictionary entries checked by script).
 - 2026-11-29 — Private complaint form: building, photos and video are optional
   (regular form unchanged; commit 638061d). Tested end to end with a temporary private
   complaint (saved with empty building and no files, same-phone resubmission

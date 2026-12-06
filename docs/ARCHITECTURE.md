@@ -96,6 +96,25 @@ completed, else filed).
 - Buildings are deactivated, never deleted (`Buildings.isActive`): hidden from new
   complaints/requests, still shown in history and reports.
 
+**Purchase orders** (`lib/purchase-orders.ts` = statuses, labels, messages;
+actions in `dashboard/components/purchase-order-actions.ts`,
+`supplier-actions.ts`, `purchase-order-pdf-actions.ts`; pages under
+`…/purchase-orders` and `…/suppliers` for ADMIN and INVENTORY_MANAGER):
+- `Supplier` rows are deactivated, never deleted (like buildings). The old free-text
+  `Inventory.supplier` field is separate and not linked.
+- `PurchaseOrder` → `PurchaseOrderItem` lines (item name/code/unit snapshotted;
+  `inventoryId` set null if the item is deleted). Number shown as `PO-00012`
+  (`poNumber(id)`), not stored. Status flow: DRAFT → ORDERED → PARTIALLY_RECEIVED /
+  RECEIVED; CLOSED = partly received and the rest isn't coming; CANCELLED = nothing
+  received. Lines are editable while DRAFT/ORDERED (ORDERED implies nothing received).
+- **Receiving** (`receivePurchaseOrderDelivery`): one interactive transaction that
+  first locks the PO row with a conditional `updateMany` on status (so edits, cancels
+  and a second delivery serialize), refuses more than is still due, increments
+  `quantityReceived` and stock, and writes one `ADD` `InventoryTransaction` per line
+  with its cost, the shared bill and `purchaseOrderId` (notes "Received on PO-…").
+  So deliveries appear in **Restock Costs**; the PO page groups them back by bill.
+- Overdue = `expectedDate` (Dubai "YYYY-MM-DD") before today on an open order.
+
 ## HR
 
 Models: `EmployeeProfile` (1:1 User), `AttendanceRecord`, `EmployeeDocument`,

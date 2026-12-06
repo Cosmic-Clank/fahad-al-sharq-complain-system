@@ -1,0 +1,226 @@
+import React from "react";
+import Link from "next/link";
+import { ArrowLeft, ExternalLink, Truck } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { formatQty } from "@/lib/inventory-units";
+import { inventoryBasePath } from "@/lib/inventory-paths";
+import { OPEN_PO_STATUSES, PO_STATUS_LABELS, PO_STATUS_STYLES } from "@/lib/purchase-orders";
+import { getPurchaseOrderDetail } from "./purchase-order-actions";
+import PurchaseOrderButtons from "./PurchaseOrderButtons";
+import ReceiveDeliveryForm from "./ReceiveDeliveryForm";
+
+const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Shared server component: one purchase order, its deliveries, and the receive form while it is open. */
+export default async function PurchaseOrderDetail({ id, role }: { id: number; role: "admin" | "inventory_manager" }) {
+	const base = inventoryBasePath(role);
+	const po = await getPurchaseOrderDetail(id);
+
+	if (!po) {
+		return (
+			<div className='p-4'>
+				<Card className='p-8 text-center text-gray-600'>
+					Purchase order not found.{" "}
+					<Link href={`${base}/purchase-orders`} className='text-primary underline'>
+						Back to purchase orders
+					</Link>
+				</Card>
+			</div>
+		);
+	}
+
+	const isOpen = OPEN_PO_STATUSES.includes(po.status);
+	const receivable = po.items
+		.filter((i) => i.remaining > 0)
+		.map((i) => ({ id: i.id, itemName: i.itemName, itemCode: i.itemCode, unit: i.unit, remaining: i.remaining, unitPrice: i.unitPrice, itemExists: i.inventoryId !== null }));
+	const showReceived = po.status !== "DRAFT" && po.status !== "CANCELLED";
+
+	return (
+		<div className='p-4 space-y-4 max-w-6xl'>
+			<Link href={`${base}/purchase-orders`} className='inline-flex items-center gap-1 text-sm text-gray-600 hover:text-primary'>
+				<ArrowLeft className='h-4 w-4' /> All purchase orders
+			</Link>
+
+			<div className='p-6 bg-white rounded-sm border-t-4 border-primary space-y-3'>
+				<div className='flex flex-wrap items-center gap-3'>
+					<h1 className='text-3xl font-bold' translate='no'>
+						{po.number}
+					</h1>
+					<Badge className={PO_STATUS_STYLES[po.status]}>{PO_STATUS_LABELS[po.status]}</Badge>
+					{po.overdue && <Badge className='bg-red-100 text-red-700 hover:bg-red-100'>Overdue</Badge>}
+				</div>
+				<p className='text-gray-600'>
+					To <span className='font-medium text-gray-900'>{po.supplier.name}</span>
+					{po.total !== null && (
+						<>
+							{" "}
+							· AED {aed(po.total)}
+							{po.hasUnpricedLines && " (some items unpriced)"}
+						</>
+					)}
+				</p>
+				<PurchaseOrderButtons id={po.id} number={po.number} status={po.status} role={role} />
+			</div>
+
+			<div className='grid gap-4 md:grid-cols-2'>
+				<Card className='p-4 space-y-1 text-sm'>
+					<div className='flex items-center gap-2 font-semibold mb-1'>
+						<Truck className='h-4 w-4 text-gray-500' /> Supplier
+						{!po.supplier.isActive && <Badge variant='secondary'>Inactive</Badge>}
+					</div>
+					<p className='font-medium'>{po.supplier.name}</p>
+					{po.supplier.contactPerson && <p>{po.supplier.contactPerson}</p>}
+					{po.supplier.phone && <p className='text-gray-600'>{po.supplier.phone}</p>}
+					{po.supplier.email && <p className='text-gray-600'>{po.supplier.email}</p>}
+					{po.supplier.address && <p className='text-gray-600'>{po.supplier.address}</p>}
+					{po.supplier.trn && <p className='text-gray-600'>TRN: {po.supplier.trn}</p>}
+					<Link href={`${base}/purchase-orders?supplier=${po.supplier.id}`} className='text-primary text-xs hover:underline'>
+						All orders to this supplier
+					</Link>
+				</Card>
+				<Card className='p-4 text-sm'>
+					<p className='font-semibold mb-2'>History</p>
+					<dl className='grid grid-cols-[130px_1fr] gap-y-1'>
+						<dt className='text-gray-500'>Created</dt>
+						<dd>
+							{po.createdAt} by {po.createdByName}
+						</dd>
+						{po.orderedAt && (
+							<>
+								<dt className='text-gray-500'>Ordered</dt>
+								<dd>
+									{po.orderedAt} by {po.orderedByName ?? "—"}
+								</dd>
+							</>
+						)}
+						<dt className='text-gray-500'>Delivery by</dt>
+						<dd className={cn(po.overdue && "text-red-600 font-medium")}>{po.expectedDate ?? "—"}</dd>
+						{po.finishedAt && (
+							<>
+								<dt className='text-gray-500'>{PO_STATUS_LABELS[po.status]}</dt>
+								<dd>
+									{po.finishedAt} by {po.finishedByName ?? "—"}
+									{po.finishReason && <span className='block text-gray-600'>Reason: {po.finishReason}</span>}
+								</dd>
+							</>
+						)}
+					</dl>
+					{po.notes && (
+						<div className='mt-3'>
+							<p className='text-gray-500'>Notes</p>
+							<p className='whitespace-pre-wrap'>{po.notes}</p>
+						</div>
+					)}
+				</Card>
+			</div>
+
+			{/* Items */}
+			<Card className='p-0 overflow-hidden'>
+				<div className='px-4 py-3 bg-gray-50 border-b font-semibold'>Items</div>
+				<div className='overflow-x-auto'>
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>Item</TableHead>
+								<TableHead className='text-right'>Ordered</TableHead>
+								{showReceived && <TableHead className='text-right'>Received</TableHead>}
+								{showReceived && <TableHead className='text-right'>Still due</TableHead>}
+								<TableHead className='text-right'>Unit price (AED)</TableHead>
+								<TableHead className='text-right'>Amount (AED)</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{po.items.map((i) => (
+								<TableRow key={i.id}>
+									<TableCell>
+										{i.inventoryId !== null ? (
+											<Link href={`${base}/item/${i.inventoryId}`} className='font-medium hover:underline'>
+												{i.itemName}
+											</Link>
+										) : (
+											<span className='font-medium'>{i.itemName}</span>
+										)}
+										{i.itemCode && <span className='block text-xs text-gray-500'>{i.itemCode}</span>}
+									</TableCell>
+									<TableCell className='text-right whitespace-nowrap'>{formatQty(i.quantity, i.unit)}</TableCell>
+									{showReceived && <TableCell className='text-right whitespace-nowrap'>{formatQty(i.quantityReceived, i.unit)}</TableCell>}
+									{showReceived && (
+										<TableCell className={cn("text-right whitespace-nowrap", i.remaining > 0 ? "text-amber-700 font-medium" : "text-green-700")}>
+											{i.remaining > 0 ? formatQty(i.remaining, i.unit) : "—"}
+										</TableCell>
+									)}
+									<TableCell className='text-right'>{i.unitPrice !== null ? aed(i.unitPrice) : <span className='text-gray-400'>—</span>}</TableCell>
+									<TableCell className='text-right font-medium'>{i.lineTotal !== null ? aed(i.lineTotal) : <span className='text-gray-400'>—</span>}</TableCell>
+								</TableRow>
+							))}
+							<TableRow className='bg-gray-50'>
+								<TableCell colSpan={showReceived ? 5 : 3} className='text-right font-semibold'>
+									Total{po.hasUnpricedLines ? " of priced items" : ""}
+								</TableCell>
+								<TableCell className='text-right font-bold'>{aed(po.total ?? 0)}</TableCell>
+							</TableRow>
+						</TableBody>
+					</Table>
+				</div>
+			</Card>
+
+			{isOpen && receivable.length > 0 && <ReceiveDeliveryForm poId={po.id} lines={receivable} />}
+			{po.status === "DRAFT" && (
+				<Card className='p-4 text-sm text-gray-600 bg-blue-50 border-blue-200'>This is a draft. Download the PDF and send it to the supplier, then click &ldquo;Mark as Ordered&rdquo; to start receiving deliveries on it.</Card>
+			)}
+
+			{/* Deliveries */}
+			{po.deliveries.length > 0 && (
+				<Card className='p-0 overflow-hidden'>
+					<div className='px-4 py-3 bg-gray-50 border-b font-semibold flex justify-between'>
+						<span>Deliveries received</span>
+						<span>Total cost: AED {aed(po.receivedCost)}</span>
+					</div>
+					<div className='overflow-x-auto'>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Date</TableHead>
+									<TableHead>Items</TableHead>
+									<TableHead className='text-right'>Cost (AED)</TableHead>
+									<TableHead>Recorded by</TableHead>
+									<TableHead>Bill</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{po.deliveries.map((d) => (
+									<TableRow key={d.key}>
+										<TableCell className='whitespace-nowrap text-sm align-top'>{d.date}</TableCell>
+										<TableCell className='text-sm align-top'>
+											{d.lines.map((l, idx) => (
+												<span key={idx} className='block'>
+													{l.itemName}: {formatQty(l.quantity, l.unit)}
+													{l.cost !== null && <span className='text-gray-500'> · AED {aed(l.cost)}</span>}
+												</span>
+											))}
+											{d.notes && <span className='block text-gray-500 mt-1'>Note: {d.notes}</span>}
+										</TableCell>
+										<TableCell className='text-right font-medium align-top'>{aed(d.totalCost)}</TableCell>
+										<TableCell className='text-sm align-top'>{d.recordedBy ?? "—"}</TableCell>
+										<TableCell className='align-top'>
+											{d.billUrl ? (
+												<a href={d.billUrl} target='_blank' rel='noopener noreferrer' className='inline-flex items-center gap-1 text-sm text-primary hover:underline'>
+													View <ExternalLink className='h-3.5 w-3.5' />
+												</a>
+											) : (
+												<span className='text-xs text-gray-400'>{d.hasBill ? "Unavailable" : "None"}</span>
+											)}
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					</div>
+				</Card>
+			)}
+		</div>
+	);
+}

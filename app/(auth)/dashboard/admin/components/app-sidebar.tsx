@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote } from "lucide-react";
+import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote, ClipboardList, Truck } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -100,6 +100,16 @@ const inventoryItems = [
 		title: "Restock Costs",
 		url: "/dashboard/admin/inventory/restock-costs",
 		icon: Receipt,
+	},
+	{
+		title: "Purchase Orders",
+		url: "/dashboard/admin/inventory/purchase-orders",
+		icon: ClipboardList,
+	},
+	{
+		title: "Suppliers",
+		url: "/dashboard/admin/inventory/suppliers",
+		icon: Truck,
 	},
 	{
 		title: "New Item",

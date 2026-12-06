@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Package, Banknote, MapPin, Building2, Barcode, Tag, FileText, Calendar, ArrowLeft, Plus, Globe, Trash2 } from "lucide-react";
+import { Pencil, Package, Banknote, MapPin, Building2, Barcode, Tag, FileText, Calendar, ArrowLeft, Plus, Globe, Trash2, FolderTree } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { toast } from "@/lib/notify";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -20,6 +20,8 @@ import Image from "next/image";
 import { UNIT_OPTIONS, formatQty, qtyStep, unitLabel } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { isLowStock } from "@/lib/low-stock-shared";
+import type { GroupOption } from "@/lib/item-groups";
+import { ItemGroupPicker } from "./GroupSelect";
 import { inventoryItemSchema, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
 
 interface InventoryItemData {
@@ -32,6 +34,10 @@ interface InventoryItemData {
 	unit: string;
 	/** Low-stock alert level; null = none */
 	minQuantity: number | null;
+	/** Item-group id as a string, "" = not in a group */
+	groupId: string;
+	/** Full path of the group, e.g. "Electrical › Cables" ("" = none) */
+	groupPath: string;
 	unitPrice: number | null;
 	supplier: string;
 	location: string;
@@ -51,9 +57,11 @@ interface InventoryItemData {
 interface InventoryItemCardProps {
 	item: InventoryItemData;
 	role?: string;
+	/** Every group, for the picker in the edit dialog */
+	groups?: GroupOption[];
 }
 
-const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inventory_manager" }) => {
+const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inventory_manager", groups = [] }) => {
 	const router = useRouter();
 	const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);
@@ -73,6 +81,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 		location: item.location,
 		division: item.division,
 		minQuantity: item.minQuantity !== null ? String(item.minQuantity) : "",
+		groupId: item.groupId,
 	});
 	const [editedItem, setEditedItem] = useState(formFromItem);
 
@@ -141,6 +150,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 		formData.append("location", editedItem.location);
 		formData.append("division", editedItem.division);
 		formData.append("minQuantity", editedItem.minQuantity.trim());
+		formData.append("groupId", editedItem.groupId);
 		if (newImage) formData.append("images", newImage);
 
 		try {
@@ -265,6 +275,12 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 									</span>
 								</div>
 							)}
+							<div className='flex items-center gap-2'>
+								<FolderTree size={16} className='text-gray-500' />
+								<span className='text-sm'>
+									<strong>Group:</strong> {item.groupPath || <span className='text-gray-400'>Not in a group</span>}
+								</span>
+							</div>
 							{item.supplier && (
 								<div className='flex items-center gap-2'>
 									<Building2 size={16} className='text-gray-500' />
@@ -367,6 +383,12 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 								Category <span className='text-red-500'>*</span>
 							</Label>
 							<Input id='category' value={editedItem.category} onChange={(e) => setEditedItem({ ...editedItem, category: e.target.value })} disabled={isLoading} />
+						</div>
+
+						<div>
+							<Label htmlFor='groupId'>Item Group</Label>
+							<ItemGroupPicker id='groupId' options={groups} value={editedItem.groupId} onChange={(value) => setEditedItem({ ...editedItem, groupId: value })} disabled={isLoading} />
+							<p className='text-xs text-gray-500 mt-1'>Optional. Where this item sits in the group tree.</p>
 						</div>
 
 						<div>

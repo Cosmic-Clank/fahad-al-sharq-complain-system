@@ -181,6 +181,9 @@ model Inventory {
   location          String?
   imageUrl          String?
   division          Division  @default(DUBAI)
+  /// Place in the item-group tree (null = ungrouped). The free-text `category` above is separate.
+  groupId           Int?
+  group             ItemGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   transactions      InventoryTransaction[]
@@ -188,6 +191,27 @@ model Inventory {
   purchaseOrderItems PurchaseOrderItem[]
   employeeStocks    EmployeeInventory[]        @relation("EmployeeInventoryStock")
   complaintUsages   ComplaintInventoryUsage[]  @relation("InventoryUsages")
+
+  @@index([groupId])
+}
+
+/// Node in the inventory classification tree (main groups -> subgroups -> ...). A group with
+/// items or subgroups cannot be deleted (onDelete Restrict). Sibling names are unique ignoring
+/// case: enforced by a hand-written expression index in the migration
+/// (ItemGroup_parent_name_key), which Prisma cannot model.
+model ItemGroup {
+  id        Int         @id @default(autoincrement())
+  name      String
+  parentId  Int?
+  /// Order among siblings (then name)
+  sortOrder Int         @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  parent    ItemGroup?  @relation("ItemGroupTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  ItemGroup[] @relation("ItemGroupTree")
+  items     Inventory[]
+
+  @@index([parentId])
 }
 
 enum Division {

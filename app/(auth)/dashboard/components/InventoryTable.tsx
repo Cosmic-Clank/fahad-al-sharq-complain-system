@@ -6,19 +6,27 @@ import prismaClient from "@/lib/prisma";
 import { dubaiDateString } from "@/lib/dubai-time";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { isLowStock } from "@/lib/low-stock-shared";
+import { pathMap } from "@/lib/item-groups";
+import { getItemGroups } from "./item-group-actions";
 
-async function InventoryTable({ role = "inventory_manager" }: { role?: string }) {
-	const data = await prismaClient.inventory.findMany({
-		orderBy: {
-			createdAt: "desc",
-		},
-	});
+async function InventoryTable({ role = "inventory_manager", initialGroup }: { role?: string; /** ?group= from the URL: a group id, or "none" for ungrouped items */ initialGroup?: string }) {
+	const [data, groups] = await Promise.all([
+		prismaClient.inventory.findMany({
+			orderBy: {
+				createdAt: "desc",
+			},
+		}),
+		getItemGroups(),
+	]);
+	const paths = pathMap(groups);
 
 	const formattedData = data.map((item) => ({
 		id: String(item.id),
 		itemName: item.itemName,
 		itemCode: item.itemCode || "-",
 		category: item.category || "-",
+		groupId: item.groupId,
+		groupPath: item.groupId !== null ? (paths.get(item.groupId) ?? "-") : "-",
 		description: item.description || "-",
 		quantity: item.quantity,
 		unit: item.unit,
@@ -50,7 +58,7 @@ async function InventoryTable({ role = "inventory_manager" }: { role?: string })
 					</Link>
 				</div>
 			)}
-			<CustomInventoryDataTable data={formattedData} role={role} />
+			<CustomInventoryDataTable data={formattedData} role={role} groups={groups} initialGroup={initialGroup} />
 		</>
 	);
 }

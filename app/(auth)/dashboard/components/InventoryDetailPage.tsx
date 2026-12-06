@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import prismaClient from "@/lib/prisma";
 import InventoryItemCard from "./InventoryItemCard";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
+import { getItemGroups } from "./item-group-actions";
+import { groupOptions, groupPath } from "@/lib/item-groups";
 
 interface InventoryDetailPageProps {
 	id: string;
@@ -27,6 +29,8 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 		},
 	});
 
+	const groups = await getItemGroups();
+
 	// Handle case where item is not found
 	if (!item) {
 		notFound();
@@ -42,6 +46,8 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 		quantity: item.quantity,
 		unit: item.unit,
 		minQuantity: item.minQuantity,
+		groupId: item.groupId === null ? "" : String(item.groupId),
+		groupPath: groupPath(groups, item.groupId) ?? "",
 		unitPrice: item.unitPrice || null,
 		supplier: item.supplier || "",
 		location: item.location || "",
@@ -58,7 +64,7 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 		})),
 	};
 
-	return <InventoryItemCard item={formattedItem} role={role} />;
+	return <InventoryItemCard item={formattedItem} role={role} groups={groupOptions(groups)} />;
 }
 
 export default InventoryDetailPage;

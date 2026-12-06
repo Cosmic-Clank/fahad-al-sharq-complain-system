@@ -14,7 +14,7 @@ _Last updated: 2026-12-06_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261206180000_add_inventory_min_quantity`.
+  `20261206210000_add_item_groups`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -23,6 +23,19 @@ _Last updated: 2026-12-06_
 
 ## Recently shipped (newest first)
 
+- 2026-12-06 — **Item groups tree** (admin + inventory manager): main groups →
+  subgroups to any depth (`ItemGroup`, nullable `Inventory.groupId`; the free-text
+  `category` is untouched). **Item Groups** page in both inventory sidebars (collapsible
+  tree, add / rename / move / reorder / delete, counts incl. subgroups); tree-aware group
+  picker in the new-item form and edit dialog; All Items has a Group column, a group
+  filter (includes subgroups, also via `?group=<id>` / `?group=none`) and a bulk "Move
+  selected" bar. No real groups exist yet — the client has to build the tree and decide how
+  the 6 existing `category` values map onto it. Tested as admin with temporary groups/items
+  (since deleted; 13 audit-log rows about them remain): nesting 4 deep, move with subtree,
+  duplicate name, non-empty delete, bulk move, new-item form with a group, filter by
+  parent and by "not in any group"; cycle / limits / DB guards through a scratch script
+  with the login check stubbed. The inventory-manager pages were only checked to refuse an
+  admin, not opened as `INVENTORY_MANAGER`; Arabic dictionary checked by script, not viewed.
 - 2026-12-06 — **Minimum stock levels** (admin + inventory manager): optional
   minimum per item (new-item form, edit dialog, bulk "Set minimums" tab); at or below
   it, admins and inventory managers get one LOW_STOCK notification (not repeated

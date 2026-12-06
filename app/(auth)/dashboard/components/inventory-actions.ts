@@ -14,6 +14,12 @@ import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
 import { removeBill, uploadBill } from "@/lib/inventory-bills";
 import { round2 } from "@/lib/hr-payroll";
 import { checkLowStock } from "@/lib/low-stock";
+import { groupPath, ITEM_GROUP_MESSAGES } from "@/lib/item-groups";
+
+/** All groups (id, name, parent) — used to check a group exists and to write readable paths into the activity log. */
+async function loadGroupFlat() {
+	return prismaClient.itemGroup.findMany({ select: { id: true, name: true, parentId: true, sortOrder: true } });
+}
 
 /** Uploads the item photo to the inventory-images bucket and returns its public URL. */
 async function uploadInventoryImage(file: File): Promise<{ url: string } | { error: string }> {
@@ -60,10 +66,17 @@ export async function createInventoryItem(formData: FormData) {
 			location: formData.get("location"),
 			division: formData.get("division"),
 			minQuantity: formData.get("minQuantity"),
+			groupId: formData.get("groupId"),
 		};
 
 		// Validate data
 		const validatedData = inventoryItemSchema.parse(rawData);
+
+		const groupId = validatedData.groupId ?? null;
+		const groups = groupId !== null ? await loadGroupFlat() : [];
+		if (groupId !== null && !groups.some((g) => g.id === groupId)) {
+			return { success: false, message: ITEM_GROUP_MESSAGES.notFound };
+		}
 
 		// Photo is mandatory
 		const file = uploadedImage(formData);
@@ -91,6 +104,7 @@ export async function createInventoryItem(formData: FormData) {
 				imageUrl: imageUrl,
 				division: validatedData.division,
 				minQuantity: validatedData.minQuantity ?? null,
+				groupId,
 				// created together with the item, so stock never exists without its ADD record
 				transactions: {
 					create: { quantity: validatedData.quantity, transactionType: "ADD", notes: "Initial inventory addition" },
@@ -104,7 +118,7 @@ export async function createInventoryItem(formData: FormData) {
 			action: "INVENTORY_CREATE",
 			entityType: "Inventory",
 			entityId: inventoryItem.id,
-			details: `${actor?.name ?? "Someone"} created inventory item "${validatedData.itemName}" (${validatedData.quantity} ${unitLabel(validatedData.unit)}${validatedData.minQuantity !== undefined ? `, minimum ${validatedData.minQuantity}` : ""})`,
+			details: `${actor?.name ?? "Someone"} created inventory item "${validatedData.itemName}" (${validatedData.quantity} ${unitLabel(validatedData.unit)}${validatedData.minQuantity !== undefined ? `, minimum ${validatedData.minQuantity}` : ""}${groupId !== null ? `, group ${groupPath(groups, groupId)}` : ""})`,
 		});
 		await checkLowStock(inventoryItem.id);
 
@@ -159,12 +173,20 @@ export async function updateInventoryItem(formData: FormData) {
 			location: formData.get("location"),
 			division: formData.get("division"),
 			minQuantity: formData.get("minQuantity"),
+			groupId: formData.get("groupId"),
 		};
 
 		// Validate data
 		const validatedData = serverInventoryUpdateSchema.parse(rawData);
 		// Only touch the minimum when the form sent the field (blank = remove it)
 		const setsMinimum = formData.has("minQuantity");
+		// Same for the item group (blank = take the item out of its group)
+		const setsGroup = formData.has("groupId");
+		const newGroupId = validatedData.groupId ?? null;
+		const groups = setsGroup && newGroupId !== null ? await loadGroupFlat() : [];
+		if (setsGroup && newGroupId !== null && !groups.some((g) => g.id === newGroupId)) {
+			return { success: false, message: ITEM_GROUP_MESSAGES.notFound };
+		}
 		const itemId = Number(validatedData.id);
 
 		// Get the current inventory item to check quantity change
@@ -215,6 +237,7 @@ export async function updateInventoryItem(formData: FormData) {
 			imageUrl,
 			division: validatedData.division,
 			...(setsMinimum ? { minQuantity: validatedData.minQuantity ?? null } : {}),
+			...(setsGroup ? { groupId: newGroupId } : {}),
 		};
 
 		const toPieces = validatedData.unit === "PIECES" && currentItem.unit !== "PIECES";
@@ -261,13 +284,15 @@ export async function updateInventoryItem(formData: FormData) {
 		const newMin = validatedData.minQuantity ?? null;
 		const minChanged = setsMinimum && (newMin === null ? currentItem.minQuantity !== null : currentItem.minQuantity === null || Math.abs(currentItem.minQuantity - newMin) > QTY_EPSILON);
 		const minNote = minChanged ? (newMin === null ? " (minimum removed)" : ` (minimum ${newMin})`) : "";
+		const groupChanged = setsGroup && newGroupId !== currentItem.groupId;
+		const groupNote = groupChanged ? (newGroupId === null ? " (removed from its group)" : ` (group: ${groupPath(groups, newGroupId)})`) : "";
 		const actor = await getActor();
 		await logActivity({
 			actorId: actor?.id,
 			action: "INVENTORY_UPDATE",
 			entityType: "Inventory",
 			entityId: itemId,
-			details: `${actor?.name ?? "Someone"} updated inventory item "${validatedData.itemName}"${quantityDiff !== 0 ? ` (quantity ${quantityDiff > 0 ? "+" : ""}${quantityDiff})` : ""}${minNote}`,
+			details: `${actor?.name ?? "Someone"} updated inventory item "${validatedData.itemName}"${quantityDiff !== 0 ? ` (quantity ${quantityDiff > 0 ? "+" : ""}${quantityDiff})` : ""}${minNote}${groupNote}`,
 		});
 
 		await checkLowStock(itemId);

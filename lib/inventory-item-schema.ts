@@ -47,6 +47,8 @@ export const inventoryItemFields = {
 	location: requiredText("Location is required"),
 	division: z.enum(["DUBAI", "SHARJAH"], { required_error: "Division is required" }),
 	minQuantity: minQuantityField,
+	// Place in the item-group tree: blank = no group (the server checks the group exists)
+	groupId: z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), z.coerce.number().int().positive().optional()),
 };
 
 export const pieceQuantityCheck = (data: { unit: string; quantity: number; minQuantity?: number }, ctx: z.RefinementCtx) => {

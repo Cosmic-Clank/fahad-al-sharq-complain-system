@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { lowStockCount } from "@/lib/low-stock";
-import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote, ClipboardList, Truck, PackageMinus } from "lucide-react";
+import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote, ClipboardList, Truck, PackageMinus, FolderTree } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -81,6 +81,11 @@ const inventoryItems = [
 		title: "All Items",
 		url: "/dashboard/admin/inventory",
 		icon: Package,
+	},
+	{
+		title: "Item Groups",
+		url: "/dashboard/admin/inventory/groups",
+		icon: FolderTree,
 	},
 	{
 		title: "Low Stock",

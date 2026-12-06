@@ -374,6 +374,24 @@ const MESSAGES_AR: Record<string, string> = {
 	"Supplier saved.": "تم حفظ المورد.",
 	"Supplier deactivated.": "تم إلغاء تفعيل المورد.",
 	"Supplier reactivated.": "تمت إعادة تفعيل المورد.",
+
+	// ── Inventory: item groups (lib/item-groups.ts ITEM_GROUP_MESSAGES) ──
+	"Only admins and the inventory manager can manage item groups.": "يمكن للمسؤولين ومدير المخزون فقط إدارة مجموعات الأصناف.",
+	"Please enter a group name.": "يرجى إدخال اسم المجموعة.",
+	"A group with this name already exists here.": "توجد مجموعة بهذا الاسم بالفعل في هذا المستوى.",
+	"Group not found.": "المجموعة غير موجودة.",
+	"The parent group no longer exists. Please reload the page.": "المجموعة الأم لم تعد موجودة. يرجى إعادة تحميل الصفحة.",
+	"A group can't be moved into itself or one of its own subgroups.": "لا يمكن نقل المجموعة إلى نفسها أو إلى إحدى مجموعاتها الفرعية.",
+	"Group created.": "تم إنشاء المجموعة.",
+	"Group saved.": "تم حفظ المجموعة.",
+	"Group moved.": "تم نقل المجموعة.",
+	"Group deleted.": "تم حذف المجموعة.",
+	"This group still has items or subgroups. Move or delete them first.": "ما زالت هذه المجموعة تحتوي على أصناف أو مجموعات فرعية. انقلها أو احذفها أولاً.",
+	"Items moved.": "تم نقل الأصناف.",
+	"Items removed from their group.": "تمت إزالة الأصناف من مجموعتها.",
+	"Select at least one item.": "اختر صنفاً واحداً على الأقل.",
+	"You can move at most 500 items at once.": "يمكنك نقل 500 صنف كحد أقصى في المرة الواحدة.",
+	"Some of the selected items no longer exist. Please reload the page.": "بعض الأصناف المحددة لم تعد موجودة. يرجى إعادة تحميل الصفحة.",
 };
 
 const ATTENDANCE_STATUS_AR: Record<string, string> = { present: "حاضر", late: "متأخر", absent: "غائب" };

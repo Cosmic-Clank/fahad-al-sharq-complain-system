@@ -5,7 +5,11 @@ import DataTable from "react-data-table-component";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { FolderInput, Plus, X } from "lucide-react";
+import { toast } from "@/lib/notify";
+import { descendantIds, groupOptions, NO_GROUP, type ItemGroupRow } from "@/lib/item-groups";
+import { GroupSelect } from "./GroupSelect";
+import { moveItemsToGroup } from "./item-group-actions";
 import { formatQty } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 
@@ -14,6 +18,9 @@ type InventoryRowData = {
 	itemName: string;
 	itemCode: string;
 	category: string;
+	/** Item-group id (null = ungrouped) and its full path ("-" = none) */
+	groupId: number | null;
+	groupPath: string;
 	description: string;
 	quantity: number;
 	unit: string;
@@ -30,8 +37,60 @@ type InventoryRowData = {
 	updatedAt: string;
 };
 
-export default function CustomInventoryDataTable({ data, role = "inventory_manager" }: { data: InventoryRowData[]; role?: string }) {
+const ALL = "all";
+const UNGROUPED = "none";
+
+export default function CustomInventoryDataTable({ data, role = "inventory_manager", groups = [], initialGroup }: { data: InventoryRowData[]; role?: string; groups?: ItemGroupRow[]; initialGroup?: string }) {
 	const router = useRouter();
+	const options = React.useMemo(() => groupOptions(groups), [groups]);
+	// Filter: "all", "none" (ungrouped) or a group id — a group includes everything in its subgroups
+	const [groupFilter, setGroupFilter] = React.useState<string>(() => (initialGroup === UNGROUPED || (initialGroup && groups.some((g) => String(g.id) === initialGroup)) ? initialGroup : ALL));
+	const [selected, setSelected] = React.useState<InventoryRowData[]>([]);
+	const [clearToggle, setClearToggle] = React.useState(false);
+	const [moveTarget, setMoveTarget] = React.useState<string>("");
+	const [moving, setMoving] = React.useState(false);
+
+	// Follow the link the user clicked (e.g. from the Item Groups page). Only when ?group= itself changes —
+	// not when the server re-sends the groups after a bulk move, which would throw away the chosen filter.
+	React.useEffect(() => {
+		setGroupFilter(initialGroup === UNGROUPED || (initialGroup && groups.some((g) => String(g.id) === initialGroup)) ? initialGroup : ALL);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [initialGroup]);
+
+	const visibleData = React.useMemo(() => {
+		if (groupFilter === ALL) return data;
+		if (groupFilter === UNGROUPED) return data.filter((row) => row.groupId === null);
+		const ids = descendantIds(groups, Number(groupFilter));
+		return data.filter((row) => row.groupId !== null && ids.has(row.groupId));
+	}, [data, groupFilter, groups]);
+
+	const changeFilter = (value: string) => {
+		setGroupFilter(value);
+		setSelected([]);
+		setClearToggle((t) => !t);
+	};
+
+	const moveSelected = async () => {
+		if (!moveTarget || selected.length === 0) return;
+		setMoving(true);
+		try {
+			const result = await moveItemsToGroup(
+				selected.map((row) => Number(row.id)),
+				moveTarget === NO_GROUP ? null : Number(moveTarget)
+			);
+			if (result.success) {
+				toast.success(result.message);
+				setSelected([]);
+				setClearToggle((t) => !t);
+				setMoveTarget("");
+				router.refresh();
+			} else {
+				toast.error(result.message);
+			}
+		} finally {
+			setMoving(false);
+		}
+	};
 
 	const handleRowClick = (row: InventoryRowData) => {
 		router.push(`${inventoryBasePath(role)}/item/${row.id}`);
@@ -58,6 +117,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 		},
 		{ name: "Item Code", selector: (row: InventoryRowData) => row.itemCode, sortable: true },
 		{ name: "Category", selector: (row: InventoryRowData) => row.category, sortable: true },
+		{ name: "Group", selector: (row: InventoryRowData) => row.groupPath, sortable: true, wrap: true, width: "180px" },
 		{
 			name: "Description",
 			wrap: true,
@@ -128,7 +188,61 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 
 	return (
 		<div className='p-4'>
-			<DataTable columns={columns} data={data} pagination highlightOnHover pointerOnHover customStyles={customStyles} onRowClicked={handleRowClick} />
+			<div className='mb-3 flex flex-wrap items-center gap-3 rounded-md border bg-white p-3'>
+				<label htmlFor='group-filter' className='text-sm font-medium'>
+					Group
+				</label>
+				<div className='w-72 max-w-full'>
+					<GroupSelect
+						id='group-filter'
+						options={options}
+						value={groupFilter}
+						onChange={changeFilter}
+						extra={[
+							{ value: ALL, label: "All items" },
+							{ value: UNGROUPED, label: "Not in any group" },
+						]}
+					/>
+				</div>
+				<span className='text-sm text-gray-500'>
+					<span translate='no'>{visibleData.length}</span> item(s){groupFilter !== ALL && " — a group includes its subgroups"}
+				</span>
+				{groupFilter !== ALL && (
+					<Button variant='ghost' size='sm' className='gap-1' onClick={() => changeFilter(ALL)}>
+						<X className='h-3.5 w-3.5' />
+						Clear filter
+					</Button>
+				)}
+			</div>
+
+			{selected.length > 0 && (
+				<div className='mb-3 flex flex-wrap items-center gap-3 rounded-md border border-blue-200 bg-blue-50 p-3'>
+					<span className='text-sm font-medium'>
+						<span translate='no'>{selected.length}</span> selected
+					</span>
+					<div className='w-72 max-w-full'>
+						<GroupSelect options={options} value={moveTarget} onChange={setMoveTarget} extra={[{ value: NO_GROUP, label: "No group (take out of its group)" }]} placeholder='Move to group…' disabled={moving} />
+					</div>
+					<Button size='sm' className='gap-1' disabled={!moveTarget || moving} onClick={moveSelected}>
+						<FolderInput className='h-4 w-4' />
+						Move selected
+					</Button>
+				</div>
+			)}
+
+			<DataTable
+				columns={columns}
+				data={visibleData}
+				pagination
+				highlightOnHover
+				pointerOnHover
+				customStyles={customStyles}
+				onRowClicked={handleRowClick}
+				selectableRows
+				onSelectedRowsChange={({ selectedRows }) => setSelected(selectedRows)}
+				clearSelectedRows={clearToggle}
+				noDataComponent={<p className='p-6 text-gray-500'>No items in this group.</p>}
+			/>
 		</div>
 	);
 }

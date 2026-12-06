@@ -134,6 +134,27 @@ client-safe; actions in `dashboard/components/low-stock-actions.ts`; page
 - Sidebar "Low Stock" badge (`lowStockCount`, sidebars are async server components),
   banner + "Low" marker on All Items and the item page.
 
+**Item groups** (`lib/item-groups.ts` = tree helpers + messages, client-safe; actions in
+`dashboard/components/item-group-actions.ts`; page `…/groups` for ADMIN and INVENTORY_MANAGER
+via `ItemGroupsPage` → `ItemGroupsClient`; `GroupSelect.tsx` = tree-aware picker):
+- `ItemGroup` (name, `parentId` self-relation, `sortOrder`) + nullable `Inventory.groupId`.
+  Both foreign keys are `onDelete: Restrict`: a group with items or subgroups can't be
+  deleted, so nothing is ever orphaned (the action checks first; the DB is the backstop).
+  `Inventory.category` stays as free text — it is **not** linked to groups.
+- Sibling names are unique ignoring case, enforced by a hand-written expression index
+  `ItemGroup_parent_name_key` on `(COALESCE(parentId,0), lower(name))` plus a check that a
+  group isn't its own parent. Prisma can't model either, so they exist only in the migration
+  SQL (another reason never to run `migrate dev`/`diff` here).
+- The DB holds a flat list; the tree, "Electrical › Cables" paths, descendants and counts are
+  derived in `lib/item-groups.ts` (cycle-safe). `updateItemGroup` renames and/or moves in one
+  Serializable transaction and refuses moving a group under itself or its own descendants.
+  A moved group goes last among its new siblings; `reorderItemGroup` swaps and renumbers.
+- Items: `groupId` is optional in `inventoryItemFields`. The edit dialog / `updateInventoryItem`
+  only change the group when the form sent the `groupId` field (blank = ungroup), like
+  `minQuantity`. `moveItemsToGroup` (≤500 ids) backs the bulk bar on All Items.
+- All Items filters client-side (all items are loaded anyway): a group includes its
+  subgroups; `?group=<id>` / `?group=none` set the initial filter (the tree page links there).
+
 ## HR
 
 Models: `EmployeeProfile` (1:1 User), `AttendanceRecord`, `EmployeeDocument`,

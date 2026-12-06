@@ -18,13 +18,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { UNIT_OPTIONS, qtyStep } from "@/lib/inventory-units";
 import { inventoryItemSchema, INVENTORY_ITEM_MESSAGES } from "@/lib/inventory-item-schema";
 import { inventoryBasePath } from "@/lib/inventory-paths";
+import type { GroupOption } from "@/lib/item-groups";
+import { ItemGroupPicker } from "./GroupSelect";
 
 // Every field is mandatory — rules shared with the server action
 const inventoryFormSchema = inventoryItemSchema;
 
 type InventoryFormValues = z.input<typeof inventoryFormSchema>;
 
-function AddInventoryForm({ role = "inventory_manager" }: { role?: string }) {
+function AddInventoryForm({ role = "inventory_manager", groups = [] }: { role?: string; groups?: GroupOption[] }) {
 	const [images, setImages] = React.useState<File[]>([]);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
@@ -44,6 +46,7 @@ function AddInventoryForm({ role = "inventory_manager" }: { role?: string }) {
 			location: "",
 			division: "DUBAI",
 			minQuantity: undefined,
+			groupId: "",
 		},
 	});
 
@@ -91,6 +94,7 @@ function AddInventoryForm({ role = "inventory_manager" }: { role?: string }) {
 		formData.append("location", values.location || "");
 		formData.append("division", values.division);
 		formData.append("minQuantity", values.minQuantity === undefined || values.minQuantity === null ? "" : String(values.minQuantity));
+		formData.append("groupId", values.groupId === undefined || values.groupId === null ? "" : String(values.groupId));
 
 		images.forEach((file) => {
 			formData.append("images", file);
@@ -160,6 +164,20 @@ function AddInventoryForm({ role = "inventory_manager" }: { role?: string }) {
 							<FormControl>
 								<Input placeholder='e.g., Tools, Materials, Parts' {...field} disabled={isSubmitting} />
 							</FormControl>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+
+				{/* Item group (optional) */}
+				<FormField
+					control={form.control}
+					name='groupId'
+					render={({ field }) => (
+						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
+							<FormLabel>Item Group</FormLabel>
+							<ItemGroupPicker options={groups} value={String(field.value ?? "")} onChange={field.onChange} disabled={isSubmitting} />
+							<p className='text-xs text-gray-500'>Optional. Where this item sits in the group tree, e.g. Electrical › Cables.</p>
 							<FormMessage />
 						</FormItem>
 					)}

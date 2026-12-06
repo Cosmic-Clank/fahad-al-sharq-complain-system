@@ -15,6 +15,8 @@ import { shrinkImageIfLarge } from "@/lib/shrink-image";
 import { formatQty, isValidQtyForUnit, QTY_EPSILON, qtyStep, unitLabel } from "@/lib/inventory-units";
 import { PO_MESSAGES } from "@/lib/purchase-orders";
 import { receivePurchaseOrderDelivery } from "./purchase-order-actions";
+import { computeVat, sumVat, UAE_VAT_RATE, type VatMode, type VatRateChoice } from "@/lib/vat";
+import { VatFields, VatSummary } from "./VatFields";
 
 export interface ReceivableLine {
 	id: number;
@@ -54,6 +56,9 @@ export default function ReceiveDeliveryForm({ poId, lines }: { poId: number; lin
 	const [bill, setBill] = React.useState<File | null>(null);
 	const [billInputKey, setBillInputKey] = React.useState(0);
 	const [notes, setNotes] = React.useState("");
+	// VAT of the whole delivery (one bill): 5% or none, and whether the costs typed already include it. The server recalculates.
+	const [vatRate, setVatRate] = React.useState<VatRateChoice>(String(UAE_VAT_RATE) as "5");
+	const [vatMode, setVatMode] = React.useState<VatMode>("INCL");
 	const [saving, setSaving] = React.useState(false);
 	const [error, setError] = React.useState<string | null>(null);
 
@@ -80,10 +85,11 @@ export default function ReceiveDeliveryForm({ poId, lines }: { poId: number; lin
 		setBill(prepared);
 	};
 
-	const total = lines.reduce((sum, l) => {
+	const vatParts = lines.flatMap((l) => {
 		const st = state[l.id];
-		return st && Number(st.quantity) > 0 && Number.isFinite(Number(st.cost)) ? sum + Number(st.cost) : sum;
-	}, 0);
+		return st && Number(st.quantity) > 0 && st.cost.trim() !== "" && Number.isFinite(Number(st.cost)) && Number(st.cost) >= 0 ? [computeVat(Number(st.cost), vatMode, Number(vatRate))] : [];
+	});
+	const sum = sumVat(vatParts);
 
 	const submit = async () => {
 		setError(null);
@@ -109,6 +115,8 @@ export default function ReceiveDeliveryForm({ poId, lines }: { poId: number; lin
 		formData.append("lines", JSON.stringify(payload));
 		formData.append("bill", bill);
 		formData.append("notes", notes);
+		formData.append("vatRate", vatRate);
+		formData.append("vatMode", vatMode);
 
 		setSaving(true);
 		try {
@@ -142,7 +150,7 @@ export default function ReceiveDeliveryForm({ poId, lines }: { poId: number; lin
 					<span>Item</span>
 					<span className='text-right'>Still due</span>
 					<span>Received now</span>
-					<span>Cost (AED)</span>
+					<span>Cost (AED, {vatMode === "INCL" ? "incl. VAT" : "excl. VAT"})</span>
 				</div>
 				{lines.map((l) => {
 					const st = state[l.id] ?? { quantity: "0", cost: "", costTouched: false };
@@ -184,6 +192,10 @@ export default function ReceiveDeliveryForm({ poId, lines }: { poId: number; lin
 				})}
 				<p className='text-xs text-gray-500'>Set &ldquo;Received now&rdquo; to 0 for items that didn&apos;t come in this delivery.</p>
 
+				<div className='space-y-2 pt-2'>
+					<VatFields idPrefix='delivery' rate={vatRate} mode={vatMode} onRateChange={setVatRate} onModeChange={setVatMode} disabled={saving} />
+					<VatSummary breakdown={vatParts.length > 0 ? { rate: Number(vatRate), ...sum } : null} label='Delivery total' />
+				</div>
 				<div className='grid gap-3 sm:grid-cols-2 pt-2'>
 					<div className='space-y-1'>
 						<label htmlFor='delivery-bill' className='text-sm font-medium flex items-center gap-1'>
@@ -219,7 +231,7 @@ export default function ReceiveDeliveryForm({ poId, lines }: { poId: number; lin
 				)}
 
 				<div className='flex flex-wrap items-center justify-between gap-2'>
-					<span className='font-semibold'>Delivery total: AED {aed(total)}</span>
+					<span className='font-semibold'>Delivery total (incl. VAT): AED {aed(sum.gross)}</span>
 					<Button onClick={submit} disabled={saving} className='gap-2 bg-green-700 hover:bg-green-800'>
 						{saving ? (
 							<>

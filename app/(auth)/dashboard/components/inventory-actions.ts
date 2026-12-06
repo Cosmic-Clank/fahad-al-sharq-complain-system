@@ -12,7 +12,7 @@ import { logActivity } from "@/lib/activity-log";
 import { getActor, requireRole } from "@/lib/authz";
 import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
 import { removeBill, uploadBill } from "@/lib/inventory-bills";
-import { round2 } from "@/lib/hr-payroll";
+import { computeVat, vatModeField, vatRateField } from "@/lib/vat";
 import { checkLowStock } from "@/lib/low-stock";
 import { groupPath, ITEM_GROUP_MESSAGES } from "@/lib/item-groups";
 
@@ -335,6 +335,9 @@ const restockSchema = z.object({
 			.positive(BILL_MESSAGES.costInvalid)
 			.max(MAX_RESTOCK_COST, BILL_MESSAGES.costTooHigh)
 	),
+	// VAT: the cost above is read as including or excluding VAT; the server works out net / VAT / total itself
+	vatRate: vatRateField,
+	vatMode: vatModeField,
 	notes: z.string().max(1000).optional().or(z.literal("")),
 	supplierName: z.string().trim().max(120).optional().or(z.literal("")),
 });
@@ -350,12 +353,19 @@ export async function restockInventoryItem(formData: FormData) {
 			itemId: formData.get("itemId"),
 			quantityToAdd: formData.get("quantityToAdd"),
 			cost: formData.get("cost"),
+			vatRate: formData.get("vatRate"),
+			vatMode: formData.get("vatMode"),
 			notes: formData.get("notes"),
 			supplierName: formData.get("supplierName") ?? "",
 		};
 
 		const validatedData = restockSchema.parse(rawData);
 		const itemId = Number(validatedData.itemId);
+
+		// Net / VAT / total are worked out here from what was typed (never taken from the browser); `cost` is the VAT-inclusive total
+		const vat = computeVat(validatedData.cost, validatedData.vatMode, validatedData.vatRate);
+		if (vat.gross > MAX_RESTOCK_COST) return { success: false, message: BILL_MESSAGES.costTooHigh };
+		const cost = vat.gross;
 
 		// Get current item
 		const item = await prismaClient.inventory.findUnique({
@@ -387,7 +397,6 @@ export async function restockInventoryItem(formData: FormData) {
 			return { success: false, message: uploaded.error === "invalid" ? BILL_MESSAGES.invalidBill : BILL_MESSAGES.billUploadFailed };
 		}
 		billPath = uploaded.path;
-		const cost = round2(validatedData.cost);
 
 		// Update quantity
 		const [updated] = await prismaClient.$transaction([
@@ -403,6 +412,8 @@ export async function restockInventoryItem(formData: FormData) {
 					transactionType: "ADD",
 					notes: validatedData.notes || "Restocked via restock form",
 					cost,
+					vatRate: vat.rate,
+					vatAmount: vat.vat,
 					billPath,
 					supplierName: validatedData.supplierName || null,
 					recordedByName: actor.name,
@@ -417,7 +428,7 @@ export async function restockInventoryItem(formData: FormData) {
 			action: "INVENTORY_RESTOCK",
 			entityType: "Inventory",
 			entityId: itemId,
-			details: `${actor.name} restocked "${item.itemName}" by ${validatedData.quantityToAdd} ${unitLabel(item.unit)} for ${cost} AED (new total ${newQuantity})`,
+			details: `${actor.name} restocked "${item.itemName}" by ${validatedData.quantityToAdd} ${unitLabel(item.unit)} for ${cost} AED incl. VAT (net ${vat.net} + VAT ${vat.rate}% ${vat.vat}; new total ${newQuantity})`,
 		});
 		await checkLowStock(itemId);
 

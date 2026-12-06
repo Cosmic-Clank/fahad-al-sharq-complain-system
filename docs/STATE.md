@@ -14,7 +14,7 @@ _Last updated: 2026-12-06_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261206290000_add_restock_edit_fields`.
+  `20261206310000_add_restock_vat`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -23,6 +23,22 @@ _Last updated: 2026-12-06_
 
 ## Recently shipped (newest first)
 
+- 2026-12-06 — **VAT on restock costs** (UAE VAT 5%; branch `claude/restock-vat-f77ff9`). Every place a restock cost is
+  entered or edited — the restock form, receiving a PO delivery, admin restock edit, admin delivery correction — has a
+  **VAT** select (VAT 5% default / No VAT 0%) and **"the amount I enter includes / excludes VAT"**, with live Net / VAT /
+  Total. The server recalculates (whole fils, VAT rounded half-up, net + VAT = total) and stores `vatRate` + `vatAmount`
+  next to `cost` (which stays the VAT-inclusive total). **Restock Costs** + Excel now show Net, VAT, Total with period
+  totals; voided rows stay out, edited rows recalculate. Restocks recorded before this have **no VAT breakdown** (columns
+  null, nothing was written to them): they show "—" for Net/VAT, count in the Total only, and a note on the page says
+  how many/how much; the admin can add a VAT to one later by editing it ("Not recorded" is the default there so a plain
+  edit never invents a VAT). Migration `20261206310000_add_restock_vat` is applied to production (2 nullable columns + a
+  check constraint). Tested as admin in the browser with temporary items/supplier/PO/bills (all deleted, incl. their
+  audit-log rows): amount incl. VAT, excl. VAT, 0%, awkward amount 10.01 (incl → net 9.53 + VAT 0.48; excl → 10.01 + 0.50
+  = 10.51), a restock edit changing 5% → 0%, an old row edited as "Not recorded" and then given 5%, a PO delivery received
+  with VAT and then corrected to "excludes VAT", a void (drops out of Net/VAT/Total), report totals, and the Excel
+  contents (read back from the real export). The maths was also brute-forced for every amount 0.00–5000.00 AED.
+  **Not checked:** any `INVENTORY_MANAGER` login, the PO PDF export, Arabic display
+  (dictionary keys checked by script), a PO delivery whose lines are some voided/some not.
 - 2026-12-06 — **Admin can edit saved warehouse records** (ADMIN only; branch `claude/admin-warehouse-edits-d4b38e`).
   Restocks: Edit (quantity, total cost ⇄ price per unit, date, supplier, note, replace bill) and Void on each row of
   **Restock Costs**; a quantity change moves stock by the difference (refused if it would go negative). Purchase
@@ -149,6 +165,7 @@ _Last updated: 2026-12-06_
 ## Next up
 
 - Client fills in minimum levels (Low Stock → Set minimums).
+- Ask the client whether the 5% estimate for old restocks (before VAT was added) is wanted — today they show "—".
 - Next inventory request from the client's list (the orchestrating session knows the numbering).
 - Decide which existing events should also notify (new inventory request,
   leave requests, request approved/rejected, …).

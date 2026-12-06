@@ -242,6 +242,10 @@ model InventoryTransaction {
   employeeId        Int?
   /// Restocks: purchase cost (AED) and bill file path in the private inventory-bills bucket
   cost              Float?
+  /// VAT on a restock, set together (null on restocks recorded before VAT was added): `cost` is the VAT-INCLUSIVE
+  /// total, `vatRate` a percentage (5 or 0) and `vatAmount` the VAT in AED (2 decimals); net = cost - vatAmount
+  vatRate           Float?
+  vatAmount         Float?
   billPath          String?
   recordedByName    String?
   /// Set when the stock came in as a delivery on a purchase order

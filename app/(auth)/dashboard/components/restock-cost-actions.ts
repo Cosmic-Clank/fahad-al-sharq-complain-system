@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/authz";
 import { dubaiDayEnd, dubaiDayStart } from "@/lib/dubai-time";
 import { signedBillUrls } from "@/lib/inventory-bills";
 import { round2 } from "@/lib/hr-payroll";
+import { restockVatTotals, storedVat } from "@/lib/vat";
 import { buildRestockCostWorkbook, workbookToBase64, XLSX_MIME, type RestockCostXlsxRow } from "@/lib/xlsx-reports";
 import { poNumber } from "@/lib/purchase-orders";
 import { dubaiDayOf, NOT_RESTOCK_NOTES, userNoteOf } from "@/lib/warehouse-edit";
@@ -49,8 +50,12 @@ export interface RestockCostReport {
 	rows: RestockCostRow[];
 	totalCost: number;
 	withoutCost: number;
+	/** Restocks that have a cost but no VAT breakdown (recorded before VAT was added): their total is in `totalCost`, not in `vat` */
+	withoutVat: { count: number; total: number };
+	/** Sum over the restocks that do have a breakdown: net + vat = total */
+	vat: { rows: number; net: number; vat: number; total: number };
 	/** newest month first */
-	months: { month: string; restocks: number; cost: number }[];
+	months: { month: string; restocks: number; cost: number; net: number; vat: number; withoutVatCost: number }[];
 }
 
 function requireInventoryAccess() {
@@ -89,6 +94,8 @@ async function loadRestocks(filters: RestockCostFilters, withBillLinks: boolean,
 			quantity: true,
 			notes: true,
 			cost: true,
+			vatRate: true,
+			vatAmount: true,
 			billPath: true,
 			recordedByName: true,
 			createdAt: true,
@@ -119,6 +126,9 @@ async function loadRestocks(filters: RestockCostFilters, withBillLinks: boolean,
 			quantity: t.quantity,
 			unit: t.inventory.unit,
 			cost: t.cost,
+			vatRate: t.vatRate,
+			vatAmount: t.vatAmount,
+			net: storedVat(t.cost, t.vatRate, t.vatAmount)?.net ?? null,
 			recordedBy: t.recordedByName,
 			notes: t.purchaseOrderId !== null ? deliveryNoteOf(t.notes, t.purchaseOrderId) : userNoteOf(t.notes) || null,
 			day: dubaiDayOf(t.createdAt),
@@ -145,22 +155,30 @@ export async function getVoidedRestocks(filters: RestockCostFilters): Promise<Re
 
 /** Every restock in the range with its cost and bill, plus totals per month. */
 export async function getRestockCostReport(filters: RestockCostFilters): Promise<RestockCostReport> {
-	if (!(await requireInventoryAccess())) return { rows: [], totalCost: 0, withoutCost: 0, months: [] };
+	if (!(await requireInventoryAccess())) return { rows: [], totalCost: 0, withoutCost: 0, withoutVat: { count: 0, total: 0 }, vat: { rows: 0, net: 0, vat: 0, total: 0 }, months: [] };
 	const rows = await loadRestocks(filters, true);
 
-	const byMonth = new Map<string, { restocks: number; cost: number }>();
+	const byMonth = new Map<string, typeof rows>();
 	for (const r of rows) {
-		const m = byMonth.get(r.month) ?? { restocks: 0, cost: 0 };
-		m.restocks += 1;
-		m.cost += r.cost ?? 0;
+		const m = byMonth.get(r.month) ?? [];
+		m.push(r);
 		byMonth.set(r.month, m);
 	}
 
+	const totals = restockVatTotals(rows);
+
 	return {
 		rows,
-		totalCost: round2(rows.reduce((s, r) => s + (r.cost ?? 0), 0)),
+		totalCost: totals.total,
 		withoutCost: rows.filter((r) => r.cost === null).length,
-		months: [...byMonth.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([month, v]) => ({ month, restocks: v.restocks, cost: round2(v.cost) })),
+		withoutVat: totals.withoutVat,
+		vat: totals.vat,
+		months: [...byMonth.entries()]
+			.sort((a, b) => b[0].localeCompare(a[0]))
+			.map(([month, list]) => {
+				const t = restockVatTotals(list);
+				return { month, restocks: list.length, cost: t.total, net: t.vat.net, vat: t.vat.vat, withoutVatCost: t.withoutVat.total };
+			}),
 	};
 }
 

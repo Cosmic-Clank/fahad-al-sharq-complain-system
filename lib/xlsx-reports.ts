@@ -3,6 +3,7 @@
 import ExcelJS from "exceljs";
 import { daysInMonth, monthLabel } from "./hr-dates";
 import { unitLabel } from "./inventory-units";
+import { restockVatTotals } from "./vat";
 import type { SalarySummary } from "./hr-salary-summary";
 
 const FILL = {
@@ -238,13 +239,19 @@ export interface RestockCostXlsxRow {
 	itemCode: string | null;
 	quantity: number;
 	unit: string;
-	cost: number | null; // null for restocks recorded before costs were required
+	/** The VAT-INCLUSIVE total; null for restocks recorded before costs were required */
+	cost: number | null;
+	/** VAT breakdown: null on restocks recorded before VAT was added (they only have the total) */
+	vatRate: number | null;
+	vatAmount: number | null;
+	/** cost − VAT; null when there is no breakdown */
+	net: number | null;
 	recordedBy: string | null;
 	notes: string | null;
 	hasBill: boolean;
 	/** Supplier typed on the restock, or the supplier of the purchase order it came in on */
 	supplierName: string | null;
-	/** cost / quantity */
+	/** cost / quantity (VAT included) */
 	unitPrice: number | null;
 }
 
@@ -253,23 +260,27 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 	wb.creator = "Fahad Al Sharq AC Systems LLC";
 	const ws = wb.addWorksheet("Restock Costs", { views: [{ state: "frozen", ySplit: 4 }] });
 
-	ws.mergeCells("A1:H1");
+	ws.mergeCells("A1:I1");
 	ws.getCell("A1").value = "Fahad Al Sharq AC Systems LLC — Restock Costs (material purchases)";
 	ws.getCell("A1").font = { bold: true, size: 13 };
-	ws.mergeCells("A2:H2");
+	ws.mergeCells("A2:I2");
 	ws.getCell("A2").value = rangeLabel;
 	ws.getCell("A2").font = { size: 9, color: { argb: "FF6B7280" } };
 
 	const header = ws.getRow(4);
-	["Date", "Item", "Code", "Quantity", "Unit", "Cost (AED)", "Recorded By", "Bill", "Notes", "Supplier", "Unit price (AED)"].forEach((label, i) => {
+	["Date", "Item", "Code", "Quantity", "Unit", "Net (AED)", "VAT %", "VAT (AED)", "Total incl. VAT (AED)", "Recorded By", "Bill", "Notes", "Supplier", "Unit price incl. VAT (AED)"].forEach((label, i) => {
 		const cell = header.getCell(1 + i);
 		cell.value = label;
 		cell.font = { bold: true, size: 10 };
 		cell.fill = FILL.header;
 	});
 
+	const money = (cell: ExcelJS.Cell, value: number) => {
+		cell.value = value;
+		cell.numFmt = "#,##0.00";
+	};
+
 	let r = 5;
-	let total = 0;
 	for (const row of rows) {
 		const wsRow = ws.getRow(r++);
 		wsRow.getCell(1).value = row.date;
@@ -278,30 +289,45 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 		wsRow.getCell(4).value = Number(row.quantity.toFixed(3));
 		wsRow.getCell(5).value = unitLabel(row.unit);
 		if (row.cost !== null) {
-			wsRow.getCell(6).value = row.cost;
-			wsRow.getCell(6).numFmt = "#,##0.00";
-			total += row.cost;
+			if (row.net !== null && row.vatAmount !== null && row.vatRate !== null) {
+				money(wsRow.getCell(6), row.net);
+				wsRow.getCell(7).value = row.vatRate / 100;
+				wsRow.getCell(7).numFmt = "0%";
+				money(wsRow.getCell(8), row.vatAmount);
+			} else {
+				// recorded before VAT was added: only the VAT-inclusive total is known, nothing is estimated
+				wsRow.getCell(6).value = "no VAT breakdown";
+				wsRow.getCell(6).font = { italic: true, color: { argb: "FF6B7280" } };
+			}
+			money(wsRow.getCell(9), row.cost);
 		} else {
-			wsRow.getCell(6).value = "not recorded";
+			wsRow.getCell(9).value = "not recorded";
 		}
-		wsRow.getCell(7).value = row.recordedBy ?? "";
-		wsRow.getCell(8).value = row.hasBill ? "Yes" : "No";
-		wsRow.getCell(9).value = row.notes ?? "";
-		wsRow.getCell(10).value = row.supplierName ?? "";
-		if (row.unitPrice !== null) {
-			wsRow.getCell(11).value = row.unitPrice;
-			wsRow.getCell(11).numFmt = "#,##0.00";
-		}
+		wsRow.getCell(10).value = row.recordedBy ?? "";
+		wsRow.getCell(11).value = row.hasBill ? "Yes" : "No";
+		wsRow.getCell(12).value = row.notes ?? "";
+		wsRow.getCell(13).value = row.supplierName ?? "";
+		if (row.unitPrice !== null) money(wsRow.getCell(14), row.unitPrice);
 	}
 
+	// Totals of the filtered period (exact, in fils). Net and VAT only add up the restocks that have a breakdown.
+	const t = restockVatTotals(rows);
 	const totalRow = ws.getRow(r + 1);
-	totalRow.getCell(5).value = "Total cost:";
+	totalRow.getCell(5).value = "Total:";
 	totalRow.getCell(5).font = { bold: true };
-	totalRow.getCell(6).value = Number(total.toFixed(2));
-	totalRow.getCell(6).numFmt = "#,##0.00";
-	totalRow.getCell(6).font = { bold: true };
+	if (t.vat.rows > 0) {
+		money(totalRow.getCell(6), t.vat.net);
+		money(totalRow.getCell(8), t.vat.vat);
+	}
+	money(totalRow.getCell(9), t.total);
+	for (const c of [6, 8, 9]) totalRow.getCell(c).font = { bold: true };
+	if (t.withoutVat.count > 0) {
+		const note = ws.getRow(r + 2);
+		note.getCell(5).value = `Net and VAT cover ${t.vat.rows} restock(s) with a VAT breakdown (total ${t.vat.total.toFixed(2)} AED). ${t.withoutVat.count} older restock(s), ${t.withoutVat.total.toFixed(2)} AED, were recorded before VAT was added: only their VAT-inclusive total is known, so they are in the Total only.`;
+		note.getCell(5).font = { italic: true, size: 9, color: { argb: "FF6B7280" } };
+	}
 
-	[18, 30, 14, 10, 7, 14, 18, 7, 40, 24, 16].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+	[18, 30, 14, 10, 7, 14, 8, 12, 16, 18, 7, 40, 24, 16].forEach((w, i) => (ws.getColumn(i + 1).width = w));
 	return wb;
 }
 

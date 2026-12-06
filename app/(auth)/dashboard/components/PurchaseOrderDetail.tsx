@@ -178,7 +178,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 				<Card className='p-0 overflow-hidden'>
 					<div className='px-4 py-3 bg-gray-50 border-b font-semibold flex justify-between'>
 						<span>Deliveries received</span>
-						<span>Total cost: AED {aed(po.receivedCost)}</span>
+						<span>Total cost (incl. VAT): AED {aed(po.receivedCost)}</span>
 					</div>
 					<div className='overflow-x-auto'>
 						<Table>
@@ -186,7 +186,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 								<TableRow>
 									<TableHead>Date</TableHead>
 									<TableHead>Items</TableHead>
-									<TableHead className='text-right'>Cost (AED)</TableHead>
+									<TableHead className='text-right'>Cost incl. VAT (AED)</TableHead>
 									<TableHead>Recorded by</TableHead>
 									<TableHead>Bill</TableHead>
 									{role === "admin" && <TableHead />}
@@ -216,7 +216,14 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 												</span>
 											)}
 										</TableCell>
-										<TableCell className='text-right font-medium align-top'>{aed(d.totalCost)}</TableCell>
+										<TableCell className='text-right font-medium align-top'>
+											{aed(d.totalCost)}
+											{d.vat && (
+												<span className='block text-xs font-normal text-gray-500' data-testid='delivery-vat'>
+													net {aed(d.vat.net)} + VAT {d.vat.rate}% {aed(d.vat.vat)}
+												</span>
+											)}
+										</TableCell>
 										<TableCell className='text-sm align-top'>{d.recordedBy ?? "—"}</TableCell>
 										<TableCell className='align-top'>
 											{d.billUrl ? (
@@ -238,6 +245,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 															notes: d.notes,
 															hasBill: d.hasBill,
 															billUrl: d.billUrl,
+															vatRate: d.vat?.rate ?? null,
 															lines: d.lines.map((l) => ({ id: l.id, itemName: l.itemName, unit: l.unit, quantity: l.quantity, cost: l.cost })),
 														}}
 													/>

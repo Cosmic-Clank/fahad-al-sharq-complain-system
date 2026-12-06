@@ -20,12 +20,16 @@ import { todayYmdDubai } from "@/lib/hr-dates";
 import { deliveryEditSchema, EARLIEST_RESTOCK_DATE, type DeliveryEditValues } from "@/lib/warehouse-edit";
 import { updatePurchaseOrderDelivery, voidPurchaseOrderDelivery } from "./warehouse-edit-actions";
 import { VoidDialog } from "./RestockEditButtons";
+import { computeVat, rateChoiceOf, sumVat, type VatMode, type VatRateChoice } from "@/lib/vat";
+import { VatFields, VatSummary } from "./VatFields";
 
 export interface EditableDelivery {
 	anchorId: number;
 	/** Dubai "YYYY-MM-DD" */
 	day: string;
 	notes: string | null;
+	/** VAT rate of the delivery's lines (one bill); null when they have no VAT breakdown (recorded before VAT was added) */
+	vatRate: number | null;
 	hasBill: boolean;
 	billUrl: string | null;
 	lines: { id: number; itemName: string; unit: string; quantity: number; cost: number | null }[];
@@ -60,11 +64,13 @@ function DeliveryEditDialog({ delivery, poNumber, open, onOpenChange }: { delive
 	const [saving, setSaving] = useState(false);
 	const [bill, setBill] = useState<File | null>(null);
 	const [billError, setBillError] = useState<string | null>(null);
-	const schema = useMemo(() => deliveryEditSchema(delivery.lines.map((l) => l.unit)), [delivery.lines]);
+	const schema = useMemo(() => deliveryEditSchema(delivery.lines.map((l) => l.unit), { vatOptional: delivery.vatRate === null }), [delivery.lines, delivery.vatRate]);
 
 	const initial = useMemo<DeliveryEditValues>(
 		() => ({
 			lines: delivery.lines.map((l) => ({ quantity: String(l.quantity), cost: l.cost === null ? "" : money(l.cost) })),
+			vatRate: rateChoiceOf(delivery.vatRate),
+			vatMode: "INCL",
 			date: delivery.day,
 			notes: delivery.notes ?? "",
 		}),
@@ -84,7 +90,12 @@ function DeliveryEditDialog({ delivery, poNumber, open, onOpenChange }: { delive
 	}, [open, delivery.anchorId]);
 
 	const watched = form.watch("lines");
-	const total = (watched ?? []).reduce((s, l) => (Number(l?.quantity) > 0 && Number.isFinite(Number(l?.cost)) ? s + Number(l.cost) : s), 0);
+	const vatRate = form.watch("vatRate");
+	const vatMode = form.watch("vatMode");
+	// Live Net / VAT / Total of the lines that arrive (the server works the same numbers out again when saving)
+	const parts = vatRate === "" ? [] : (watched ?? []).flatMap((l) => (Number(l?.quantity) > 0 && String(l?.cost ?? "").trim() !== "" && Number.isFinite(Number(l?.cost)) && Number(l.cost) >= 0 ? [computeVat(Number(l.cost), vatMode, Number(vatRate))] : []));
+	const sum = sumVat(parts);
+	const total = vatRate === "" ? (watched ?? []).reduce((s, l) => (Number(l?.quantity) > 0 && Number.isFinite(Number(l?.cost)) ? s + Number(l.cost) : s), 0) : sum.gross;
 
 	const onBillChange = async (file: File | undefined) => {
 		setBillError(null);
@@ -117,6 +128,8 @@ function DeliveryEditDialog({ delivery, poNumber, open, onOpenChange }: { delive
 					}))
 				)
 			);
+			formData.append("vatRate", values.vatRate);
+			formData.append("vatMode", values.vatMode);
 			formData.append("date", values.date);
 			formData.append("notes", values.notes);
 			if (bill) formData.append("bill", bill);
@@ -155,7 +168,7 @@ function DeliveryEditDialog({ delivery, poNumber, open, onOpenChange }: { delive
 							<div className='hidden sm:grid sm:grid-cols-[1fr_130px_130px] gap-2 text-xs font-medium text-gray-500'>
 								<span>Item</span>
 								<span>Quantity</span>
-								<span>Cost (AED)</span>
+								<span>Cost (AED{vatRate === "" ? "" : vatMode === "INCL" ? ", incl. VAT" : ", excl. VAT"})</span>
 							</div>
 							{fields.map((f, i) => {
 								const line = delivery.lines[i];
@@ -195,7 +208,9 @@ function DeliveryEditDialog({ delivery, poNumber, open, onOpenChange }: { delive
 									</div>
 								);
 							})}
-							<p className='text-sm font-semibold'>Delivery total: AED {aed(total)}</p>
+							<VatFields idPrefix={`delivery-${delivery.anchorId}`} rate={vatRate} mode={vatMode} onRateChange={(v: VatRateChoice) => form.setValue("vatRate", v)} onModeChange={(v: VatMode) => form.setValue("vatMode", v)} allowNotRecorded={delivery.vatRate === null} disabled={saving} />
+							<VatSummary breakdown={parts.length > 0 ? { rate: Number(vatRate), ...sum } : null} notRecorded={vatRate === ""} label='Delivery total' />
+							<p className='text-sm font-semibold'>Delivery total{vatRate === "" ? "" : " (incl. VAT)"}: AED {aed(total)}</p>
 						</div>
 
 						<FormField

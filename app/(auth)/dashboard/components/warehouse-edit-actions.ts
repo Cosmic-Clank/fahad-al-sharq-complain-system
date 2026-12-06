@@ -10,8 +10,9 @@ import type { Prisma } from "@/app/generated/prisma";
 import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 import { round2 } from "@/lib/hr-payroll";
+import { priceAmount, VAT_MESSAGES, vatModeField, vatRateField, vatText } from "@/lib/vat";
 import { checkLowStock } from "@/lib/low-stock";
-import { BILL_MESSAGES } from "@/lib/inventory-bill-rules";
+import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
 import { removeBill, uploadBill } from "@/lib/inventory-bills";
 import { formatQty, isValidQtyForUnit, QTY_EPSILON } from "@/lib/inventory-units";
 import { DELIVERY_EDITABLE_STATUSES, derivePoStatus, MAX_PO_LINE_COST, poNumber } from "@/lib/purchase-orders";
@@ -55,6 +56,8 @@ interface Row {
 	inventoryId: number;
 	quantity: number;
 	cost: number | null;
+	vatRate: number | null;
+	vatAmount: number | null;
 	notes: string | null;
 	billPath: string | null;
 	createdAt: Date;
@@ -69,6 +72,8 @@ const ROW_SELECT = {
 	inventoryId: true,
 	quantity: true,
 	cost: true,
+	vatRate: true,
+	vatAmount: true,
 	notes: true,
 	billPath: true,
 	createdAt: true,
@@ -177,7 +182,7 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 
 	const before = await prismaClient.inventoryTransaction.findUnique({
 		where: { id },
-		select: { cost: true, billPath: true, purchaseOrderId: true, voidedAt: true, transactionType: true, notes: true, inventory: { select: { unit: true } } },
+		select: { cost: true, vatRate: true, billPath: true, purchaseOrderId: true, voidedAt: true, transactionType: true, notes: true, inventory: { select: { unit: true } } },
 	});
 	if (!before) return { success: false, message: M.notFound };
 	if (before.transactionType !== "ADD" || (before.notes !== null && NOT_RESTOCK_NOTES.includes(before.notes))) return { success: false, message: M.notRestock };
@@ -185,16 +190,24 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 	if (before.purchaseOrderId !== null) return { success: false, message: M.isDelivery };
 
 	// Restocks made before costs were required have none; those may stay without (everything else needs one)
-	const parsed = restockEditSchema(before.inventory.unit, { costOptional: before.cost === null }).safeParse({
+	const parsed = restockEditSchema(before.inventory.unit, { costOptional: before.cost === null, vatOptional: before.vatRate === null }).safeParse({
 		quantity: formData.get("quantity"),
 		cost: formData.get("cost"),
+		vatRate: formData.get("vatRate") ?? "",
+		vatMode: formData.get("vatMode") ?? "INCL",
 		date: formData.get("date"),
 		supplierName: formData.get("supplierName") ?? "",
 		notes: formData.get("notes") ?? "",
 	});
 	if (!parsed.success) return { success: false, message: firstMessage(parsed.error) };
 	const input = parsed.data;
-	const cost = input.cost === undefined ? null : round2(input.cost);
+	// Net / VAT / total are worked out here from what the admin typed (cost = the VAT-inclusive total). An old restock that has
+	// no VAT breakdown may stay without one ("not recorded"): then the amount is kept as the total, as it always was.
+	const priced = input.cost === undefined ? null : priceAmount(input.cost, input.vatMode, input.vatRate);
+	if (priced && priced.cost > MAX_RESTOCK_COST) return { success: false, message: M.costTooHigh };
+	const cost = priced ? priced.cost : null;
+	const vatRate = priced ? priced.vatRate : null;
+	const vatAmount = priced ? priced.vatAmount : null;
 
 	const file = formData.get("bill");
 	let newBillPath: string | null = null;
@@ -220,7 +233,8 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 			const changes: string[] = [];
 			const u = unitWord(row.inventory.unit);
 			if (quantityChanged) changes.push(`quantity ${num(row.quantity)} → ${quantity} ${u}`);
-			if ((cost ?? null) !== row.cost) changes.push(`cost ${row.cost ?? "none"} → ${cost ?? "none"} AED`);
+			if ((cost ?? null) !== row.cost) changes.push(`cost ${row.cost ?? "none"} → ${cost ?? "none"} AED (incl. VAT)`);
+			if (vatRate !== row.vatRate || vatAmount !== row.vatAmount) changes.push(`VAT ${vatText(row.vatRate, row.vatAmount)} → ${vatText(vatRate, vatAmount)}`);
 			if (date.getTime() !== row.createdAt.getTime()) changes.push(`date ${dubaiDayOf(row.createdAt)} → ${input.date}`);
 			if (supplierName !== row.supplierName) changes.push(`supplier "${row.supplierName ?? ""}" → "${supplierName ?? ""}"`);
 			if (notes !== (row.notes ?? DEFAULT_RESTOCK_NOTE)) changes.push(`note "${row.notes ?? ""}" → "${notes}"`);
@@ -232,6 +246,8 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 				data: {
 					quantity,
 					cost,
+					vatRate,
+					vatAmount,
 					notes,
 					supplierName,
 					createdAt: date,
@@ -345,7 +361,18 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 	const lines = parsedLines.data;
 	if (new Set(lines.map((l) => l.transactionId)).size !== lines.length) return { success: false, message: M.deliveryLinesInvalid };
 	if (lines.every((l) => l.quantity <= QTY_EPSILON)) return { success: false, message: M.deliveryAllZero };
-	const totalCost = round2(lines.filter((l) => l.quantity > QTY_EPSILON).reduce((s, l) => s + l.cost, 0));
+	// VAT is one setting for the whole delivery (one bill). Empty = "not recorded", allowed only while its lines have no VAT yet (checked in the transaction).
+	const rateText = String(formData.get("vatRate") ?? "").trim();
+	let vatRate: number | undefined;
+	if (rateText !== "") {
+		const r = vatRateField.safeParse(rateText);
+		if (!r.success) return { success: false, message: firstMessage(r.error) };
+		vatRate = r.data;
+	}
+	const vatMode = vatModeField.safeParse(formData.get("vatMode") ?? "INCL");
+	if (!vatMode.success) return { success: false, message: firstMessage(vatMode.error) };
+	// the VAT-inclusive total, worked out here from the typed amounts
+	const totalCost = round2(lines.filter((l) => l.quantity > QTY_EPSILON).reduce((s, l) => s + priceAmount(l.cost, vatMode.data, vatRate).cost, 0));
 	if (totalCost <= 0) return { success: false, message: M.deliveryCostTotalZero };
 	if (totalCost > MAX_PO_LINE_COST) return { success: false, message: M.costTooHigh };
 
@@ -368,6 +395,7 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 			const { rows, po } = await loadGroup(tx, anchorId, true);
 			if (!po) throw new EditError(M.notDelivery);
 			const byId = new Map(rows.map((r) => [r.id, r]));
+			if (vatRate === undefined && rows.some((r) => r.vatRate !== null)) throw new EditError(VAT_MESSAGES.rateRequired);
 			if (lines.length !== rows.length || lines.some((l) => !byId.has(l.transactionId))) throw new EditError(M.changedMeanwhile);
 
 			const number = poNumber(po.id);
@@ -381,7 +409,8 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 				if (Math.abs(row.quantity - l.expectedQuantity) > QTY_EPSILON) throw new EditError(M.changedMeanwhile);
 				const quantity = Number(l.quantity.toFixed(3));
 				if (quantity > QTY_EPSILON && !isValidQtyForUnit(quantity, row.inventory.unit)) throw new EditError(M.quantityWhole);
-				const cost = round2(l.cost);
+				const priced = priceAmount(l.cost, vatMode.data, vatRate);
+				const cost = priced.cost;
 				const u = unitWord(row.inventory.unit);
 				const label = `"${row.inventory.itemName}"`;
 
@@ -397,7 +426,8 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 				const date2 = dubaiDayOf(row.createdAt) !== date.data ? moveToDubaiDay(row.createdAt, date.data) : row.createdAt;
 				const lineChanges: string[] = [];
 				if (quantityChanged) lineChanges.push(`quantity ${num(row.quantity)} → ${quantity} ${u}`);
-				if (cost !== row.cost) lineChanges.push(`cost ${row.cost ?? "none"} → ${cost} AED`);
+				if (cost !== row.cost) lineChanges.push(`cost ${row.cost ?? "none"} → ${cost} AED (incl. VAT)`);
+				if (priced.vatRate !== row.vatRate || priced.vatAmount !== row.vatAmount) lineChanges.push(`VAT ${vatText(row.vatRate, row.vatAmount)} → ${vatText(priced.vatRate, priced.vatAmount)}`);
 				if (lineChanges.length) changes.push(`${label}: ${lineChanges.join(", ")}`);
 				const shared = date2.getTime() !== row.createdAt.getTime() || notes !== row.notes || !!newBillPath;
 				if (lineChanges.length === 0 && !shared) continue;
@@ -407,6 +437,8 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 					data: {
 						quantity,
 						cost,
+						vatRate: priced.vatRate,
+						vatAmount: priced.vatAmount,
 						notes,
 						createdAt: date2,
 						...(newBillPath ? { billPath: newBillPath } : {}),

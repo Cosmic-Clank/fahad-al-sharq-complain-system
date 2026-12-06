@@ -160,6 +160,7 @@ components/ui/              # shadcn/ui components
 - `NEXT_PRIVATE_SUPABASE_SECRET_DEFAULT_KEY` must never be exposed to the client (server-only)
 - The server runs in UTC — format server-rendered dates with `lib/dubai-time.ts`, not `toLocaleString()`
 - pdf-lib uses Helvetica (WinAnsi): pass text through `toWinAnsi` (`lib/pdf-text.ts`) and check signatures with `isValidSignature` before `embedPng` (a corrupt PNG hangs pdf-lib)
+- Restock money: `InventoryTransaction.cost` is the **VAT-inclusive total**; VAT is `vatRate`/`vatAmount` (null on pre-VAT rows) — always compute with `lib/vat.ts`, in whole fils, never from client numbers
 - Stock changes must be atomic: conditional `updateMany` / transactions, compare with `QTY_EPSILON`
 - ESLint errors are ignored during `next build` — fix them separately with `pnpm lint`
 - The `(auth)` route group is a layout group only — it does not add `/auth` to the URL

@@ -93,6 +93,18 @@ completed, else filed).
   `lib/shrink-image.ts`). Bills go to the PRIVATE bucket `inventory-bills`, shown
   only via 1-hour signed links (`lib/inventory-bills.ts`). **Restock Costs**
   report lists them; restocks before 2026-11-07 have no cost/bill.
+- **Restock VAT** (`lib/vat.ts` = rates, maths, messages, Zod fields — client-safe; UI `VatFields.tsx` = the VAT select +
+  Net/VAT/Total preview): `InventoryTransaction.cost` is, and always was, the **VAT-inclusive total**; `vatRate` (5 or 0,
+  percent) and `vatAmount` (AED) are nullable and set together; net = cost − vatAmount (never stored). Rows recorded
+  before VAT existed have both null = "no breakdown" and nothing estimates one. Every action that writes a restock cost
+  (`restockInventoryItem`, `receivePurchaseOrderDelivery`, `updateRestock`, `updatePurchaseOrderDelivery`) takes the amount as
+  typed plus `vatRate` + `vatMode` (`INCL`/`EXCL`) and recomputes with `computeVat`/`priceAmount` — client numbers are
+  never stored. Maths is integer fils: INCL vat = round(total × r ⁄ (100+r)), EXCL vat = round(net × r ⁄ 100), half-up, the
+  other figure by subtraction, so net + VAT = total exactly. A PO delivery has one VAT setting for the whole delivery (one
+  bill), applied per line. Editing: "Not recorded" is offered (and is the default) only for a restock/delivery that has no
+  breakdown, so a plain edit doesn't invent one; a cost added to a restock that had none requires a VAT. Restock Costs
+  (`restock-cost-actions.ts`) and the Excel (`buildRestockCostWorkbook`) get Net/VAT/Total per row and period totals from
+  `restockVatTotals`; rows without a breakdown show "—" and are in the Total only, with a note of their count and amount.
 - Buildings are deactivated, never deleted (`Buildings.isActive`): hidden from new
   complaints/requests, still shown in history and reports.
 

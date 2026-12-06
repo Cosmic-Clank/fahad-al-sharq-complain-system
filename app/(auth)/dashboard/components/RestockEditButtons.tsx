@@ -22,6 +22,8 @@ import { todayYmdDubai } from "@/lib/hr-dates";
 import { EARLIEST_RESTOCK_DATE, MAX_RESTOCK_NOTE, MAX_SUPPLIER_NAME, MAX_VOID_REASON, restockEditSchema, unitPriceText, type RestockEditValues } from "@/lib/warehouse-edit";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { updateRestock, voidRestock } from "./warehouse-edit-actions";
+import { computeVat, rateChoiceOf, storedVat, type VatMode, type VatRateChoice } from "@/lib/vat";
+import { VatFields, VatSummary } from "./VatFields";
 
 /** What the edit form needs to know about one restock (a row of the Restock Costs report). */
 export interface EditableRestock {
@@ -30,6 +32,9 @@ export interface EditableRestock {
 	unit: string;
 	quantity: number;
 	cost: number | null;
+	/** VAT breakdown; null on restocks recorded before VAT was added */
+	vatRate: number | null;
+	vatAmount: number | null;
 	/** Dubai "YYYY-MM-DD" */
 	day: string;
 	supplierName: string | null;
@@ -78,13 +83,18 @@ function RestockEditDialog({ restock, open, onOpenChange }: { restock: EditableR
 	const [saving, setSaving] = useState(false);
 	const [bill, setBill] = useState<File | null>(null);
 	const [billError, setBillError] = useState<string | null>(null);
-	const schema = useMemo(() => restockEditSchema(restock.unit, { costOptional: restock.cost === null }), [restock.unit, restock.cost]);
+	// A restock with no VAT breakdown (recorded before VAT was added) may stay without one: the VAT select then offers "Not recorded"
+	const canLeaveVatUnrecorded = restock.vatRate === null && restock.cost !== null;
+	const schema = useMemo(() => restockEditSchema(restock.unit, { costOptional: restock.cost === null, vatOptional: restock.vatRate === null }), [restock.unit, restock.cost, restock.vatRate]);
 
 	const initial = useMemo<RestockEditValues>(
 		() => ({
 			quantity: String(restock.quantity),
 			cost: restock.cost === null ? "" : money(restock.cost),
 			unitPrice: unitPriceText(restock.cost, restock.quantity),
+			// the amount shown is the saved VAT-inclusive total; a restock with no cost yet starts at 5% like any new one
+			vatRate: restock.cost === null ? "5" : rateChoiceOf(restock.vatRate),
+			vatMode: "INCL",
 			date: restock.day,
 			supplierName: restock.supplierName ?? "",
 			notes: restock.userNote,
@@ -103,6 +113,12 @@ function RestockEditDialog({ restock, open, onOpenChange }: { restock: EditableR
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [open, restock.id]);
 
+	const costText = useWatch({ control: form.control, name: "cost" });
+	const vatRate = useWatch({ control: form.control, name: "vatRate" });
+	const vatMode = useWatch({ control: form.control, name: "vatMode" });
+	const typed = Number(costText);
+	const vatPreview = vatRate !== "" && costText.trim() !== "" && Number.isFinite(typed) && typed > 0 ? computeVat(typed, vatMode, Number(vatRate)) : null;
+	const savedVat = storedVat(restock.cost, restock.vatRate, restock.vatAmount);
 	const quantityText = useWatch({ control: form.control, name: "quantity" });
 	const quantityNumber = Number(quantityText);
 	const quantityDiff = Number.isFinite(quantityNumber) && quantityText.trim() !== "" ? quantityNumber - restock.quantity : 0;
@@ -144,6 +160,8 @@ function RestockEditDialog({ restock, open, onOpenChange }: { restock: EditableR
 			formData.append("expectedQuantity", String(restock.quantity));
 			formData.append("quantity", values.quantity);
 			formData.append("cost", values.cost);
+			formData.append("vatRate", values.vatRate);
+			formData.append("vatMode", values.vatMode);
 			formData.append("date", values.date);
 			formData.append("supplierName", values.supplierName);
 			formData.append("notes", values.notes);
@@ -236,7 +254,7 @@ function RestockEditDialog({ restock, open, onOpenChange }: { restock: EditableR
 								render={({ field }) => (
 									<FormItem>
 										<FormLabel>
-											Total cost (AED) {restock.cost !== null && <span className='text-red-500'>*</span>}
+											Total cost (AED{vatRate === "" ? "" : vatMode === "INCL" ? ", incl. VAT" : ", excl. VAT"}) {restock.cost !== null && <span className='text-red-500'>*</span>}
 										</FormLabel>
 										<FormControl>
 											<Input
@@ -281,7 +299,15 @@ function RestockEditDialog({ restock, open, onOpenChange }: { restock: EditableR
 								)}
 							/>
 						</div>
-						<p className='-mt-2 text-xs text-gray-500'>The total and the price per unit follow each other. The total is what is saved.</p>
+						<p className='-mt-2 text-xs text-gray-500'>The total and the price per unit follow each other. The VAT choice below says whether the amount typed includes VAT.</p>
+
+						<div className='space-y-2'>
+							<VatFields idPrefix={`restock-${restock.id}`} rate={vatRate} mode={vatMode} onRateChange={(v: VatRateChoice) => form.setValue("vatRate", v)} onModeChange={(v: VatMode) => form.setValue("vatMode", v)} allowNotRecorded={canLeaveVatUnrecorded} disabled={saving} />
+							<VatSummary breakdown={vatPreview} notRecorded={vatRate === ""} />
+							<p className='text-xs text-gray-500'>
+								{savedVat ? `Saved now: net AED ${savedVat.net.toFixed(2)} + VAT ${savedVat.rate}% AED ${savedVat.vat.toFixed(2)} = AED ${savedVat.gross.toFixed(2)}.` : restock.cost !== null ? `Saved now: AED ${restock.cost.toFixed(2)} with no VAT breakdown (recorded before VAT was added).` : ""}
+							</p>
+						</div>
 
 						<FormField
 							control={form.control}

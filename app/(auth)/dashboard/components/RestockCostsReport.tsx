@@ -81,10 +81,18 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 			</Card>
 
 			{/* Summary */}
-			<div className='grid gap-3 sm:grid-cols-3'>
+			<div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-5'>
 				<Card className='p-4'>
-					<p className='text-xs text-gray-500'>Total material cost · {rangeLabel}</p>
-					<p className='text-2xl font-bold text-green-700'>AED {aed(report.totalCost)}</p>
+					<p className='text-xs text-gray-500'>Total material cost incl. VAT · {rangeLabel}</p>
+					<p className='text-2xl font-bold text-green-700' data-testid='total-cost'>AED {aed(report.totalCost)}</p>
+				</Card>
+				<Card className='p-4'>
+					<p className='text-xs text-gray-500'>Net (before VAT)</p>
+					<p className='text-2xl font-bold' data-testid='total-net'>{report.vat.rows > 0 ? `AED ${aed(report.vat.net)}` : "—"}</p>
+				</Card>
+				<Card className='p-4'>
+					<p className='text-xs text-gray-500'>VAT</p>
+					<p className='text-2xl font-bold' data-testid='total-vat'>{report.vat.rows > 0 ? `AED ${aed(report.vat.vat)}` : "—"}</p>
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Restocks</p>
@@ -96,6 +104,13 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 					{report.withoutCost > 0 && <p className='text-xs text-gray-500'>Made before cost and bill were required.</p>}
 				</Card>
 			</div>
+
+			{report.withoutVat.count > 0 && (
+				<p className='rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900' data-testid='no-vat-note'>
+					{report.withoutVat.count} older restock{report.withoutVat.count === 1 ? "" : "s"} (AED {aed(report.withoutVat.total)}) {report.withoutVat.count === 1 ? "was" : "were"} recorded before VAT was added, so only their VAT-inclusive total is known. They are in the
+					total but not in Net or VAT (shown as &ldquo;—&rdquo;). Net + VAT = AED {aed(report.vat.total)} for the {report.vat.rows} restock{report.vat.rows === 1 ? "" : "s"} that have a VAT breakdown.
+				</p>
+			)}
 
 			{report.rows.length === 0 ? (
 				<Card className='p-8 text-center text-gray-500 text-sm'>No restocks in this period.</Card>
@@ -110,7 +125,9 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 									<TableRow>
 										<TableHead>Month</TableHead>
 										<TableHead className='text-right'>Restocks</TableHead>
-										<TableHead className='text-right'>Cost (AED)</TableHead>
+										<TableHead className='text-right'>Net (AED)</TableHead>
+										<TableHead className='text-right'>VAT (AED)</TableHead>
+										<TableHead className='text-right'>Total (AED)</TableHead>
 									</TableRow>
 								</TableHeader>
 								<TableBody>
@@ -118,7 +135,12 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 										<TableRow key={m.month}>
 											<TableCell>{monthLabel(m.month)}</TableCell>
 											<TableCell className='text-right'>{m.restocks}</TableCell>
-											<TableCell className='text-right font-medium'>{aed(m.cost)}</TableCell>
+											<TableCell className='text-right'>{m.net > 0 || m.vat > 0 ? aed(m.net) : <span className='text-gray-400'>—</span>}</TableCell>
+											<TableCell className='text-right'>{m.net > 0 || m.vat > 0 ? aed(m.vat) : <span className='text-gray-400'>—</span>}</TableCell>
+											<TableCell className='text-right font-medium'>
+												{aed(m.cost)}
+												{m.withoutVatCost > 0 && <span className='block text-xs font-normal text-gray-500'>incl. {aed(m.withoutVatCost)} with no VAT breakdown</span>}
+											</TableCell>
 										</TableRow>
 									))}
 								</TableBody>
@@ -136,8 +158,10 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 										<TableHead>Date</TableHead>
 										<TableHead>Item</TableHead>
 										<TableHead className='text-right'>Quantity</TableHead>
-										<TableHead className='text-right'>Cost (AED)</TableHead>
-										<TableHead className='text-right'>Per unit</TableHead>
+										<TableHead className='text-right'>Net (AED)</TableHead>
+										<TableHead className='text-right'>VAT (AED)</TableHead>
+										<TableHead className='text-right'>Total (AED)</TableHead>
+										<TableHead className='text-right'>Per unit (incl. VAT)</TableHead>
 										<TableHead>Supplier</TableHead>
 										<TableHead>Recorded By</TableHead>
 										<TableHead>Bill</TableHead>
@@ -159,7 +183,18 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 												{formatQty(r.quantity, r.unit)}
 												{r.originalQuantity !== null && <span className='block text-xs text-gray-500'>was {formatQty(r.originalQuantity, r.unit)}</span>}
 											</TableCell>
-											<TableCell className='text-right font-medium'>{r.cost !== null ? aed(r.cost) : <span className='text-gray-400'>—</span>}</TableCell>
+											<TableCell className='text-right text-sm' data-testid='row-net'>{r.net !== null ? aed(r.net) : <span className='text-gray-400' title='Recorded before VAT was added: only the total is known'>—</span>}</TableCell>
+											<TableCell className='text-right text-sm' data-testid='row-vat'>
+												{r.vatAmount !== null ? (
+													<>
+														{aed(r.vatAmount)}
+														<span className='block text-xs text-gray-500'>{r.vatRate}%</span>
+													</>
+												) : (
+													<span className='text-gray-400' title='Recorded before VAT was added: only the total is known'>—</span>
+												)}
+											</TableCell>
+											<TableCell className='text-right font-medium' data-testid='row-total'>{r.cost !== null ? aed(r.cost) : <span className='text-gray-400'>—</span>}</TableCell>
 											<TableCell className='text-right text-sm text-gray-600'>{r.unitPrice !== null ? aed(r.unitPrice) : <span className='text-gray-400'>—</span>}</TableCell>
 											<TableCell className='text-sm'>
 												{r.supplierName ?? <span className='text-gray-400'>—</span>}
@@ -192,6 +227,8 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 															unit: r.unit,
 															quantity: r.quantity,
 															cost: r.cost,
+															vatRate: r.vatRate,
+															vatAmount: r.vatAmount,
 															day: r.day,
 															supplierName: r.supplierName,
 															userNote: r.userNote,
@@ -212,7 +249,10 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 
 					<Card className='p-4 flex flex-row items-center justify-between'>
 						<span className='font-semibold'>Total material cost · {rangeLabel}</span>
-						<span className='font-bold text-lg text-green-700'>AED {aed(report.totalCost)}</span>
+						<span className='text-sm text-gray-600' data-testid='footer-vat'>
+							{report.vat.rows > 0 ? `Net AED ${aed(report.vat.net)} + VAT AED ${aed(report.vat.vat)} = AED ${aed(report.vat.total)}${report.withoutVat.count > 0 ? ` · + AED ${aed(report.withoutVat.total)} with no VAT breakdown` : ""}` : ""}
+						</span>
+						<span className='font-bold text-lg text-green-700'>AED {aed(report.totalCost)} <span className='text-xs font-normal'>incl. VAT</span></span>
 					</Card>
 				</>
 			)}
@@ -228,7 +268,7 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 									<TableHead>Date</TableHead>
 									<TableHead>Item</TableHead>
 									<TableHead className='text-right'>Quantity</TableHead>
-									<TableHead className='text-right'>Cost (AED)</TableHead>
+									<TableHead className='text-right'>Total (AED)</TableHead>
 									<TableHead>Voided</TableHead>
 									<TableHead>Reason</TableHead>
 								</TableRow>

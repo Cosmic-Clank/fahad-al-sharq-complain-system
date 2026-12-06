@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 import { round2 } from "@/lib/hr-payroll";
+import { computeVat, storedVat, sumVat, vatModeField, vatRateField } from "@/lib/vat";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import { isValidQtyForUnit, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
 import { BILL_MESSAGES } from "@/lib/inventory-bill-rules";
@@ -174,7 +175,10 @@ export interface PoDelivery {
 	day: string;
 	recordedBy: string | null;
 	lines: { id: number; itemName: string; unit: string; quantity: number; cost: number | null; originalQuantity: number | null }[];
+	/** VAT-inclusive total of the delivery */
 	totalCost: number;
+	/** VAT of the delivery: null when its lines have no VAT breakdown (recorded before VAT was added) */
+	vat: { rate: number; net: number; vat: number } | null;
 	billUrl: string | null;
 	hasBill: boolean;
 	notes: string | null;
@@ -232,6 +236,8 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 					id: true,
 					quantity: true,
 					cost: true,
+					vatRate: true,
+					vatAmount: true,
 					billPath: true,
 					notes: true,
 					recordedByName: true,
@@ -254,6 +260,7 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 
 	// One delivery = the transactions written together (they share the bill)
 	const deliveries = new Map<string, PoDelivery>();
+	const vatParts = new Map<string, NonNullable<ReturnType<typeof storedVat>>[]>();
 	for (const t of po.deliveries) {
 		const voided = !!t.voidedAt;
 		// Voided lines of a delivery are listed apart from the lines that still count
@@ -268,6 +275,7 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 				recordedBy: t.recordedByName,
 				lines: [],
 				totalCost: 0,
+				vat: null,
 				billUrl: t.billPath ? (links.get(t.billPath) ?? null) : null,
 				hasBill: !!t.billPath,
 				notes: deliveryNote(t.notes, number),
@@ -281,6 +289,18 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 		d.lines.push({ id: t.id, itemName: t.inventory.itemName, unit: t.inventory.unit, quantity: t.quantity, cost: t.cost, originalQuantity: t.originalQuantity });
 		if (t.editedAt && !d.editedBy) d.editedBy = `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "—"}`;
 		d.totalCost = round2(d.totalCost + (t.cost ?? 0));
+		const parts = vatParts.get(d.key) ?? [];
+		const sv = storedVat(t.cost, t.vatRate, t.vatAmount);
+		if (sv) parts.push(sv);
+		vatParts.set(d.key, parts);
+	}
+	// A delivery shows a VAT breakdown only when every one of its lines has one
+	for (const d of deliveries.values()) {
+		const parts = vatParts.get(d.key) ?? [];
+		if (parts.length > 0 && parts.length === d.lines.length) {
+			const sum = sumVat(parts);
+			d.vat = { rate: parts[0].rate, net: sum.net, vat: sum.vat };
+		}
 	}
 
 	const items: PoDetailLine[] = po.items.map((i) => ({
@@ -748,7 +768,14 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 	const lines = parsedLines.data.filter((l) => l.quantity > 0);
 	if (lines.length === 0) return { success: false, message: PO_MESSAGES.nothingReceived };
 	if (new Set(lines.map((l) => l.lineId)).size !== lines.length) return { success: false, message: PO_MESSAGES.duplicateItem };
-	const totalCost = round2(lines.reduce((s, l) => s + l.cost, 0));
+	// VAT applies to the whole delivery (one bill): the amounts typed are read as including or excluding VAT, and the
+	// net / VAT / total of every line is worked out here — never taken from the browser. `cost` stored = VAT-inclusive total.
+	const vatRate = vatRateField.safeParse(formData.get("vatRate"));
+	if (!vatRate.success) return { success: false, message: vatRate.error.errors[0].message };
+	const vatMode = vatModeField.safeParse(formData.get("vatMode"));
+	if (!vatMode.success) return { success: false, message: vatMode.error.errors[0].message };
+	const pricedLines = lines.map((l) => ({ ...l, vat: computeVat(l.cost, vatMode.data, vatRate.data) }));
+	const totalCost = sumVat(pricedLines.map((l) => l.vat)).gross;
 	if (totalCost <= 0) return { success: false, message: PO_MESSAGES.costTotalZero };
 	if (totalCost > MAX_PO_LINE_COST) return { success: false, message: PO_MESSAGES.costTooHigh };
 
@@ -780,15 +807,15 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 
 				const items = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: id } });
 				const byId = new Map(items.map((i) => [i.id, i]));
-				const received: { itemName: string; unit: string; quantity: number; cost: number; inventoryId: number }[] = [];
+				const received: { itemName: string; unit: string; quantity: number; cost: number; vatRate: number; vatAmount: number; inventoryId: number }[] = [];
 
-				for (const l of lines) {
+				for (const l of pricedLines) {
 					const item = byId.get(l.lineId);
 					if (!item) throw new PoError(PO_MESSAGES.notFound);
 					if (item.inventoryId === null) throw new PoError(PO_MESSAGES.lineItemDeleted);
 					if (!isValidQtyForUnit(l.quantity, item.unit)) throw new PoError(PO_MESSAGES.quantityWhole);
 					if (l.quantity > item.quantity - item.quantityReceived + QTY_EPSILON) throw new PoError(PO_MESSAGES.tooMuchReceived);
-					received.push({ itemName: item.itemName, unit: item.unit, quantity: l.quantity, cost: round2(l.cost), inventoryId: item.inventoryId });
+					received.push({ itemName: item.itemName, unit: item.unit, quantity: l.quantity, cost: l.vat.gross, vatRate: l.vat.rate, vatAmount: l.vat.vat, inventoryId: item.inventoryId });
 				}
 
 				for (const l of lines) {
@@ -803,6 +830,8 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 						transactionType: "ADD" as const,
 						notes,
 						cost: r.cost,
+						vatRate: r.vatRate,
+						vatAmount: r.vatAmount,
 						billPath,
 						recordedByName: actor.name,
 						purchaseOrderId: id,
@@ -827,7 +856,7 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 			action: "PO_RECEIVE",
 			entityType: "PurchaseOrder",
 			entityId: id,
-			details: `${actor.name} received a delivery on ${number} from "${po.supplier.name}" for ${totalCost} AED: ${outcome.received
+			details: `${actor.name} received a delivery on ${number} from "${po.supplier.name}" for ${totalCost} AED incl. VAT (VAT ${vatRate.data}%, amounts entered ${vatMode.data === "INCL" ? "incl." : "excl."} VAT): ${outcome.received
 				.map((r) => `${r.itemName} ${r.quantity} ${unitLabel(r.unit)}`)
 				.join(", ")}${outcome.complete ? " (order complete)" : ""}`,
 		});

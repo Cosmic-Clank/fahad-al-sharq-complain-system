@@ -22,6 +22,8 @@ import Image from "next/image";
 import { formatQty, isValidQtyForUnit, qtyStep, unitLabel } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { MAX_SUPPLIER_NAME, WAREHOUSE_EDIT_MESSAGES } from "@/lib/warehouse-edit";
+import { computeVat, UAE_VAT_RATE, VAT_MESSAGES, type VatMode, type VatRateChoice } from "@/lib/vat";
+import { VatFields, VatSummary } from "./VatFields";
 
 const restockFormSchema = z.object({
 	itemId: z.string().min(1, "Please select an item"),
@@ -33,6 +35,9 @@ const restockFormSchema = z.object({
 		.min(1, BILL_MESSAGES.costRequired)
 		.refine((v) => Number.isFinite(Number(v)) && Number(v) > 0, BILL_MESSAGES.costInvalid)
 		.refine((v) => Number(v) <= MAX_RESTOCK_COST, BILL_MESSAGES.costTooHigh),
+	// VAT: 5% or none (default 5%), and whether the cost above already includes it. The server recalculates everything.
+	vatRate: z.enum(["5", "0"], { errorMap: () => ({ message: VAT_MESSAGES.rateRequired }) }),
+	vatMode: z.enum(["INCL", "EXCL"], { errorMap: () => ({ message: VAT_MESSAGES.modeInvalid }) }),
 	notes: z.string().optional(),
 	supplierName: z.string().trim().max(MAX_SUPPLIER_NAME, WAREHOUSE_EDIT_MESSAGES.supplierTooLong).optional(),
 });
@@ -71,10 +76,19 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 			itemId: initialItemId || "",
 			quantityToAdd: 1,
 			cost: "",
+			vatRate: String(UAE_VAT_RATE) as "5",
+			vatMode: "INCL",
 			notes: "",
 			supplierName: "",
 		},
 	});
+
+	// Live Net / VAT / Total of what is typed (the server works the same numbers out again when saving)
+	const costText = form.watch("cost");
+	const vatRate = form.watch("vatRate");
+	const vatMode = form.watch("vatMode");
+	const typed = Number(costText);
+	const vatPreview = costText.trim() !== "" && Number.isFinite(typed) && typed > 0 ? computeVat(typed, vatMode as VatMode, Number(vatRate)) : null;
 
 	const onBillChange = async (file: File | undefined) => {
 		setBillError(null);
@@ -144,6 +158,8 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 		formData.append("itemId", values.itemId);
 		formData.append("quantityToAdd", String(values.quantityToAdd));
 		formData.append("cost", values.cost);
+		formData.append("vatRate", values.vatRate);
+		formData.append("vatMode", values.vatMode);
 		formData.append("bill", bill);
 		formData.append("notes", values.notes || "");
 		formData.append("supplierName", values.supplierName || "");
@@ -301,12 +317,16 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 					render={({ field }) => (
 						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>
-								Total Cost (AED) <span className='text-red-500'>*</span>
+								Total Cost (AED, {vatMode === "INCL" ? "incl. VAT" : "excl. VAT"}) <span className='text-red-500'>*</span>
 							</FormLabel>
 							<FormControl>
 								<Input type='number' min='0' step='0.01' inputMode='decimal' placeholder='Total amount on the bill, e.g. 350' {...field} disabled={isSubmitting || !selectedItem} />
 							</FormControl>
 							<p className='text-xs text-gray-500'>What was paid for this whole restock, as on the bill.</p>
+							<div className='pt-1 space-y-2'>
+								<VatFields idPrefix='restock' rate={vatRate as VatRateChoice} mode={vatMode as VatMode} onRateChange={(v) => form.setValue("vatRate", v as "5" | "0")} onModeChange={(v) => form.setValue("vatMode", v)} disabled={isSubmitting || !selectedItem} />
+								<VatSummary breakdown={vatPreview} />
+							</div>
 							<FormMessage />
 						</FormItem>
 					)}

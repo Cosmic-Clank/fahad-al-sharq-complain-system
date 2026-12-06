@@ -13,6 +13,7 @@ import { todayYmdDubai } from "./hr-dates";
 import { isValidQtyForUnit } from "./inventory-units";
 import { isRealYmd } from "./stock-adjustment";
 import { MAX_PO_LINE_COST } from "./purchase-orders";
+import { VAT_MESSAGES, vatModeField, vatRateField, vatRateOptionalField, type VatMode, type VatRateChoice } from "./vat";
 
 export const DUBAI_OFFSET_MS = 4 * 60 * 60 * 1000;
 export const EARLIEST_RESTOCK_DATE = "2020-01-01";
@@ -67,7 +68,7 @@ export const WAREHOUSE_EDIT_MESSAGES = {
 } as const;
 
 /** Single restock (not on a purchase order): the form the admin fills in. Values are the input's text. */
-export function restockEditSchema(unit: string, opts: { costOptional: boolean }) {
+export function restockEditSchema(unit: string, opts: { costOptional: boolean; vatOptional: boolean }) {
 	const M = WAREHOUSE_EDIT_MESSAGES;
 	const required = (v: unknown) => (v === "" || v === null || v === undefined ? undefined : v);
 	return z
@@ -87,6 +88,10 @@ export function restockEditSchema(unit: string, opts: { costOptional: boolean })
 					),
 			/** Only a helper in the form: the price per unit and the total cost follow each other */
 			unitPrice: z.string().optional(),
+			/** 5 or 0; empty ("not recorded") only for a restock that has no VAT breakdown yet */
+			vatRate: opts.vatOptional ? vatRateOptionalField : vatRateField,
+			/** whether `cost` is typed with VAT included or excluded */
+			vatMode: vatModeField,
 			date: restockDateField,
 			supplierName: z.string().trim().max(MAX_SUPPLIER_NAME, M.supplierTooLong).optional(),
 			notes: z.string().trim().max(MAX_RESTOCK_NOTE, M.noteTooLong).optional(),
@@ -94,6 +99,10 @@ export function restockEditSchema(unit: string, opts: { costOptional: boolean })
 		.superRefine((data, ctx) => {
 			if (data.quantity !== undefined && !isValidQtyForUnit(data.quantity, unit)) {
 				ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quantity"], message: M.quantityWhole });
+			}
+			// A cost added to a restock that had none is new data: it needs its VAT like any new restock
+			if (opts.costOptional && data.cost !== undefined && data.vatRate === undefined) {
+				ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["vatRate"], message: VAT_MESSAGES.rateRequired });
 			}
 		});
 }
@@ -108,7 +117,7 @@ export const restockDateField = z
 		else if (value < EARLIEST_RESTOCK_DATE) ctx.addIssue({ code: z.ZodIssueCode.custom, message: WAREHOUSE_EDIT_MESSAGES.dateTooOld });
 	});
 
-export type RestockEditValues = { quantity: string; cost: string; unitPrice: string; date: string; supplierName: string; notes: string };
+export type RestockEditValues = { quantity: string; cost: string; unitPrice: string; vatRate: VatRateChoice; vatMode: VatMode; date: string; supplierName: string; notes: string };
 
 export const voidReasonSchema = z
 	.string({ required_error: WAREHOUSE_EDIT_MESSAGES.reasonRequired })
@@ -147,7 +156,7 @@ export function unitPriceText(cost: number | null | undefined, quantity: number)
  * A received delivery on a purchase order: per item the quantity (0 = it did not arrive: the line is voided) and cost,
  * plus the delivery's date and note. `units` = the unit of each line, in order.
  */
-export function deliveryEditSchema(units: string[]) {
+export function deliveryEditSchema(units: string[], opts: { vatOptional: boolean }) {
 	const M = WAREHOUSE_EDIT_MESSAGES;
 	const blank = (v: unknown) => (v === "" || v === null || v === undefined ? undefined : v);
 	return z
@@ -158,6 +167,9 @@ export function deliveryEditSchema(units: string[]) {
 					cost: z.preprocess(blank, z.coerce.number({ required_error: M.costRequired, invalid_type_error: M.costRequired }).finite(M.costInvalid).min(0, M.costInvalid).max(MAX_PO_LINE_COST, M.costTooHigh)),
 				})
 			),
+			/** One VAT setting for the whole delivery (it is one bill); empty only when its lines have no VAT breakdown yet */
+			vatRate: opts.vatOptional ? vatRateOptionalField : vatRateField,
+			vatMode: vatModeField,
 			date: restockDateField,
 			notes: z.string().trim().max(500, "Must be at most 500 characters long").optional(),
 		})
@@ -171,4 +183,4 @@ export function deliveryEditSchema(units: string[]) {
 		});
 }
 
-export type DeliveryEditValues = { lines: { quantity: string; cost: string }[]; date: string; notes: string };
+export type DeliveryEditValues = { lines: { quantity: string; cost: string }[]; vatRate: VatRateChoice; vatMode: VatMode; date: string; notes: string };

@@ -136,7 +136,7 @@ client-safe; actions in `dashboard/components/low-stock-actions.ts`; page
   numbers for PIECES.
 - **Every write that changes `quantity` or `minQuantity` must call
   `checkLowStock(ids)`** afterwards (today: item create/edit, restock, request
-  approval, PO receive, `setMinimumStock`). It notifies ADMIN + INVENTORY_MANAGER
+  approval, technician return, PO receive, `setMinimumStock`). It notifies ADMIN + INVENTORY_MANAGER
   with `dedupeKey` `LOW_STOCK-<id>` (so once per drop) and resolves the key when the
   item is back above its minimum. Technician-side usage doesn't touch store stock.
 - Low Stock page: shortfall, what open POs (ORDERED / PARTIALLY_RECEIVED) still owe,
@@ -150,7 +150,7 @@ client-safe; actions in `dashboard/components/low-stock-actions.ts`; page
 `adjustInventoryStock` in `dashboard/components/stock-adjustment-actions.ts`; UI `AdjustStockDialog.tsx`,
 opened from All Items and the item page):
 - Quantity is **not** editable in the edit dialog (`inventoryEditSchema` omits it; `updateInventoryItem`
-  ignores any `quantity`). Stock changes only via restock, request approval, PO delivery or an adjustment.
+  ignores any `quantity`). Stock changes only via restock, request approval, PO delivery, a technician return or an adjustment.
 - An adjustment is an `InventoryTransaction` of the existing `ADJUST` type: `quantity` = SIGNED difference,
   plus `quantityBefore`, `quantityAfter`, `reason`, `adjustmentDate` (Dubai "YYYY-MM-DD", not future) and
   `recordedByName`. Atomic: inside a transaction it re-reads the item, refuses if the stock no longer equals the
@@ -241,6 +241,34 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
   `useRequestDateRange`; the technician page filters on the server from `searchParams`. The summary counts
   **requests** (a group counts once) per status and shows "Items in these requests" (lines) when different.
   The Usage by Building report is unaffected: it reads APPROVED rows individually, and each row keeps its building.
+
+**Technician returns** (`lib/inventory-return.ts` = statuses, Zod schemas, messages, client-safe; server actions in
+`dashboard/components/inventory-return-actions.ts`; UI `ReturnForm.tsx` (one form for both modes), `ReturnCard.tsx`,
+`ReturnsClient.tsx`, `ReturnsPage.tsx`; pages `admin/inventory/returns[/new]`, `inventory_manager/returns[/new]`,
+`employee/returns[/new]`; sidebar badge `lib/inventory-return-count.ts`):
+- `InventoryReturn` (technician `employeeId`, `status` PENDING | RECEIVED | REJECTED | CANCELLED, `reason`, `recordedById` when
+  recorded at the counter, `decidedById/decidedAt/decisionNote`) + `InventoryReturnItem` (`quantity` handed back,
+  `quantityReceived` set on confirmation; unique per return + item). Status is stored. Ledger rows are `InventoryTransaction`
+  of type `RETURN` with `returnId`, `employeeId` = the technician, `recordedByName` = who received it, `quantity` = what the
+  warehouse **accepted** (lines with nothing accepted write no transaction), notes state accepted vs handed back.
+- **Pending returns don't reserve stock** (reserving would block usage on complaints and need release logic). Creating
+  checks `held − quantity in the technician's other pending returns` as early feedback only; **confirming is the authority**.
+- `confirmInventoryReturn` (ADMIN / INVENTORY_MANAGER): one interactive transaction (`maxWait 5000, timeout 15000`): load, validate
+  accepted quantities (0..handed back, whole for PIECES, at least one > 0), claim PENDING→RECEIVED with a conditional
+  `updateMany` (two approvers racing: one wins), then `moveReturnStock`: conditional `updateMany` on `EmployeeInventory`
+  (`quantity >= accepted − QTY_EPSILON`, decrement only the **accepted quantity**) — any short item throws and rolls back the
+  whole return (nothing changes, the message names the item) — then `Inventory.quantity` += the same accepted quantity,
+  `quantityReceived` per item, one `RETURN` transaction per item that moved. Afterwards `logActivity` (`INVENTORY_RETURN_CONFIRM`), `checkLowStock` for the items
+  that came back, notify the technician (how much was accepted, and that the rest stays in their stock). **The not-accepted
+  remainder stays in the technician's `EmployeeInventory`** — nothing is written off — and the transaction note says so.
+- `rejectInventoryReturn` (reason kept, nothing moves, technician notified), `cancelInventoryReturn` (EMPLOYEE, own PENDING only),
+  `recordDirectInventoryReturn` (approvers; creates the return already RECEIVED, in full, same stock rules and refusals).
+  Technician-side actions use `requireRole(["EMPLOYEE"])` and always act on the logged-in user.
+- Notifications: type `INVENTORY_RETURN` — "Item return from <technician>" to ADMIN + INVENTORY_MANAGER (link via
+  `returnsPathForRole`); the technician gets "Your return was received / rejected".
+- Lists: warehouse `ReturnsClient` filters client-side by the shared date range (`RequestDateFilter` takes optional `labels`) and status
+  tabs; the technician's `employee/returns` filters on the server. Reports: Restock Costs only reads `ADD`; Usage by Building reads
+  requests, so a return does **not** reduce a building's usage figures.
 
 ## HR
 

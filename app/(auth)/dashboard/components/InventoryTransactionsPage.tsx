@@ -16,6 +16,7 @@ const TYPE_FILTERS = [
 	{ value: "REMOVE", label: "Remove" },
 	{ value: "REQUEST", label: "Request" },
 	{ value: "ADJUST", label: "Adjustment" },
+	{ value: "RETURN", label: "Return" },
 ] as const;
 
 /** Inventory transaction history (shared by the admin and inventory-manager dashboards). */
@@ -49,6 +50,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 	const getTypeBadgeVariant = (type: string) => {
 		switch (type) {
 			case "ADD":
+			case "RETURN":
 				return "default";
 			case "REMOVE":
 			case "REQUEST":
@@ -60,7 +62,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 
 	const getSignedQty = (type: string, qty: number, unit?: string | null) => {
 		const formatted = formatQty(qty, unit);
-		if (type === "ADD") {
+		if (type === "ADD" || type === "RETURN") {
 			return `+${formatted}`;
 		}
 

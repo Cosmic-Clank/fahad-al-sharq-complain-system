@@ -30,6 +30,9 @@ model User {
   inventoryRequestGroups InventoryRequestGroup[]
   inventoryTransactions InventoryTransaction[]
   approvedRequests InventoryRequest[] @relation("ApprovedRequests")
+  inventoryReturns InventoryReturn[] @relation("InventoryReturnTechnician")
+  decidedReturns InventoryReturn[] @relation("InventoryReturnDecider")
+  recordedReturns InventoryReturn[] @relation("InventoryReturnRecorder")
   employeeInventory EmployeeInventory[] @relation("EmployeeInventoryItems")
   inventoryUsages ComplaintInventoryUsage[] @relation("EmployeeInventoryUsages")
   employeeProfile EmployeeProfile?
@@ -189,6 +192,7 @@ model Inventory {
   updatedAt         DateTime  @updatedAt
   transactions      InventoryTransaction[]
   requests          InventoryRequest[]
+  returnItems       InventoryReturnItem[]
   purchaseOrderItems PurchaseOrderItem[]
   employeeStocks    EmployeeInventory[]        @relation("EmployeeInventoryStock")
   complaintUsages   ComplaintInventoryUsage[]  @relation("InventoryUsages")
@@ -225,6 +229,8 @@ enum TransactionType {
   REMOVE
   ADJUST
   REQUEST
+  /// Items handed back by a technician into the warehouse (not a purchase: never in Restock Costs)
+  RETURN
 }
 
 enum InventoryRequestStatus {
@@ -267,14 +273,18 @@ model InventoryTransaction {
   voidedAt          DateTime?
   voidedByName      String?
   voidReason        String?
+  /// RETURN only: the technician return this transaction belongs to (`employeeId` = the technician, `quantity` = what the warehouse accepted)
+  returnId          Int?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
   inventory         Inventory         @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
   employee          User?             @relation(fields: [employeeId], references: [id], onDelete: SetNull)
   purchaseOrder     PurchaseOrder?    @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  inventoryReturn   InventoryReturn?  @relation(fields: [returnId], references: [id], onDelete: SetNull)
 
   @@index([purchaseOrderId])
+  @@index([returnId])
 }
 
 // ───────────────────────── Purchase orders ─────────────────────────
@@ -392,6 +402,58 @@ model InventoryRequestGroup {
   requests InventoryRequest[]
 
   @@index([employeeId])
+}
+
+enum InventoryReturnStatus {
+  PENDING
+  RECEIVED
+  REJECTED
+  CANCELLED
+}
+
+/// A technician handing items from their own stock (EmployeeInventory) back to the warehouse. Created PENDING by the
+/// technician (stock is NOT moved yet); the warehouse confirms (RECEIVED: technician stock down, warehouse stock up,
+/// atomically, all items or none) or rejects it. ADMIN / INVENTORY_MANAGER can also record one directly (created RECEIVED).
+model InventoryReturn {
+  id            Int                   @id @default(autoincrement())
+  /// The technician whose stock is returned
+  employeeId    Int
+  status        InventoryReturnStatus @default(PENDING)
+  /// Technician's note (why they return it)
+  reason        String?
+  /// Set when someone else recorded it on the technician's behalf (direct return at the counter)
+  recordedById  Int?
+  /// Who confirmed / rejected it, when, and their note (rejection reason, or remarks on what was received)
+  decidedById   Int?
+  decidedAt     DateTime?
+  decisionNote  String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  employee      User                  @relation("InventoryReturnTechnician", fields: [employeeId], references: [id], onDelete: Cascade)
+  recordedBy    User?                 @relation("InventoryReturnRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  decidedBy     User?                 @relation("InventoryReturnDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  items         InventoryReturnItem[]
+  transactions  InventoryTransaction[]
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+model InventoryReturnItem {
+  id               Int             @id @default(autoincrement())
+  returnId         Int
+  inventoryId      Int
+  /// Quantity the technician hands back (leaves their stock on confirmation)
+  quantity         Float
+  /// Quantity the warehouse accepted (set on confirmation, 0..quantity); only this moves, the rest stays in the technician's stock
+  quantityReceived Float?
+
+  inventoryReturn  InventoryReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  inventory        Inventory       @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@unique([returnId, inventoryId])
+  @@index([inventoryId])
 }
 
 model EmployeeInventory {

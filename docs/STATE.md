@@ -14,7 +14,7 @@ _Last updated: 2026-12-06_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261206310000_add_restock_vat`.
+  `20261206330000_add_inventory_returns`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 47
   `no-explicit-any` errors in 20 files (mostly `(session.user as any)` in layouts
   and login) plus 4 `no-img-element` warnings. The build ignores lint.
@@ -30,6 +30,32 @@ _Last updated: 2026-12-06_
   Not added: Transactions, technician pages (no item list there); the request-form item picker already searches name
   and code. No migration; `Inventory.itemName` has no index and none is needed at ~190 items.
 
+- 2026-12-06 — **Technician returns** (items from a technician's own stock back to the warehouse; branch
+  `claude/technician-returns-05442f`). Technician: **Return to warehouse** on My Stock (also sidebar "Return Items" /
+  "My Returns") — pick items from their own stock (≤ held minus what is already in their other pending returns; decimals
+  for metres) + optional note → a **pending** return; their stock is **not** moved or reserved yet (they can still use it on
+  complaints; confirming re-checks) and they can cancel it while pending. Admin + inventory manager get an "Item return
+  from …" notification and a **Returns** page (amber pending badge in the sidebar; status tabs and the same date filter as
+  Requests): **Confirm received** (optionally a lower accepted quantity per item, e.g. damaged, + a note; all items or
+  none) or **Reject** (reason); **Record a Return** lets them record one at the counter for a technician (received at once,
+  in full). Confirming moves only the **accepted** quantity (decision by the client): it leaves the technician's stock and enters
+  the warehouse; whatever was not accepted (e.g. damaged) **stays in the technician's stock**, nothing is written off, and
+  the transaction note records accepted vs handed back. The technician is notified how much was accepted and that the rest
+  stays with them. It writes a `RETURN` transaction per item that moved
+  (shown in Transactions with a Return filter, "+" quantity), logs activity, re-runs the low-stock check and notifies the
+  technician. Not a purchase: Restock Costs only reads `ADD` rows and the usage reports read requests, so they are
+  unchanged. Migration `20261206330000_add_inventory_returns` is applied to production (enum value `RETURN`, enum
+  `InventoryReturnStatus`, tables `InventoryReturn` + `InventoryReturnItem`, nullable `InventoryTransaction.returnId`).
+  Tested with temporary items and the `test` account's temporary stock (all deleted, incl. audit-log rows and
+  notifications; table counts compared before/after): a scratch script with the login stubbed ran ~60 checks (create
+  multi-item, over-held / pending-aware / fractional-pieces / duplicate / empty / zero / over-long refusals, role refusals
+  both ways, partial-received confirm, reject, confirm refused after the technician's stock dropped with nothing moved,
+  two approvers racing → one wins, cancel, direct return + its refusals, low-stock alert resolved by a return,
+  notifications), and the admin pages in the browser (confirm with partial received quantity incl. the over-quantity
+  message, reject with reason, date filter, direct-return form incl. decimal metres, Transactions → Return filter, sidebar
+  badge). **Not checked:** any real `EMPLOYEE` or `INVENTORY_MANAGER` login (the technician pages were only rendered
+  through a temporary admin-only preview page and the inventory-manager page only checked to refuse an admin), My Stock
+  after the change, Arabic display (dictionary keys checked by script).
 - 2026-12-06 — **VAT on restock costs** (UAE VAT 5%; branch `claude/restock-vat-f77ff9`). Every place a restock cost is
   entered or edited — the restock form, receiving a PO delivery, admin restock edit, admin delivery correction — has a
   **VAT** select (VAT 5% default / No VAT 0%) and **"the amount I enter includes / excludes VAT"**, with live Net / VAT /

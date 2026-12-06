@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { AlertCircle, Book, BookUser, Check, Cross, Home, Package, PackageOpen, Plus, CalendarHeart } from "lucide-react";
+import { AlertCircle, Book, BookUser, Check, Cross, Home, Package, PackageOpen, Plus, CalendarHeart, Undo2 } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -70,6 +70,16 @@ const inventoryItems = [
 		title: "New Request",
 		url: "/dashboard/employee/inventory/request",
 		icon: Plus,
+	},
+	{
+		title: "Return Items",
+		url: "/dashboard/employee/returns/new",
+		icon: Undo2,
+	},
+	{
+		title: "My Returns",
+		url: "/dashboard/employee/returns",
+		icon: Undo2,
 	},
 	{
 		title: "My Passport",

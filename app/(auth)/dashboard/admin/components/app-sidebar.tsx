@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { lowStockCount } from "@/lib/low-stock";
-import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote, ClipboardList, Truck, PackageMinus, FolderTree } from "lucide-react";
+import { pendingReturnCount } from "@/lib/inventory-return-count";
+import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote, ClipboardList, Truck, PackageMinus, FolderTree, Undo2 } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -133,6 +134,12 @@ const inventoryItems = [
 		url: "/dashboard/admin/inventory/requests",
 		icon: Users,
 	},
+	{
+		title: "Returns",
+		url: "/dashboard/admin/inventory/returns",
+		icon: Undo2,
+		returnsBadge: true,
+	},
 ];
 
 const hrItems = [
@@ -161,6 +168,8 @@ const hrItems = [
 export async function AppSidebar() {
 	// Items at/below their minimum stock level — red badge on "Low Stock"
 	const lowCount = await lowStockCount();
+	// technician returns waiting for the warehouse — amber badge on "Returns"
+	const returnsCount = await pendingReturnCount();
 	return (
 		<Sidebar variant='inset' collapsible='icon'>
 			<SidebarHeader>
@@ -245,6 +254,14 @@ export async function AppSidebar() {
 											translate='no'
 											title={`${lowCount} item(s) at or below minimum`}>
 											{lowCount}
+										</SidebarMenuBadge>
+									)}
+									{"returnsBadge" in item && returnsCount > 0 && (
+										<SidebarMenuBadge
+											className='bg-amber-500 text-white peer-hover/menu-button:text-white peer-data-[active=true]/menu-button:text-white'
+											translate='no'
+											title={`${returnsCount} return(s) waiting`}>
+											{returnsCount}
 										</SidebarMenuBadge>
 									)}
 								</SidebarMenuItem>

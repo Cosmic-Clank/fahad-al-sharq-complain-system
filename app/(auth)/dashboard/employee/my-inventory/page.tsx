@@ -2,12 +2,13 @@ import React from "react";
 import { auth } from "@/auth";
 import prismaClient from "@/lib/prisma";
 import { Card } from "@/components/ui/card";
-import { PackageOpen, Package } from "lucide-react";
+import { PackageOpen, Package, Undo2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { formatQty, QTY_EPSILON } from "@/lib/inventory-units";
 import { withRole } from "@/lib/page-guard";
+import { getMyReturnableStock } from "../../components/inventory-return-actions";
 
 async function page() {
 	const session = await auth();
@@ -34,13 +35,26 @@ async function page() {
 		orderBy: { updatedAt: "desc" },
 	});
 
+	// quantity of each item that is already in one of this technician's pending returns
+	const pendingReturn = new Map((await getMyReturnableStock()).filter((s) => s.inPendingReturns > 0).map((s) => [s.inventoryId, { qty: s.inPendingReturns, unit: s.unit }]));
+
 	return (
 		<div className="p-4 space-y-4">
 			{/* Header */}
 			<div className="p-6 bg-white rounded-sm border-t-4 border-primary">
-				<div className="flex items-center gap-2 mb-2">
-					<PackageOpen className="h-6 w-6 text-primary" />
-					<h1 className="text-3xl font-bold">My Stock</h1>
+				<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+					<div className="flex items-center gap-2">
+						<PackageOpen className="h-6 w-6 text-primary" />
+						<h1 className="text-3xl font-bold">My Stock</h1>
+					</div>
+					{stock.length > 0 && (
+						<Link href="/dashboard/employee/returns/new">
+							<Button variant="outline" className="flex items-center gap-2" data-testid="return-to-warehouse">
+								<Undo2 className="h-4 w-4" />
+								Return to warehouse
+							</Button>
+						</Link>
+					)}
 				</div>
 				<p className="text-gray-600">Items currently in your possession</p>
 			</div>
@@ -91,6 +105,11 @@ async function page() {
 									{formatQty(item.quantity, item.inventory.unit)}
 								</span>
 							</div>
+							{pendingReturn.has(item.inventoryId) && (
+								<p className="text-xs text-amber-700">
+									{formatQty(pendingReturn.get(item.inventoryId)!.qty, item.inventory.unit)} in a pending return to the warehouse
+								</p>
+							)}
 						</Card>
 					))}
 				</div>

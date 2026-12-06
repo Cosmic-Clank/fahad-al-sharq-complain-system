@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { lowStockCount } from "@/lib/low-stock";
 import { pendingReturnCount } from "@/lib/inventory-return-count";
-import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote, ClipboardList, Truck, PackageMinus, FolderTree, Undo2 } from "lucide-react";
+import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, Receipt, Banknote, ClipboardList, Truck, PackageMinus, FolderTree, Undo2, PackageX } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -118,6 +118,11 @@ const inventoryItems = [
 		title: "Purchase Orders",
 		url: "/dashboard/admin/inventory/purchase-orders",
 		icon: ClipboardList,
+	},
+	{
+		title: "Purchase Returns",
+		url: "/dashboard/admin/inventory/purchase-returns",
+		icon: PackageX,
 	},
 	{
 		title: "Suppliers",

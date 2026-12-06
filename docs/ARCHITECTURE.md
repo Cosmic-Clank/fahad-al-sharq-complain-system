@@ -126,6 +126,8 @@ actions in `dashboard/components/purchase-order-actions.ts`,
   with its cost, the shared bill and `purchaseOrderId` (notes "Received on PO-…").
   So deliveries appear in **Restock Costs**; the PO page groups them back by bill.
 - Overdue = `expectedDate` (Dubai "YYYY-MM-DD") before today on an open order.
+- `InventoryTransaction.purchaseOrderId` is also set on `PURCHASE_RETURN` rows (goods sent back, see "Purchase returns"): anything that
+  lists an order's deliveries must filter `transactionType: "ADD"` (`getPurchaseOrderDetail` and `loadGroup` do).
 
 **Minimum stock levels** (`lib/low-stock.ts` server, `lib/low-stock-shared.ts`
 client-safe; actions in `dashboard/components/low-stock-actions.ts`; page
@@ -136,7 +138,7 @@ client-safe; actions in `dashboard/components/low-stock-actions.ts`; page
   numbers for PIECES.
 - **Every write that changes `quantity` or `minQuantity` must call
   `checkLowStock(ids)`** afterwards (today: item create/edit, restock, request
-  approval, technician return, PO receive, `setMinimumStock`). It notifies ADMIN + INVENTORY_MANAGER
+  approval, technician return, PO receive, purchase return create/void, `setMinimumStock`). It notifies ADMIN + INVENTORY_MANAGER
   with `dedupeKey` `LOW_STOCK-<id>` (so once per drop) and resolves the key when the
   item is back above its minimum. Technician-side usage doesn't touch store stock.
 - Low Stock page: shortfall, what open POs (ORDERED / PARTIALLY_RECEIVED) still owe,
@@ -150,7 +152,7 @@ client-safe; actions in `dashboard/components/low-stock-actions.ts`; page
 `adjustInventoryStock` in `dashboard/components/stock-adjustment-actions.ts`; UI `AdjustStockDialog.tsx`,
 opened from All Items and the item page):
 - Quantity is **not** editable in the edit dialog (`inventoryEditSchema` omits it; `updateInventoryItem`
-  ignores any `quantity`). Stock changes only via restock, request approval, PO delivery, a technician return or an adjustment.
+  ignores any `quantity`). Stock changes only via restock, request approval, PO delivery, a technician return, a purchase return (to the supplier) or an adjustment.
 - An adjustment is an `InventoryTransaction` of the existing `ADJUST` type: `quantity` = SIGNED difference,
   plus `quantityBefore`, `quantityAfter`, `reason`, `adjustmentDate` (Dubai "YYYY-MM-DD", not future) and
   `recordedByName`. Atomic: inside a transaction it re-reads the item, refuses if the stock no longer equals the
@@ -269,6 +271,41 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
 - Lists: warehouse `ReturnsClient` filters client-side by the shared date range (`RequestDateFilter` takes optional `labels`) and status
   tabs; the technician's `employee/returns` filters on the server. Reports: Restock Costs only reads `ADD`; Usage by Building reads
   requests, so a return does **not** reduce a building's usage figures.
+
+**Purchase returns** (goods received on a PO and sent back to the supplier — the client's "cancel a received PO"; `lib/purchase-returns.ts` =
+messages, Zod rules, value maths, client-safe; actions in `dashboard/components/purchase-return-actions.ts`; UI `PurchaseReturnButtons.tsx`
+(Return-to-supplier dialog + admin Void), list `PurchaseReturnsPage.tsx`, PO page `PurchaseOrderDetail.tsx`; pages `…/purchase-returns` for ADMIN and
+INVENTORY_MANAGER, "Purchase Returns" in both sidebars):
+- Data: `PurchaseReturn` (PO, `returnDate` Dubai "YYYY-MM-DD" not in the future, required `reason`, optional `creditNotePath` in the private
+  `inventory-bills` bucket, `recordedByName`, `voidedAt/By/Reason`; number shown as `PRT-00012`) + `PurchaseReturnItem` per **delivery row** (the ADD
+  transaction it comes from: `sourceTransactionId`, item snapshot, `quantity`, `cost` = VAT-inclusive value credited, `vatRate`/`vatAmount`).
+  Each line also writes an `InventoryTransaction` of the new type `PURCHASE_RETURN` (positive quantity and value, `purchaseReturnId`,
+  `purchaseOrderId`) so the item history shows it (Transactions has a "Supplier return" filter). `PurchaseOrderItem.quantityReturned` = sum of live
+  returns on the line, kept in step in the same transaction. Returns are **not editable**, only voided (admin).
+- `createPurchaseReturn` (ADMIN / INVENTORY_MANAGER; FormData `purchaseOrderId`, `lines` JSON `[{transactionId, quantity}]`, `returnDate`, `reason`,
+  optional `creditNote` file, same limits as bills): one interactive transaction (`maxWait 5000, timeout 15000`) that first locks the order row with a
+  conditional `updateMany` on status (the same lock receiving / delivery corrections / PO edits use, so they serialize), re-reads the delivery rows
+  (live ADD rows of this order), refuses more than `delivered − already returned` (live returns only), whole numbers for PIECES, a date before the
+  delivery, then a conditional `inventory.updateMany` (`quantity >= q − QTY_EPSILON`) per line — short stock rolls the whole return back and names the item.
+  Three concurrent returns of the same line: one wins. Afterwards `logActivity` (`PURCHASE_RETURN_CREATE`) and `checkLowStock`.
+- **Value is never taken from the browser**: `allocateReturn` shares the delivery row's *remaining* VAT-inclusive cost by the remaining quantity (BigInt
+  half-up, whole fils), VAT = `computeVat(gross, "INCL", the delivery's own rate)`; the return that takes everything left of a row takes exactly the
+  remaining cost and VAT, so returning a delivery in pieces (or at once) cancels it to the fils (brute-forced for ~4000 random deliveries/splits). A
+  delivery recorded before VAT existed (null VAT) gives a return with no breakdown (only a total), like the Restock Costs rows.
+- **Whole-delivery return** = the dialog's "Return the whole delivery" button, which just fills every line of that delivery with its remaining quantity
+  (it still needs the stock to be there; otherwise the line is flagged and the server refuses).
+- **PO status is not changed** by returns (it was received; the supplier still owes only ordered − received): the PO page shows a "Partly returned" /
+  "Fully returned" badge (`returnState`) and a Returned column. A replacement delivery therefore needs a new order or a restock.
+- **Deliveries with live returns can't be edited or voided** (`loadGroup` in `warehouse-edit-actions.ts` refuses; void the returns first), so a return
+  can never point at a changed row.
+- `voidPurchaseReturn` (ADMIN only): locks the order, claims the return (`voidedAt` null → set), puts the stock back (`increment`; skipped if the item was
+  deleted), lowers `quantityReturned`, voids the ledger rows, `logActivity` (`PURCHASE_RETURN_VOID`), `checkLowStock` (a low-stock alert resolves).
+- **Restock Costs / Excel**: returns are **negative rows** in the same table (quantity, Net, VAT, Total all negative, marked "Return PRT-…", credit
+  note shown as the bill, no Edit/Void), so every period total, month total and the Excel total are **net of returns**; the summary card says
+  "Purchases X − returns Y". Voided returns drop out. Return rows sit at the return date (the ledger row's `createdAt` = that Dubai day, same time of
+  day, never later than now). The Excel has a "Type" column and a note line with the amount deducted. The PO PDF shows "Returned to supplier: x of y
+  received" under a line that has returns.
+- List page: date range (`?from&to`, filters on `returnDate`), count and Credited / Net / VAT cards (voided ones are listed, marked, and excluded).
 
 ## HR
 

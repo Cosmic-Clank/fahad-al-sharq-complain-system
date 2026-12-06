@@ -17,6 +17,7 @@ const TYPE_FILTERS = [
 	{ value: "REQUEST", label: "Request" },
 	{ value: "ADJUST", label: "Adjustment" },
 	{ value: "RETURN", label: "Return" },
+	{ value: "PURCHASE_RETURN", label: "Supplier return" },
 ] as const;
 
 /** Inventory transaction history (shared by the admin and inventory-manager dashboards). */
@@ -54,6 +55,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 				return "default";
 			case "REMOVE":
 			case "REQUEST":
+			case "PURCHASE_RETURN":
 				return "destructive";
 			default:
 				return "secondary";
@@ -71,7 +73,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 			return `${qty > 0 ? "+" : qty < 0 ? "-" : ""}${formatQty(Math.abs(qty), unit)}`;
 		}
 
-		if (type === "REMOVE" || type === "REQUEST") {
+		if (type === "REMOVE" || type === "REQUEST" || type === "PURCHASE_RETURN") {
 			return `-${formatted}`;
 		}
 
@@ -126,7 +128,7 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 										) : null}
 									</TableCell>
 									<TableCell>
-										<Badge variant={getTypeBadgeVariant(txn.transactionType)}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType}</Badge>
+										<Badge variant={getTypeBadgeVariant(txn.transactionType)}>{txn.transactionType === "ADJUST" ? "ADJUSTMENT" : txn.transactionType === "PURCHASE_RETURN" ? "SUPPLIER RETURN" : txn.transactionType}</Badge>
 									</TableCell>
 									<TableCell className={txn.voidedAt ? "font-medium line-through text-gray-400" : "font-medium"}>
 										{getSignedQty(txn.transactionType, txn.quantity, txn.inventory?.unit)}

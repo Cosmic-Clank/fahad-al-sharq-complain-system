@@ -42,7 +42,13 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 					<Receipt className='h-6 w-6 text-primary' />
 					<h1 className='text-3xl font-bold'>Restock Costs</h1>
 				</div>
-				<p className='text-gray-600 mt-1'>Every restock with what it cost and its bill, and the total spent on materials.</p>
+				<p className='text-gray-600 mt-1'>
+						Every restock with what it cost and its bill, and the total spent on materials. Goods sent back to a supplier (
+						<Link href={`${inventoryBasePath(role)}/purchase-returns`} className='underline text-primary'>
+							purchase returns
+						</Link>
+						) appear as negative rows, so the totals are net of returns.
+					</p>
 			</div>
 
 			{/* Filters (plain GET form) */}
@@ -83,8 +89,13 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 			{/* Summary */}
 			<div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-5'>
 				<Card className='p-4'>
-					<p className='text-xs text-gray-500'>Total material cost incl. VAT · {rangeLabel}</p>
+					<p className='text-xs text-gray-500'>Total material cost incl. VAT{report.returns.count > 0 ? ", net of returns" : ""} · {rangeLabel}</p>
 					<p className='text-2xl font-bold text-green-700' data-testid='total-cost'>AED {aed(report.totalCost)}</p>
+					{report.returns.count > 0 && (
+						<p className='text-xs text-gray-500' data-testid='returns-note'>
+							Purchases AED {aed(report.totalCost + report.returns.total)} − returns AED {aed(report.returns.total)}
+						</p>
+					)}
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Net (before VAT)</p>
@@ -96,7 +107,8 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Restocks</p>
-					<p className='text-2xl font-bold'>{report.rows.length}</p>
+					<p className='text-2xl font-bold'>{report.restockCount}</p>
+					{report.returns.count > 0 && <p className='text-xs text-gray-500'>+ {report.returns.count} return{report.returns.count === 1 ? "" : "s"} to suppliers</p>}
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Without a recorded cost</p>
@@ -108,7 +120,7 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 			{report.withoutVat.count > 0 && (
 				<p className='rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900' data-testid='no-vat-note'>
 					{report.withoutVat.count} older restock{report.withoutVat.count === 1 ? "" : "s"} (AED {aed(report.withoutVat.total)}) {report.withoutVat.count === 1 ? "was" : "were"} recorded before VAT was added, so only their VAT-inclusive total is known. They are in the
-					total but not in Net or VAT (shown as &ldquo;—&rdquo;). Net + VAT = AED {aed(report.vat.total)} for the {report.vat.rows} restock{report.vat.rows === 1 ? "" : "s"} that have a VAT breakdown.
+					total but not in Net or VAT (shown as &ldquo;—&rdquo;). Net + VAT = AED {aed(report.vat.total)} for the {report.vat.rows} row{report.vat.rows === 1 ? "" : "s"} that have a VAT breakdown.
 				</p>
 			)}
 
@@ -124,7 +136,7 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 								<TableHeader>
 									<TableRow>
 										<TableHead>Month</TableHead>
-										<TableHead className='text-right'>Restocks</TableHead>
+										<TableHead className='text-right'>Restocks / returns</TableHead>
 										<TableHead className='text-right'>Net (AED)</TableHead>
 										<TableHead className='text-right'>VAT (AED)</TableHead>
 										<TableHead className='text-right'>Total (AED)</TableHead>
@@ -134,7 +146,10 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 									{report.months.map((m) => (
 										<TableRow key={m.month}>
 											<TableCell>{monthLabel(m.month)}</TableCell>
-											<TableCell className='text-right'>{m.restocks}</TableCell>
+											<TableCell className='text-right'>
+													{m.restocks}
+													{m.returns > 0 && <span className='text-orange-700'> / {m.returns}</span>}
+												</TableCell>
 											<TableCell className='text-right'>{m.net > 0 || m.vat > 0 ? aed(m.net) : <span className='text-gray-400'>—</span>}</TableCell>
 											<TableCell className='text-right'>{m.net > 0 || m.vat > 0 ? aed(m.vat) : <span className='text-gray-400'>—</span>}</TableCell>
 											<TableCell className='text-right font-medium'>
@@ -150,7 +165,7 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 
 					{/* Every restock */}
 					<Card className='p-0 overflow-hidden'>
-						<div className='px-4 py-3 bg-gray-50 border-b font-semibold'>All restocks</div>
+						<div className='px-4 py-3 bg-gray-50 border-b font-semibold'>All restocks{report.returns.count > 0 ? " and returns to suppliers" : ""}</div>
 						<div className='overflow-x-auto'>
 							<Table>
 								<TableHeader>
@@ -171,9 +186,15 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 								</TableHeader>
 								<TableBody>
 									{report.rows.map((r) => (
-										<TableRow key={r.id}>
+										<TableRow key={`${r.kind}-${r.id}`} className={r.kind === "RETURN" ? "bg-orange-50/60 text-orange-900" : undefined} data-testid={r.kind === "RETURN" ? "return-row" : "restock-row"}>
 											<TableCell className='whitespace-nowrap text-sm'>{r.date}</TableCell>
 											<TableCell>
+												{r.kind === "RETURN" && (
+													<span className='mb-0.5 inline-block rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-orange-800' translate='no'>
+														Return {r.returnNumber ?? ""}
+													</span>
+												)}
+												{r.kind === "RETURN" && <br />}
 												<Link href={`${inventoryBasePath(role)}/item/${r.inventoryId}`} className='font-medium hover:underline'>
 													{r.itemName}
 												</Link>
@@ -218,7 +239,14 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 												)}
 											</TableCell>
 											<TableCell className='text-sm text-gray-600 max-w-64'>{r.notes ?? ""}</TableCell>
-											{isAdmin && (
+											{isAdmin && r.kind === "RETURN" && (
+												<TableCell className='align-top'>
+													<Link href={`${inventoryBasePath(role)}/purchase-returns`} className='text-xs text-primary underline whitespace-nowrap'>
+														Purchase returns
+													</Link>
+												</TableCell>
+											)}
+											{isAdmin && r.kind === "RESTOCK" && (
 												<TableCell className='align-top'>
 													<RestockEditButtons
 														restock={{

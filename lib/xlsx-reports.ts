@@ -253,6 +253,10 @@ export interface RestockCostXlsxRow {
 	supplierName: string | null;
 	/** cost / quantity (VAT included) */
 	unitPrice: number | null;
+	/** "RETURN" = goods sent back to the supplier: quantity, cost, net and VAT are negative, so the totals are net of returns. Missing = a restock. */
+	kind?: "RESTOCK" | "RETURN";
+	/** "PRT-00012" on a RETURN row */
+	returnNumber?: string;
 }
 
 export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel: string): ExcelJS.Workbook {
@@ -268,7 +272,7 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 	ws.getCell("A2").font = { size: 9, color: { argb: "FF6B7280" } };
 
 	const header = ws.getRow(4);
-	["Date", "Item", "Code", "Quantity", "Unit", "Net (AED)", "VAT %", "VAT (AED)", "Total incl. VAT (AED)", "Recorded By", "Bill", "Notes", "Supplier", "Unit price incl. VAT (AED)"].forEach((label, i) => {
+	["Date", "Item", "Code", "Quantity", "Unit", "Net (AED)", "VAT %", "VAT (AED)", "Total incl. VAT (AED)", "Recorded By", "Bill", "Notes", "Supplier", "Unit price incl. VAT (AED)", "Type"].forEach((label, i) => {
 		const cell = header.getCell(1 + i);
 		cell.value = label;
 		cell.font = { bold: true, size: 10 };
@@ -308,12 +312,17 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 		wsRow.getCell(12).value = row.notes ?? "";
 		wsRow.getCell(13).value = row.supplierName ?? "";
 		if (row.unitPrice !== null) money(wsRow.getCell(14), row.unitPrice);
+		if (row.kind === "RETURN") {
+			wsRow.getCell(15).value = row.returnNumber ? `Return to supplier ${row.returnNumber}` : "Return to supplier";
+			for (let c = 1; c <= 15; c++) wsRow.getCell(c).font = { color: { argb: "FFC2410C" } };
+		} else wsRow.getCell(15).value = "Restock";
 	}
 
 	// Totals of the filtered period (exact, in fils). Net and VAT only add up the restocks that have a breakdown.
 	const t = restockVatTotals(rows);
 	const totalRow = ws.getRow(r + 1);
-	totalRow.getCell(5).value = "Total:";
+	const returned = rows.filter((x) => x.kind === "RETURN");
+	totalRow.getCell(5).value = returned.length > 0 ? "Total (net of returns):" : "Total:";
 	totalRow.getCell(5).font = { bold: true };
 	if (t.vat.rows > 0) {
 		money(totalRow.getCell(6), t.vat.net);
@@ -323,11 +332,18 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 	for (const c of [6, 8, 9]) totalRow.getCell(c).font = { bold: true };
 	if (t.withoutVat.count > 0) {
 		const note = ws.getRow(r + 2);
-		note.getCell(5).value = `Net and VAT cover ${t.vat.rows} restock(s) with a VAT breakdown (total ${t.vat.total.toFixed(2)} AED). ${t.withoutVat.count} older restock(s), ${t.withoutVat.total.toFixed(2)} AED, were recorded before VAT was added: only their VAT-inclusive total is known, so they are in the Total only.`;
+		note.getCell(5).value = `Net and VAT cover ${t.vat.rows} row(s) with a VAT breakdown (total ${t.vat.total.toFixed(2)} AED). ${t.withoutVat.count} older restock(s), ${t.withoutVat.total.toFixed(2)} AED, were recorded before VAT was added: only their VAT-inclusive total is known, so they are in the Total only.`;
 		note.getCell(5).font = { italic: true, size: 9, color: { argb: "FF6B7280" } };
 	}
 
-	[18, 30, 14, 10, 7, 14, 8, 12, 16, 18, 7, 40, 24, 16].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+	if (returned.length > 0) {
+		const rt = restockVatTotals(returned);
+		const note = ws.getRow(r + (t.withoutVat.count > 0 ? 3 : 2));
+		note.getCell(5).value = `Includes ${returned.length} purchase return(s) (goods sent back to the supplier), shown as negative rows: ${(-rt.total).toFixed(2)} AED incl. VAT deducted from the purchases.`;
+		note.getCell(5).font = { italic: true, size: 9, color: { argb: "FF6B7280" } };
+	}
+
+	[18, 30, 14, 10, 7, 14, 8, 12, 16, 18, 7, 40, 24, 16, 24].forEach((w, i) => (ws.getColumn(i + 1).width = w));
 	return wb;
 }
 

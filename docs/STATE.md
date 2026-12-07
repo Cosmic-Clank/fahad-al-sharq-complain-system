@@ -31,8 +31,11 @@ _Last updated: 2026-12-07_
   row ids; `--undo` also removes the created buildings nothing points to), `--verify-plan` read-only. Plan files hold real names, so they live in
   `scripts/backfill-output/` (gitignored). Checked: tsc, lint (37, none new), build, 42 checks of the plan mode on temporary rows (dry run,
   apply, reuse of an existing name, idempotency, undo incl. a created building another row now uses, 10 refusal cases, no other column
-  incl. `updatedAt` changed), a read-only dry run of the real plan on production. **Not applied yet** — waiting for the user's review of
-  the plan (which names map to which building, a handful of undecided names). **Not checked:** the Add Building dialog in a browser.
+  incl. `updatedAt` changed). **Applied to production on 2026-12-07** (user-reviewed plan): 35 inactive buildings created (16 Dubai,
+  18 Sharjah, 1 Ajman — all inactive, so not on the forms; 62 buildings now), 9,465 complaints + the duplicate-name request (linked to the
+  active building) linked by `buildingId` only. Verified read-only against a before-snapshot: every other column of every touched row identical
+  (hash), every row's building = its approved mapping, remaining unlinked = 28 rows / 13 test or unidentifiable names. **Not checked:** the
+  Add Building dialog in a browser.
 
 - 2026-12-07 — **Complaints and inventory requests linked to their building by id** (branch `claude/building-link-c5610d`; follows the
   building rename). Migration `20261207070000_add_building_links` (nullable `buildingId` + index + FK `ON DELETE RESTRICT` on `Complaint`
@@ -327,9 +330,10 @@ _Last updated: 2026-12-07_
 
 ## Known issues / tech debt
 
-- The exact-match complaints and requests were linked on production on 2026-12-07; **9,493 complaints** still carry a building name that
-  matches no building (removed from the list before buildings were deactivated instead, a few spelling variants, test entries). Until the
-  plan is applied they rely on the exact-name fallback, show under their own text, and a rename splits them.
+- Old complaints/requests are linked to their building (exact matches and the reviewed plan, 2026-12-07). **28 complaints** (13 test or
+  unidentifiable names, e.g. bare plot numbers) stay unlinked and show their own text. Buildings re-created from old names are inactive and
+  carry the canonical name chosen in the plan (naming styles are inconsistent, e.g. "HAFEET TOWER 6" vs "HAFEET TOWER -7"): rename them on the
+  Buildings page if wanted — linked records follow.
 - One duplicate-name pair of buildings exists (one inactive); `createBuilding` can no longer add another. There is no unique index (the pair
   would block it), so two admins adding the same name at the same instant could still both succeed.
 
@@ -354,10 +358,8 @@ _Last updated: 2026-12-07_
 
 ## Next up
 
-- **Unmatched building names:** the user reviews the plan (`scripts/backfill-output/building-plan.txt` / `.json`, local), then
-  `pnpm exec tsx scripts/backfill-building-links.ts --plan scripts/backfill-output/building-plan.json` (dry run) and the same with `--apply`;
-  `--plan … --verify-plan` afterwards. Names the plan leaves as "?" or test text stay unlinked and keep showing their own text. Avoid renaming
-  buildings until it is applied.
+- Phase 3 can start (stop reading the text column) once the 28 leftover rows are dealt with or accepted. Re-run the plain backfill dry run
+  after the deploy of this branch: rows filed by the old live code meanwhile have only the text.
 - **Right after deploying `claude/building-link-c5610d`** (the old live code writes text-only rows until then), from the project folder:
   1. `pnpm exec tsx scripts/backfill-building-links.ts` — dry run, writes nothing; check the counts.
   2. `pnpm exec tsx scripts/backfill-building-links.ts --apply --allow-partial` — links every row that matches exactly one building

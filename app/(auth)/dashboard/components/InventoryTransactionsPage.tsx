@@ -9,19 +9,26 @@ import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { formatYmd } from "@/lib/stock-adjustment";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { signedQtyText, typeLabel, TYPE_FILTERS } from "@/lib/inventory-transactions";
+import { parseRequestFilter, signedQtyText, toTxnRequestLink, typeLabel, TXN_REQUEST_SELECT, TYPE_FILTERS } from "@/lib/inventory-transactions";
+import { STOCK_LABEL } from "@/lib/inventory-request-building";
+import { inventoryRequestLink, inventoryTransactionsPath } from "@/lib/inventory-paths";
 import InventoryExportButtons from "./InventoryExportButtons";
+import TxnRequestLinkBlock from "./TxnRequestLinkBlock";
 
-/** Inventory transaction history (shared by the admin and inventory-manager dashboards). */
-export default async function InventoryTransactionsPage({ searchParams }: { searchParams?: Promise<{ type?: string }> }) {
-	const requestedType = (await searchParams)?.type;
+/** Inventory transaction history (shared by the admin and inventory-manager dashboards). `role` builds the links to requests. */
+export default async function InventoryTransactionsPage({ searchParams, role = "inventory_manager" }: { searchParams?: Promise<{ type?: string; request?: string }>; role?: "admin" | "inventory_manager" }) {
+	const params = await searchParams;
+	const requestedType = params?.type;
 	const type = TYPE_FILTERS.find((f) => f.value !== "" && f.value === requestedType)?.value ?? "";
+	// ?request=<id>: only the stock movement(s) that request caused (older movements were never linked to requests)
+	const requestId = parseRequestFilter(params?.request);
 	const transactions = await prismaClient.inventoryTransaction.findMany({
-		...(type ? { where: { transactionType: type } } : {}),
+		...(type || requestId ? { where: { ...(type ? { transactionType: type } : {}), ...(requestId ? { requestId } : {}) } } : {}),
 		orderBy: {
 			createdAt: "desc",
 		},
 		include: {
+			request: { select: TXN_REQUEST_SELECT },
 			inventory: {
 				select: {
 					id: true,
@@ -70,18 +77,27 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 						{TYPE_FILTERS.map((f) => (
 							<Link
 								key={f.value || "all"}
-								href={f.value ? `?type=${f.value}` : "?"}
+								href={`?${[f.value ? `type=${f.value}` : "", requestId ? `request=${requestId}` : ""].filter(Boolean).join("&")}`}
 								className={cn("rounded-full border px-3 py-1 text-sm", f.value === type ? "border-primary bg-primary text-primary-foreground" : "bg-white hover:bg-gray-50")}
 							>
 								{f.label}
 							</Link>
 						))}
 						<div className='ml-auto'>
-							<InventoryExportButtons request={{ kind: "transactions", type: type || undefined }} />
+							<InventoryExportButtons request={{ kind: "transactions", type: type || undefined, request: requestId ?? undefined }} />
 						</div>
 					</div>
+					{requestId && (
+						<div className='mb-4 flex flex-wrap items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-sm' data-testid='request-filter-chip'>
+							<span>
+								Showing only the stock movement of request #{requestId}.
+							</span>
+							<Link href={inventoryRequestLink(role, requestId)} className='font-medium text-blue-700 underline'>View the request</Link>
+							<Link href={inventoryTransactionsPath(role)} className='font-medium text-blue-700 underline'>Show all transactions</Link>
+						</div>
+					)}
 					{transactions.length === 0 ? (
-						<p className='text-sm text-gray-500'>{type ? "No transactions of this type." : "No transactions recorded."}</p>
+						<p className='text-sm text-gray-500'>{requestId ? "This request has no linked stock movement (it is not approved, or was approved before requests were linked to the history)." : type ? "No transactions of this type." : "No transactions recorded."}</p>
 				) : (
 					<Table>
 						<TableHeader>
@@ -148,6 +164,10 @@ export default async function InventoryTransactionsPage({ searchParams }: { sear
 											) : (
 												txn.notes || "-"
 											)}
+											{(() => {
+												const link = toTxnRequestLink(txn.request, STOCK_LABEL);
+												return link ? <TxnRequestLinkBlock link={link} role={role} /> : null;
+											})()}
 										</TableCell>
 								</TableRow>
 							))}

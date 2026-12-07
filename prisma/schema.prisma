@@ -310,10 +310,14 @@ model InventoryTransaction {
   returnId          Int?
   /// PURCHASE_RETURN only: the supplier return this ledger row belongs to (`quantity` = quantity sent back, `cost`/`vat*` = the value credited, all positive)
   purchaseReturnId  Int?
+  /// REQUEST only, approvals made after this column existed: the inventory request (one item line) that moved this stock.
+  /// Null on every older row — they were never matched to requests.
+  requestId         Int?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
   inventory         Inventory         @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  request           InventoryRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
   employee          User?             @relation(fields: [employeeId], references: [id], onDelete: SetNull)
   purchaseOrder     PurchaseOrder?    @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
   inventoryReturn   InventoryReturn?  @relation(fields: [returnId], references: [id], onDelete: SetNull)
@@ -324,6 +328,7 @@ model InventoryTransaction {
   @@index([purchaseOrderId])
   @@index([returnId])
   @@index([purchaseReturnId])
+  @@index([requestId])
 }
 
 // ───────────────────────── Purchase orders ─────────────────────────
@@ -482,6 +487,8 @@ model InventoryRequest {
   inventory         Inventory                 @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
   employee          User                      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   approver          User?                     @relation("ApprovedRequests", fields: [approvedBy], references: [id], onDelete: SetNull)
+  /// The stock movement(s) this request caused when it was approved (approvals made after InventoryTransaction.requestId existed)
+  movements         InventoryTransaction[]
 
   @@index([employeeId])
   @@index([inventoryId])

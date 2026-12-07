@@ -21,6 +21,8 @@ const REQUEST_LINE_INCLUDE = {
 	inventory: WITH_UNIT,
 	employee: { select: { id: true, fullName: true, username: true } },
 	approver: { select: { id: true, fullName: true, username: true } },
+	/** The stock movement(s) the approval wrote (empty for pending/rejected requests and for approvals made before requests were linked) */
+	movements: { select: { id: true, quantity: true, createdAt: true, transactionType: true }, orderBy: { id: "asc" } },
 } as const;
 
 /**
@@ -59,6 +61,19 @@ export async function getInventoryRequestList(rowCap: number = LIST_PAGE_CAP): P
 		console.error("Error fetching inventory requests:", error);
 		throw new Error("Failed to fetch inventory requests");
 	}
+}
+
+/**
+ * One request by id — the line itself, or every line of its multi-item request — for the `?request=<id>` view that the
+ * stock-movement links open. Independent of the list cap (an old request still opens). Approvers only; [] when it does not exist.
+ */
+export async function getInventoryRequestFocus(requestId: number): Promise<Awaited<ReturnType<typeof findLines>>> {
+	if (!(await requireRole([...APPROVER_ROLES]))) return [];
+	if (!Number.isInteger(requestId) || requestId <= 0 || requestId > 2147483647) return [];
+	const line = await prisma.inventoryRequest.findUnique({ where: { id: requestId }, select: { id: true, groupId: true } });
+	if (!line) return [];
+	const rows = await findLines({ where: line.groupId === null ? { id: line.id } : { groupId: line.groupId } });
+	return rows.sort((a, b) => a.id - b.id);
 }
 
 /** Request lines for the approver pages, newest first (see getInventoryRequestList; the row type other components use). Approvers only. */
@@ -112,6 +127,7 @@ async function approveLineInTx(tx: Prisma.TransactionClient, requestId: number, 
 			transactionType: "REQUEST",
 			notes: `Approved request #${request.id} for ${request.employee.fullName} (approved by ${actor.name})`,
 			employeeId: request.employeeId,
+			requestId: request.id, // links the stock movement to the request (a single request or one line of a group)
 		},
 	});
 	await tx.employeeInventory.upsert({
@@ -159,6 +175,7 @@ async function approveGroupInTx(tx: Prisma.TransactionClient, groupId: number, a
 			transactionType: "REQUEST" as const,
 			notes: `Approved request #${line.id} for ${line.employee.fullName} (approved by ${actor.name})`,
 			employeeId: line.employeeId,
+			requestId: line.id, // links each stock movement to its request line
 		})),
 	});
 

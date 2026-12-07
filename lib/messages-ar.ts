@@ -518,12 +518,25 @@ const MESSAGES_AR: Record<string, string> = {
 	"This purchase return was already voided.": "تم إلغاء مرتجع المشتريات هذا مسبقاً.",
 	"Purchase return voided and its stock put back.": "تم إلغاء مرتجع المشتريات وإعادة كميته إلى المخزون.",
 	"This delivery has goods returned to the supplier. Void those purchase returns first.": "هذا الاستلام يحتوي على بضائع أُرجعت إلى المورد. يرجى إلغاء مرتجعات المشتريات تلك أولاً.",
+	// ── Stock movements linked to inventory requests ──
+	"Show all requests": "عرض جميع الطلبات",
+	"Show all transactions": "عرض جميع الحركات",
+	"View the request": "عرض الطلب",
+	"Stock movement of this request": "حركة المخزون لهذا الطلب",
+	"Stock movement:": "حركة المخزون:",
+	"Item history": "سجل الصنف",
+	"Transactions": "الحركات",
+	"This request has no linked stock movement (it is not approved, or was approved before requests were linked to the history).": "لا توجد حركة مخزون مرتبطة بهذا الطلب (لم تتم الموافقة عليه بعد، أو تمت الموافقة عليه قبل ربط الطلبات بالسجل).",
 };
 
 const ATTENDANCE_STATUS_AR: Record<string, string> = { present: "حاضر", late: "متأخر", absent: "غائب" };
 const ROLE_AR: Record<string, string> = { Employee: "الموظف", "Inventory Manager": "مدير المخزون", "HR Manager": "مدير الموارد البشرية" };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+	[/^Showing only request #(d+).$/, (m) => `عرض الطلب رقم ${m[1]} فقط.`],
+	[/^Showing only the stock movement of request #(d+).$/, (m) => `عرض حركة المخزون للطلب رقم ${m[1]} فقط.`],
+	[/^Request #(d+) was not found.$/, (m) => `الطلب رقم ${m[1]} غير موجود.`],
+	[/^Request #(d+)(?: (group #(d+)))?$/, (m) => `الطلب رقم ${m[1]}${m[2] ? ` (المجموعة رقم ${m[2]})` : ""}`],
 	[/^You can't return more than is left of this delivery: (.+) \((.+) left\)\.$/, (m) => `لا يمكنك إرجاع أكثر مما تبقى من هذا الاستلام: ${m[1]} (المتبقي ${m[2]}).`],
 	[/^Not enough stock to return (.+): (.+) in stock, (.+) to return\.$/, (m) => `لا يوجد مخزون كافٍ لإرجاع ${m[1]}: المتوفر ${m[2]}، والمطلوب إرجاعه ${m[3]}.`],
 	[/^Only (.+) of this delivery is left to return\.$/, (m) => `المتبقي من هذا الاستلام للإرجاع ${m[1]} فقط.`],

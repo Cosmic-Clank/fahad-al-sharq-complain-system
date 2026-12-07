@@ -1,12 +1,13 @@
 import React from "react";
 import { auth } from "@/auth";
-import { getInventoryRequestList } from "../../../components/inventory-request-approval-actions";
+import { getInventoryRequestFocus, getInventoryRequestList } from "../../../components/inventory-request-approval-actions";
 import ListCapNotice from "../../../components/ListCapNotice";
 import { RequestFilterClient } from "../../../components/RequestFilterClient";
 import { Package } from "lucide-react";
 import { withRole } from "@/lib/page-guard";
+import { parseRequestFilter } from "@/lib/inventory-transactions";
 
-async function page() {
+async function page({ searchParams }: { searchParams?: Promise<{ request?: string }> }) {
 	const session = await auth();
 	const approverId = Number((session?.user as any)?.id);
 
@@ -14,8 +15,11 @@ async function page() {
 		return <div>Error: Could not get user information</div>;
 	}
 
-	// The newest requests plus every pending one (capped, never unbounded)
-	const list = await getInventoryRequestList();
+	// ?request=<id> (the link from a stock movement): just that request (all its items if it has several), whatever its age.
+	// Otherwise the newest requests plus every pending one (capped, never unbounded)
+	const focusId = parseRequestFilter((await searchParams)?.request);
+	const focusRows = focusId ? await getInventoryRequestFocus(focusId) : null;
+	const list = focusRows ? { rows: focusRows, total: 0, shown: 0 } : await getInventoryRequestList();
 	const allRequests = list.rows;
 
 	return (
@@ -28,11 +32,13 @@ async function page() {
 				<p className='text-gray-600'>Review and approve employee inventory requests</p>
 			</div>
 
-			<ListCapNotice noun='requests' shown={list.shown} total={list.total} hint='Every pending request is always listed. Older approved or rejected ones are not shown.' />
+			{!focusRows && <ListCapNotice noun='requests' shown={list.shown} total={list.total} hint='Every pending request is always listed. Older approved or rejected ones are not shown.' />}
 
 			<RequestFilterClient
 				allRequests={allRequests}
 				approverId={approverId}
+				role='admin'
+				focusRequestId={focusId}
 			/>
 		</div>
 	);

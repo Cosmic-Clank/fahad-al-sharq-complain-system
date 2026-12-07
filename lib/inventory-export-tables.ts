@@ -8,12 +8,13 @@ import { formatDubaiDateTime, dubaiDateString } from "@/lib/dubai-time";
 import { descendantIds, pathMap, type ItemGroupFlat } from "@/lib/item-groups";
 import { isLowStock } from "@/lib/low-stock-shared";
 import { matchesItemSearch, parseItemSearch } from "@/lib/item-search";
-import { signedQtyText, typeLabel, TYPE_FILTERS } from "@/lib/inventory-transactions";
+import { requestDetailText, requestRefText, signedQtyText, toTxnRequestLink, typeLabel, TXN_REQUEST_SELECT, TYPE_FILTERS } from "@/lib/inventory-transactions";
 import { formatYmd } from "@/lib/stock-adjustment";
 import { buildRequestEntries, STATUS_LABEL } from "@/lib/inventory-request-groups";
 import { isInRange, resolveRange } from "@/lib/request-date-range";
 import { splitRejection } from "@/lib/inventory-requests";
 import { requestBuildingLabel } from "@/lib/inventory-requests";
+import { STOCK_LABEL } from "@/lib/inventory-request-building";
 import { RETURN_STATUS_LABEL } from "@/lib/inventory-return";
 import { PO_FILTERS, PO_STATUS_LABELS, poNumber, type PoFilter } from "@/lib/purchase-orders";
 import { cappedNotice, MAX_EXPORT_ROWS_XLSX } from "@/lib/inventory-export";
@@ -128,16 +129,18 @@ export async function buildLowStockTable(): Promise<ExportTable> {
 
 // ───────────────────────────── Transactions ─────────────────────────────
 
-export async function buildTransactionsTable(f: { type?: string }): Promise<ExportTable> {
+export async function buildTransactionsTable(f: { type?: string; request?: number }): Promise<ExportTable> {
 	const type = TYPE_FILTERS.find((t) => t.value !== "" && t.value === f.type)?.value ?? "";
+	const requestId = f.request && Number.isInteger(f.request) && f.request > 0 ? f.request : null;
 	const txns = await prismaClient.inventoryTransaction.findMany({
-		...(type ? { where: { transactionType: type } } : {}),
+		...(type || requestId ? { where: { ...(type ? { transactionType: type } : {}), ...(requestId ? { requestId } : {}) } } : {}),
 		orderBy: { createdAt: "desc" },
 		// one more than we will export, so the caller can tell "too many" without loading everything
 		take: MAX_EXPORT_ROWS_XLSX + 1,
 		include: {
 			inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } },
 			employee: { select: { fullName: true, username: true } },
+			request: { select: TXN_REQUEST_SELECT },
 		},
 	});
 
@@ -155,12 +158,16 @@ export async function buildTransactionsTable(f: { type?: string }): Promise<Expo
 		} else {
 			notes.push(t.notes || "-");
 		}
+		// stock that left because of an approved request: which request, and where / for whom it went
+		const link = toTxnRequestLink(t.request, STOCK_LABEL);
+		if (link) notes.push(requestDetailText(link));
 		return [
 			dt(t.createdAt),
 			t.inventory?.itemName || "Unknown item",
 			t.inventory?.itemCode ?? null,
 			typeLabel(t.transactionType),
 			signedQtyText(t.transactionType, t.quantity, unit) + (t.voidedAt ? " (voided)" : ""),
+			link ? requestRefText(link) : null,
 			t.employee ? `${t.employee.fullName} (@${t.employee.username})` : (t.recordedByName ?? "-"),
 			notes.join(" | "),
 		];
@@ -169,7 +176,7 @@ export async function buildTransactionsTable(f: { type?: string }): Promise<Expo
 	return {
 		title: "Inventory — All Transactions",
 		fileBase: "inventory-transactions",
-		filters: [`Type: ${TYPE_FILTERS.find((t) => t.value === type)?.label ?? "All"}`],
+		filters: [`Type: ${TYPE_FILTERS.find((t) => t.value === type)?.label ?? "All"}`, ...(requestId ? [`Request: #${requestId}`] : [])],
 		landscape: true,
 		columns: [
 			{ header: "Date", weight: 1.7 },
@@ -177,6 +184,7 @@ export async function buildTransactionsTable(f: { type?: string }): Promise<Expo
 			{ header: "Item Code", weight: 1.3 },
 			{ header: "Type", weight: 1.2 },
 			{ header: "Qty", weight: 1.3, align: "right" },
+			{ header: "Request", weight: 1.5 },
 			{ header: "Employee / Recorded by", weight: 2.2 },
 			{ header: "Notes", weight: 4 },
 		],

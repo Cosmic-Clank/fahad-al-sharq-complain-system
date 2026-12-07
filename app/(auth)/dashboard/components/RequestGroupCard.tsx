@@ -14,6 +14,7 @@ import { STOCK_LABEL } from "@/lib/inventory-request-building";
 import { splitRejection } from "@/lib/inventory-requests";
 import { entryStatus, STATUS_LABEL, STATUS_STYLE, type EntryStatus } from "@/lib/inventory-request-groups";
 import { formatDubaiDate, formatDubaiDateTime } from "@/lib/dubai-time";
+import RequestMovements from "./RequestMovements";
 import {
 	approveInventoryRequest,
 	approveInventoryRequestGroup,
@@ -78,11 +79,15 @@ interface RequestGroupCardProps {
 	/** All lines of the request (rows sharing a groupId), with inventory/employee/approver included. */
 	lines: RequestRow[];
 	groupId: number;
+	/** "admin" | "inventory_manager": builds the links to the item history / transactions */
+	role?: string;
+	/** Opened from a stock-movement link: ring the line (request id) that was linked */
+	highlightLineId?: number | null;
 	onApprovalChange?: () => void;
 }
 
 /** Approver view of a request with several items for one apartment: one card, one row per item. */
-export function RequestGroupCard({ lines, groupId, onApprovalChange }: RequestGroupCardProps) {
+export function RequestGroupCard({ lines, groupId, role, highlightLineId = null, onApprovalChange }: RequestGroupCardProps) {
 	const [busy, setBusy] = useState<string | null>(null);
 	const first = lines[0];
 	const status = entryStatus(lines);
@@ -162,7 +167,7 @@ export function RequestGroupCard({ lines, groupId, onApprovalChange }: RequestGr
 					const short = line.status === "PENDING" && line.quantity > line.inventory.quantity + QTY_EPSILON;
 					const lineStatus = line.status as EntryStatus;
 					return (
-						<div key={line.id} className='flex flex-wrap items-center gap-3 p-3' data-testid='group-line'>
+						<div key={line.id} id={`request-${line.id}`} className={`flex flex-wrap items-center gap-3 p-3${highlightLineId === line.id ? " ring-2 ring-inset ring-blue-400" : ""}`} data-testid='group-line'>
 							{line.inventory.imageUrl ? (
 								<div className='relative h-10 w-10 overflow-hidden rounded border bg-white shrink-0'>
 									<Image src={line.inventory.imageUrl} alt={line.inventory.itemName} fill sizes='40px' className='object-cover' />
@@ -192,6 +197,7 @@ export function RequestGroupCard({ lines, groupId, onApprovalChange }: RequestGr
 									</p>
 								)}
 								{rejection && <p className='text-red-700'>{rejection}</p>}
+								{line.status === "APPROVED" && <RequestMovements movements={line.movements} requestId={line.id} item={line.inventory} role={role} />}
 							</div>
 							{line.status === "PENDING" && (
 								<div className='flex gap-2'>

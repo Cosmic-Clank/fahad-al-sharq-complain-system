@@ -45,7 +45,7 @@ const format = z.enum(["xlsx", "pdf"]);
 export const inventoryExportSchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("items"), format, q: z.string().max(ITEM_SEARCH_MAX * 4).optional(), group: z.string().max(20).optional() }),
 	z.object({ kind: z.literal("low-stock"), format }),
-	z.object({ kind: z.literal("transactions"), format, type: z.enum(TRANSACTION_TYPES).optional() }),
+	z.object({ kind: z.literal("transactions"), format, type: z.enum(TRANSACTION_TYPES).optional(), request: z.number().int().positive().max(2147483647).optional() }),
 	z.object({ kind: z.literal("requests"), format, status: z.enum(["ALL", "PENDING", "APPROVED", "REJECTED", "PARTIAL"]).default("ALL") }).merge(range),
 	z.object({ kind: z.literal("returns"), format, status: z.enum(["ALL", "PENDING", "RECEIVED", "REJECTED", "CANCELLED"]).default("ALL") }).merge(range),
 	z.object({

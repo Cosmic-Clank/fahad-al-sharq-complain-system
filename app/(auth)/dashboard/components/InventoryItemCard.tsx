@@ -24,7 +24,8 @@ import type { GroupOption } from "@/lib/item-groups";
 import { ItemGroupPicker } from "./GroupSelect";
 import AdjustStockDialog from "./AdjustStockDialog";
 import { formatYmd } from "@/lib/stock-adjustment";
-import { signedQtyText, typeLabel } from "@/lib/inventory-transactions";
+import { signedQtyText, typeLabel, type TxnRequestLink } from "@/lib/inventory-transactions";
+import TxnRequestLinkBlock from "./TxnRequestLinkBlock";
 import { inventoryEditSchemaFor, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
 
 interface InventoryItemData {
@@ -71,6 +72,8 @@ interface InventoryItemData {
 		originalQuantity: number | null;
 		/** "corrected <Dubai time> by <name>" when an admin changed the record, else "" */
 		editedNote: string;
+		/** The inventory request that caused this stock movement (approvals made after requests were linked); null = none / older */
+		requestLink: TxnRequestLink | null;
 	}[];
 }
 
@@ -400,7 +403,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 				) : (
 					<div className='space-y-3'>
 						{item.transactions.map((txn) => (
-							<div key={txn.id} className={`flex items-center justify-between p-3 bg-gray-50 rounded-lg border ${txn.voided ? "opacity-60" : ""}`}>
+							<div key={txn.id} id={`txn-${txn.id}`} className={`flex items-center justify-between p-3 bg-gray-50 rounded-lg border target:ring-2 target:ring-blue-400 ${txn.voided ? "opacity-60" : ""}`}>
 								<div className='flex items-center gap-3'>
 									<Badge variant={txn.transactionType === "ADD" || txn.transactionType === "RETURN" ? "default" : txn.transactionType === "REMOVE" || txn.transactionType === "PURCHASE_RETURN" ? "destructive" : "secondary"}>{typeLabel(txn.transactionType)}</Badge>
 									<div>
@@ -414,6 +417,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 											</p>
 										)}
 										{txn.notes && <p className='text-sm text-gray-500'>{txn.notes}</p>}
+									{txn.requestLink && <TxnRequestLinkBlock link={txn.requestLink} role={role} />}
 										{txn.originalQuantity !== null && !txn.voided && <p className='text-xs text-amber-700'>Quantity corrected from {formatQty(txn.originalQuantity, item.unit)}</p>}
 										{txn.editedNote && !txn.voided && <p className='text-xs text-amber-700'>Restock {txn.editedNote}</p>}
 										{txn.voided && <p className='text-xs text-red-700'>Voided{txn.voidReason ? ` — ${txn.voidReason}` : ""}</p>}

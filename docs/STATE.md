@@ -14,7 +14,7 @@ _Last updated: 2026-12-07_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261207030000_inventory_unit_label_unique`.
+  `20261207040000_inventory_transaction_request_link`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 40
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
@@ -22,6 +22,25 @@ _Last updated: 2026-12-07_
   throwaway scripts; record what was checked in the commit message.
 
 ## Recently shipped (newest first)
+
+- 2026-12-07 — **Item movement details: stock movements linked to their request** (branch `claude/movement-request-link-47be8f`; client request
+  "linking the history with the Request"). **New approvals only** — nothing old was changed, back-filled or guessed at. Every stock-out written
+  by an approval (single request, one line of a multi-item request, "Approve all", "Approve remaining") now carries `InventoryTransaction.requestId`.
+  Item history and **All Transactions** show "Request #N" (+ "(group #G)") on those rows with building, flat, who it is for, reason and approver,
+  as a link to that request (`…/requests?request=N`: just that request, or all items of its group, whatever its age, with a ring on the card and a
+  "Show all requests" link); older rows look exactly as before. **Request cards** (admin + inventory manager, single and group lines) show
+  "Stock movement: -5 pcs · time · Item history · Transactions" once approved; "Item history" jumps to that row on the item page. Transactions has
+  `?request=N` (a chip + "Show all transactions") and the Transactions PDF/Excel have a **Request** column, the request details in Notes, and a
+  "Request: #N" filter line when filtered. Migration `20261207040000_inventory_transaction_request_link` (nullable `requestId`, index, FK `ON DELETE SET NULL`;
+  applied to production, no row updated). Nothing else moves stock because of a request: complaint usage only reduces the technician's own stock and
+  writes no `InventoryTransaction`, so there was nothing else to link; the technician's own request page was left alone (they can't open item history).
+  Checked with tsc, lint (40, none new), build, and a scratch script (login stubbed, temporary items/requests/group as the `test` employee, all deleted)
+  against the real actions: single approve, group approve-all, one line then approve-remaining, short-stock group (nothing written), reject, double approve,
+  stock/technician-stock deltas, request list/focus readers, the export (xlsx read back, pdf generated), plus a second script that rendered the real
+  Transactions page (admin + manager, plain / `?request=` / junk), item history and the request cards to HTML on temporary linked rows (all deleted;
+  a read-only count afterwards: 240 transactions, none with a `requestId`, as before). **Not checked:** no real browser (the pane wasn't signed in, no
+  password typed) — so the look/spacing and the click-through (`target:` ring on the item-history row) were never seen; no real `INVENTORY_MANAGER` login
+  (that role only ran through the render stub / stubbed approver); the PDF's look; Arabic rendering (dictionary entries only).
 
 - 2026-12-07 — **Review fixes for the integrated inventory work** (branch `claude/review-fixes-2-40f87a`; fixes for an independent review of
   the integration). User-visible: **Restock Costs** totals, month table and Excel/PDF now come from database aggregates over *all* rows, and

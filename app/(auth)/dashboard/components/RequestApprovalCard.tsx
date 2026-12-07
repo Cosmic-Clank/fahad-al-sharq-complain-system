@@ -14,14 +14,19 @@ import { formatQty } from "@/lib/inventory-units";
 import { STOCK_LABEL } from "@/lib/inventory-request-building";
 import { splitRejection } from "@/lib/inventory-requests";
 import { formatDubaiDate, formatDubaiDateTime } from "@/lib/dubai-time";
+import RequestMovements from "./RequestMovements";
 
 interface RequestApprovalCardProps {
 	request: any;
 	approverId: number;
+	/** "admin" | "inventory_manager": builds the links to the item history / transactions */
+	role?: string;
+	/** Draw attention to this card (opened from a stock-movement link) */
+	highlight?: boolean;
 	onApprovalChange?: () => void;
 }
 
-export function RequestApprovalCard({ request, approverId, onApprovalChange }: RequestApprovalCardProps) {
+export function RequestApprovalCard({ request, approverId, role, highlight = false, onApprovalChange }: RequestApprovalCardProps) {
 	const [isApproving, setIsApproving] = useState(false);
 	const [isRejecting, setIsRejecting] = useState(false);
 	const [rejectionReason, setRejectionReason] = useState("");
@@ -80,7 +85,7 @@ export function RequestApprovalCard({ request, approverId, onApprovalChange }: R
 
 	const isPending = request.status === "PENDING";
 	return (
-		<Card className='p-6'>
+		<Card className={highlight ? "p-6 ring-2 ring-blue-400" : "p-6"} id={`request-${request.id}`}>
 			<div className='grid grid-cols-1 lg:grid-cols-3 gap-4'>
 				{/* Left Column - Item Info */}
 				<div className='lg:col-span-1 space-y-3'>
@@ -168,6 +173,8 @@ export function RequestApprovalCard({ request, approverId, onApprovalChange }: R
 							)}
 						</div>
 					)}
+
+					{request.status === "APPROVED" && <RequestMovements movements={request.movements} requestId={request.id} item={request.inventory} role={role} />}
 
 					{rejection && (
 						<div className='bg-red-50 border border-red-200 rounded p-3'>

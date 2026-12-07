@@ -12,21 +12,28 @@ import { isInRange } from "@/lib/request-date-range";
 import { RequestGroupCard } from "./RequestGroupCard";
 import { buildRequestEntries, countEntries } from "@/lib/inventory-request-groups";
 import InventoryExportButtons from "./InventoryExportButtons";
+import Link from "next/link";
+import { inventoryRequestsPath, inventoryTransactionsPath } from "@/lib/inventory-paths";
 
 interface RequestFilterClientProps {
 	allRequests: any[];
 	approverId: number;
+	/** "admin" | "inventory_manager": builds the links to item history / transactions */
+	role?: string;
+	/** `?request=<id>`: show only that request (the rows are already just that request), ignoring the date range and status tabs */
+	focusRequestId?: number | null;
 }
 
-export function RequestFilterClient({ allRequests, approverId }: RequestFilterClientProps) {
+export function RequestFilterClient({ allRequests, approverId, role, focusRequestId = null }: RequestFilterClientProps) {
 	const router = useRouter();
-	const [selectedFilter, setSelectedFilter] = useState<"ALL" | string>("PENDING");
+	const focused = focusRequestId !== null;
+	const [selectedFilter, setSelectedFilter] = useState<"ALL" | string>(focused ? "ALL" : "PENDING");
 	const range = useRequestDateRange();
 
 	// Rows -> requests (several items for one apartment form one request), then the date range
 	// (Dubai days, from the URL); the status tabs and counts work inside it.
 	const entries = useMemo(() => buildRequestEntries(allRequests), [allRequests]);
-	const inRange = useMemo(() => entries.filter((e) => isInRange(e.createdAt, range)), [entries, range]);
+	const inRange = useMemo(() => (focused ? entries : entries.filter((e) => isInRange(e.createdAt, range))), [entries, range, focused]);
 	const counts = useMemo(() => countEntries(inRange), [inRange]);
 
 	const requests = useMemo(() => {
@@ -46,6 +53,36 @@ export function RequestFilterClient({ allRequests, approverId }: RequestFilterCl
 		// only shown once a multi-item request has been decided line by line
 		...(counts.partial > 0 ? [{ label: "Partly approved", value: "PARTIAL" as const, count: counts.partial, icon: CheckCircle }] : []),
 	];
+
+	if (focused) {
+		return (
+			<>
+				<div className='flex flex-wrap items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-sm' data-testid='request-focus-chip'>
+					<span>Showing only request #{focusRequestId}.</span>
+					<Link href={inventoryRequestsPath(role)} className='font-medium text-blue-700 underline'>Show all requests</Link>
+					{requests.length > 0 && (
+						<Link href={inventoryTransactionsPath(role, focusRequestId)} className='font-medium text-blue-700 underline'>Stock movement of this request</Link>
+					)}
+				</div>
+				{requests.length === 0 ? (
+					<Card className='p-8 text-center'>
+						<Package className='h-12 w-12 text-gray-300 mx-auto mb-4' />
+						<p className='text-gray-500'>Request #{focusRequestId} was not found.</p>
+					</Card>
+				) : (
+					<div className='space-y-3'>
+						{requests.map((entry) =>
+							entry.groupId === null ? (
+								<RequestApprovalCard key={entry.key} request={entry.lines[0]} approverId={approverId} role={role} highlight onApprovalChange={handleApprovalChange} />
+							) : (
+								<RequestGroupCard key={entry.key} groupId={entry.groupId} lines={entry.lines} role={role} highlightLineId={focusRequestId} onApprovalChange={handleApprovalChange} />
+							),
+						)}
+					</div>
+				)}
+			</>
+		);
+	}
 
 	return (
 		<>
@@ -91,9 +128,9 @@ export function RequestFilterClient({ allRequests, approverId }: RequestFilterCl
 				<div className='space-y-3'>
 					{requests.map((entry) =>
 						entry.groupId === null ? (
-							<RequestApprovalCard key={entry.key} request={entry.lines[0]} approverId={approverId} onApprovalChange={handleApprovalChange} />
+							<RequestApprovalCard key={entry.key} request={entry.lines[0]} approverId={approverId} role={role} onApprovalChange={handleApprovalChange} />
 						) : (
-							<RequestGroupCard key={entry.key} groupId={entry.groupId} lines={entry.lines} onApprovalChange={handleApprovalChange} />
+							<RequestGroupCard key={entry.key} groupId={entry.groupId} lines={entry.lines} role={role} onApprovalChange={handleApprovalChange} />
 						),
 					)}
 				</div>

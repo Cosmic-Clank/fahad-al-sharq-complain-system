@@ -81,7 +81,7 @@ completed, else filed).
 - **Request → approve flow** (several items per request: see "Request groups" below): employee creates `InventoryRequest` (building
   dropdown, `location` = flat, `technicianName`) → admin/inventory manager
   approves in a transaction: conditional `updateMany` decrements stock (fails if
-  insufficient), writes a `REQUEST` transaction, upserts `EmployeeInventory`
+  insufficient), writes a `REQUEST` transaction (with `requestId` — see "Movement ↔ request link" under Request groups), upserts `EmployeeInventory`
   (the technician's own stock) → technician logs usage per complaint.
 - In practice one storekeeper account makes nearly all requests on behalf of
   technicians. `buildingName` `""` = technician stock, `null` = legacy row whose
@@ -270,6 +270,19 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
   items. `rejectInventoryRequestGroup` rejects all pending lines (same reason appended to each line's notes).
   Per-line `INVENTORY_REQUEST_APPROVE/REJECT` logs plus one `INVENTORY_REQUEST_GROUP_APPROVE/REJECT` log;
   `checkLowStock` runs for every approved item. Two approvers racing: exactly one wins.
+- **Movement ↔ request link** (`InventoryTransaction.requestId`, nullable FK to `InventoryRequest`, `onDelete: SetNull`, indexed; relation names
+  `InventoryTransaction.request` / `InventoryRequest.movements`): `approveLineInTx` and `approveGroupInTx` (incl. its `createMany`) set it to the **line's** request id,
+  so a group's stock-outs each point at their own line (the group is reached through the line's `groupId`). Only `REQUEST` rows get it, and only approvals made
+  after the column existed (2026-12-07); every older row is NULL and is **never matched or guessed** — display code must treat NULL as "no link", not as an error.
+  Nothing else moves stock because of a request (complaint usage only decrements `EmployeeInventory` and writes no transaction; rejections move nothing), so these
+  two writers are the only ones. Reading it: `TXN_REQUEST_SELECT` + `toTxnRequestLink` + `requestRefText` / `requestDetailText` / `parseRequestFilter`
+  (`lib/inventory-transactions.ts`, client-safe) → `TxnRequestLinkBlock` on the item history (`InventoryItemCard`, rows have `id="txn-<id>"` so
+  "Item history" links can land on them) and on `InventoryTransactionsPage` (`role` prop: `"admin"` | `"inventory_manager"`; `?request=<id>` filter, also in the
+  export via `buildTransactionsTable({ request })` and the "Request" column). From the request side, `REQUEST_LINE_INCLUDE` loads `movements`, and
+  `RequestMovements` prints them on `RequestApprovalCard` / `RequestGroupCard` (approved lines only). Role-correct links come from `lib/inventory-paths.ts`
+  (`inventoryRequestLink`, `inventoryItemPath`, `inventoryTransactionsPath`). `?request=<id>` on the requests pages calls `getInventoryRequestFocus` (the line, or all
+  lines of its group, independent of the list cap) and `RequestFilterClient` renders just that request with a "Show all requests" link. The technician's own request
+  page is unchanged (the warehouse pages are not open to them). The Requests PDF/Excel are unchanged.
 - Date filter: `?range=today|yesterday|week|month|custom&from=YYYY-MM-DD&to=YYYY-MM-DD` (Dubai calendar days; week =
   Monday–Sunday; custom with only one date = that single day; invalid → all time). Applied to the **request's
   submission time** (earliest line). Approver lists filter client-side (all rows are loaded) via

@@ -7,6 +7,8 @@ import InventoryItemCard from "./InventoryItemCard";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { getItemGroups } from "./item-group-actions";
 import { groupOptions, groupPath } from "@/lib/item-groups";
+import { toTxnRequestLink, TXN_REQUEST_SELECT } from "@/lib/inventory-transactions";
+import { STOCK_LABEL } from "@/lib/inventory-request-building";
 
 interface InventoryDetailPageProps {
 	id: string;
@@ -28,6 +30,8 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 				orderBy: {
 					createdAt: "desc",
 				},
+				// the request behind a stock movement (only movements recorded after requests were linked have one)
+				include: { request: { select: TXN_REQUEST_SELECT } },
 			},
 		},
 	});
@@ -75,6 +79,7 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 			voided: !!txn.voidedAt,
 			voidReason: txn.voidReason || "",
 			originalQuantity: txn.originalQuantity,
+			requestLink: toTxnRequestLink(txn.request, STOCK_LABEL),
 			editedNote: txn.editedAt ? `corrected ${formatDubaiDateTime(txn.editedAt)} by ${txn.editedByName ?? "—"}` : "",
 		})),
 	};

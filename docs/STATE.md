@@ -23,6 +23,12 @@ _Last updated: 2026-12-07_
 
 ## Recently shipped (newest first)
 
+- 2026-12-07 — **Edit a building's name** (Buildings page → "Edit" per row; client request). `renameBuilding` (ADMIN, Zod, unique among buildings
+  case-/space-insensitively, `BUILDING_RENAME` activity "old → new", revalidates the forms). There is no owner field on buildings, so only the name is editable.
+  Complaints and inventory requests store the building **name as text** and are deliberately **not** rewritten: old records keep the old name (complaint
+  lists/detail/PDFs, Private Earnings, Usage-by-Building rows, the building and emirate filters on complaint tables — an old-name complaint no longer
+  matches its emirate filter). `/api/complaints` and the video-upload route now refuse a building name that is not currently an active building (an
+  open form with the old name asks the user to reload). Not yet checked against the live DB (see the session report).
 - 2026-12-07 — **Item movement details: stock movements linked to their request** (branch `claude/movement-request-link-47be8f`; client request
   "linking the history with the Request"). **New approvals only** — nothing old was changed, back-filled or guessed at. Every stock-out written
   by an approval (single request, one line of a multi-item request, "Approve all", "Approve remaining") now carries `InventoryTransaction.requestId`.

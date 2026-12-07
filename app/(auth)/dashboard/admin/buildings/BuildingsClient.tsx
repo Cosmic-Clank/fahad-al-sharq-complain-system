@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Power, PowerOff } from "lucide-react";
+import { Pencil, Plus, Power, PowerOff } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { createBuilding, setBuildingActive } from "./actions";
+import { createBuilding, renameBuilding, setBuildingActive } from "./actions";
 import { toast } from "@/lib/notify";
 import { Badge } from "@/components/ui/badge";
 
@@ -125,7 +125,7 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 									<TableHead>Building Name</TableHead>
 									<TableHead>Emirate</TableHead>
 									<TableHead>Status</TableHead>
-									<TableHead className='w-[140px] text-right'>Actions</TableHead>
+									<TableHead className='w-[240px] text-right'>Actions</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -149,7 +149,10 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 												)}
 											</TableCell>
 											<TableCell className='text-right'>
-												<ActiveToggleButton building={b} />
+												<div className='flex justify-end gap-2'>
+													<EditNameButton building={b} />
+													<ActiveToggleButton building={b} />
+												</div>
 											</TableCell>
 										</TableRow>
 									))
@@ -212,5 +215,64 @@ function ActiveToggleButton({ building }: { building: Building }) {
 				</AlertDialogFooter>
 			</AlertDialogContent>
 		</AlertDialog>
+	);
+}
+
+function EditNameButton({ building }: { building: Building }) {
+	const router = useRouter();
+	const [open, setOpen] = React.useState(false);
+	const [name, setName] = React.useState(building.buildingName);
+	const [busy, setBusy] = React.useState(false);
+
+	const save = async () => {
+		setBusy(true);
+		try {
+			const result = await renameBuilding({ id: Number(building.id), buildingName: name });
+			if (result.success) {
+				toast.success(result.message);
+				setOpen(false);
+				router.refresh();
+			} else {
+				toast.error(result.message);
+			}
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	return (
+		<Dialog
+			open={open}
+			onOpenChange={(o) => {
+				setOpen(o);
+				if (o) setName(building.buildingName);
+			}}>
+			<DialogTrigger asChild>
+				<Button variant='outline' size='sm' className='gap-2'>
+					<Pencil className='h-4 w-4' />
+					Edit
+				</Button>
+			</DialogTrigger>
+			<DialogContent className='sm:max-w-md'>
+				<DialogHeader>
+					<DialogTitle>Edit building name</DialogTitle>
+					<DialogDescription>
+						Complaints and inventory requests already filed keep the name the building had at the time. New ones use the new name.
+					</DialogDescription>
+				</DialogHeader>
+				<div className='grid gap-2'>
+					<Label htmlFor={`rename-${building.id}`}>Building Name</Label>
+					<Input id={`rename-${building.id}`} value={name} onChange={(e) => setName(e.target.value)} />
+				</div>
+				<DialogFooter className='gap-2'>
+					<Button type='button' variant='outline' onClick={() => setOpen(false)}>
+						Cancel
+					</Button>
+					<Button type='button' onClick={save} disabled={busy || !name.trim() || name.trim() === building.buildingName}>
+						Save
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
 	);
 }

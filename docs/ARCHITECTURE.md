@@ -109,7 +109,10 @@ completed, else filed).
   is capped (page 2,000 rows, PDF 5,000, Excel 20,000; `rowsShown`/`rowsTotal`/`capped`) and says so (`ListCapNotice`, `cappedNotice` in
   `lib/inventory-export.ts`). Dates in the URL go through `cleanRestockFilters` (`lib/restock-filters.ts`): a non-date is dropped with a note.
 - Buildings are deactivated, never deleted (`Buildings.isActive`): hidden from new
-  complaints/requests, still shown in history and reports.
+  complaints/requests, still shown in history and reports. **Records refer to a building by its name (text), not by id**
+  (`Complaint.buildingName`, `InventoryRequest.buildingName`). Renaming a building (`renameBuilding`, Buildings page) changes only the
+  `Buildings` row; old complaints/requests keep the old name, so name-based screens (emirate/building filters, Usage by Building) treat old and
+  new names as different buildings. Buildings have no owner field.
 
 **Units of measure** (`lib/inventory-units.ts` = client-safe helpers, `lib/inventory-units-server.ts` = DB lookups,
 `lib/inventory-unit-admin.ts` = Zod rules + messages for the Units page, `lib/inventory-unit-safety.ts`; actions in

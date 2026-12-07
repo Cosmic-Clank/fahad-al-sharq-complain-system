@@ -4,6 +4,7 @@
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
+import { z } from "zod";
 import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 
@@ -49,4 +50,54 @@ export async function setBuildingActive(id: number, isActive: boolean): Promise<
 	revalidatePath("/private-complain");
 	revalidatePath("/dashboard/employee/inventory/request");
 	return { success: true, message: isActive ? "Building reactivated." : "Building deactivated." };
+}
+
+const renameSchema = z.object({
+	id: z.number().int(),
+	buildingName: z.string().trim().min(1, "Building name is required.").max(120, "Building name is too long."),
+});
+
+/** Collapse inner whitespace so "Al  Barsha" and "Al Barsha" count as the same name. */
+const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Rename a building. Complaints and inventory requests store the building's NAME as text, so
+ * existing records are deliberately left alone and keep the name they were filed under; only
+ * the Buildings row (and everything that reads it: forms, lists) shows the new name.
+ */
+export async function renameBuilding(input: { id: number; buildingName: string }): Promise<{ success: boolean; message: string }> {
+	const admin = await requireRole(["ADMIN"]);
+	if (!admin) return { success: false, message: "Only admins can manage buildings." };
+
+	const parsed = renameSchema.safeParse(input);
+	if (!parsed.success) return { success: false, message: parsed.error.issues[0]?.message ?? "Invalid building name." };
+	const { id } = parsed.data;
+	const newName = parsed.data.buildingName.replace(/\s+/g, " ");
+
+	const current = await prisma.buildings.findUnique({ where: { id }, select: { buildingName: true } });
+	if (!current) return { success: false, message: "Building not found." };
+	if (current.buildingName === newName) return { success: false, message: "The name has not changed." };
+
+	const others = await prisma.buildings.findMany({ where: { id: { not: id } }, select: { buildingName: true } });
+	if (others.some((b) => nameKey(b.buildingName) === nameKey(newName))) {
+		return { success: false, message: "Another building already has this name." };
+	}
+
+	// Conditional on the old name, so two admins editing at once can't silently overwrite each other
+	const updated = await prisma.buildings.updateMany({ where: { id, buildingName: current.buildingName }, data: { buildingName: newName } });
+	if (updated.count !== 1) return { success: false, message: "This building was changed by someone else. Reload and try again." };
+
+	await logActivity({
+		actorId: admin.id,
+		action: "BUILDING_RENAME",
+		entityType: "Buildings",
+		entityId: id,
+		details: `${admin.name} renamed building "${current.buildingName}" to "${newName}"`,
+	});
+
+	revalidatePath("/dashboard/admin/buildings");
+	revalidatePath("/complain");
+	revalidatePath("/private-complain");
+	revalidatePath("/dashboard/employee/inventory/request");
+	return { success: true, message: "Building renamed." };
 }

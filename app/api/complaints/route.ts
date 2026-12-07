@@ -83,8 +83,8 @@ export async function POST(req: NextRequest) {
 		return NextResponse.json({ errors: { buildingName: ["Building name is required"] }, message: "Building name is required" }, { status: 400 });
 	}
 
-	// A building deactivated after the form was opened
-	if (buildingName && (await prismaClient.buildings.findFirst({ where: { buildingName, isActive: false }, select: { id: true } }))) {
+	// A building deactivated or renamed after the form was opened
+	if (buildingName && !(await prismaClient.buildings.findFirst({ where: { buildingName, isActive: true }, select: { id: true } }))) {
 		await discardVideo();
 		return NextResponse.json({ message: "This building is no longer available. Please reload the page and choose again." }, { status: 400 });
 	}

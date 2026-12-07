@@ -2,8 +2,8 @@
 
 import prismaClient from "@/lib/prisma";
 import { requireRole } from "@/lib/authz";
-import { round2 } from "@/lib/hr-payroll";
 import { monthLabel } from "@/lib/hr-dates";
+import { chargeFigures, chargeTotals, type ChargeTotals } from "@/lib/private-charge";
 import { buildEarningsWorkbook, workbookToBase64, XLSX_MIME, type EarningsXlsxRow } from "@/lib/xlsx-reports";
 import type { PdfResult } from "@/app/(auth)/dashboard/admin/hr/hrReportActions";
 
@@ -18,14 +18,18 @@ export interface EarningsRow extends EarningsXlsxRow {
 }
 
 export interface EarningsReport {
-	/** newest first */
-	months: { month: string; jobs: number; charged: number; total: number }[];
+	/** newest first. labour/vat cover the jobs that have a VAT breakdown, withoutVat the older amounts that have none, total = all (VAT-inclusive) */
+	months: { month: string; jobs: number; charged: number; labour: number; vat: number; withoutVat: { jobs: number; total: number }; total: number }[];
 	month: string;
 	rows: EarningsRow[];
+	/** VAT-inclusive total of the month (= totals.total) */
 	total: number;
+	/** this month: labour + VAT of the jobs with a breakdown, and the older amounts without one */
+	totals: ChargeTotals;
 	/** completed jobs in this month that have no amount yet */
 	missing: number;
 	allTimeTotal: number;
+	allTimeTotals: ChargeTotals;
 }
 
 /**
@@ -43,6 +47,8 @@ async function loadPrivateJobs(): Promise<EarningsRow[]> {
 			apartmentNumber: true,
 			createdAt: true,
 			chargedAmount: true,
+			chargedVatRate: true,
+			chargedVatAmount: true,
 			// latest session decides the status (same rule as the complaint lists)
 			workTimes: { select: { endTime: true }, orderBy: [{ date: "desc" }, { id: "desc" }], take: 1 },
 		},
@@ -61,7 +67,8 @@ async function loadPrivateJobs(): Promise<EarningsRow[]> {
 				customerName: c.customerName,
 				buildingName: c.buildingName,
 				apartmentNumber: c.apartmentNumber,
-				charged: c.chargedAmount,
+				// total = chargedAmount (VAT-inclusive); labour / VAT are null for amounts recorded before VAT existed
+				...chargeFigures(c.chargedAmount, c.chargedVatRate, c.chargedVatAmount),
 			};
 		})
 		.sort((a, b) => b.jobDate.localeCompare(a.jobDate) || b.complaintId - a.complaintId);
@@ -71,25 +78,38 @@ export async function getPrivateEarnings(month: string): Promise<EarningsReport 
 	if (!(await requireRole(["ADMIN"]))) return null;
 	const jobs = await loadPrivateJobs();
 
-	const byMonth = new Map<string, { jobs: number; charged: number; total: number }>();
+	const byMonth = new Map<string, EarningsRow[]>();
 	for (const j of jobs) {
-		const m = byMonth.get(j.month) ?? { jobs: 0, charged: 0, total: 0 };
-		m.jobs += 1;
-		if (j.charged !== null) {
-			m.charged += 1;
-			m.total += j.charged;
-		}
-		byMonth.set(j.month, m);
+		const list = byMonth.get(j.month) ?? [];
+		list.push(j);
+		byMonth.set(j.month, list);
 	}
 
 	const rows = MONTH.test(month) ? jobs.filter((j) => j.month === month) : [];
+	const totals = chargeTotals(rows);
+	const allTimeTotals = chargeTotals(jobs);
 	return {
-		months: [...byMonth.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([m, v]) => ({ month: m, ...v, total: round2(v.total) })),
+		months: [...byMonth.entries()]
+			.sort((a, b) => b[0].localeCompare(a[0]))
+			.map(([m, list]) => {
+				const t = chargeTotals(list);
+				return {
+					month: m,
+					jobs: list.length,
+					charged: list.filter((j) => j.total !== null).length,
+					labour: t.withVat.labour,
+					vat: t.withVat.vat,
+					withoutVat: t.withoutVat,
+					total: t.total,
+				};
+			}),
 		month,
 		rows,
-		total: round2(rows.reduce((s, r) => s + (r.charged ?? 0), 0)),
-		missing: rows.filter((r) => r.status === "Completed" && r.charged === null).length,
-		allTimeTotal: round2(jobs.reduce((s, j) => s + (j.charged ?? 0), 0)),
+		total: totals.total,
+		totals,
+		missing: rows.filter((r) => r.status === "Completed" && r.total === null).length,
+		allTimeTotal: allTimeTotals.total,
+		allTimeTotals,
 	};
 }
 

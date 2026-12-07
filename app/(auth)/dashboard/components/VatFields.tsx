@@ -55,14 +55,27 @@ export function VatFields({
 }
 
 /** Live Net / VAT / Total for what is typed. `breakdown` null = nothing valid typed yet (or no VAT recorded). */
-export function VatSummary({ breakdown, notRecorded = false, label = "Total" }: { breakdown: VatBreakdown | null; notRecorded?: boolean; label?: string }) {
+export function VatSummary({
+	breakdown,
+	notRecorded = false,
+	label = "Total",
+	netLabel = "Net (before VAT)",
+	notRecordedText = "No VAT breakdown will be saved for this restock: only the total.",
+}: {
+	breakdown: VatBreakdown | null;
+	notRecorded?: boolean;
+	label?: string;
+	/** Heading of the first figure ("Labour / work value" for private jobs) */
+	netLabel?: string;
+	notRecordedText?: string;
+}) {
 	if (notRecorded) {
-		return <p className='rounded-md bg-gray-50 border px-3 py-2 text-xs text-gray-600'>No VAT breakdown will be saved for this restock: only the total.</p>;
+		return <p className='rounded-md bg-gray-50 border px-3 py-2 text-xs text-gray-600'>{notRecordedText}</p>;
 	}
 	return (
 		<div className='rounded-md bg-gray-50 border px-3 py-2 text-sm grid grid-cols-3 gap-2' data-testid='vat-summary'>
 			<div>
-				<span className='block text-xs text-gray-500'>Net (before VAT)</span>
+				<span className='block text-xs text-gray-500'>{netLabel}</span>
 				<span className='font-medium' data-testid='vat-net'>{breakdown ? `AED ${aed(breakdown.net)}` : "—"}</span>
 			</div>
 			<div>

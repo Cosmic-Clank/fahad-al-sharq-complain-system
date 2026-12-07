@@ -14,7 +14,7 @@ _Last updated: 2026-12-07_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261207040000_inventory_transaction_request_link`.
+  `20261207050000_add_private_charge_vat`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 40
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
@@ -29,6 +29,27 @@ _Last updated: 2026-12-07_
   lists/detail/PDFs, Private Earnings, Usage-by-Building rows, the building and emirate filters on complaint tables — an old-name complaint no longer
   matches its emirate filter). `/api/complaints` and the video-upload route now refuse a building name that is not currently an active building (an
   open form with the old name asks the user to reload). Not yet checked against the live DB (see the session report).
+- 2026-12-07 — **Private-job amounts as labour + VAT = total** (UAE VAT 5%; branch `claude/private-jobs-vat-7a19f9`; client request "modifying
+  reports so that the amount is displayed as: labor/work value + tax"). On a private complaint the admin types the amount and picks **VAT 5% / No
+  VAT (0%)** and **"the amount I enter includes / excludes VAT"** (same `VatFields` as restocks), with a live Labour / VAT / Total; the server
+  recalculates with `lib/vat.ts` and stores `chargedAmount` (still the **VAT-inclusive total**, so nothing that read it changed) next to new
+  nullable `chargedVatRate` + `chargedVatAmount`. **Private Earnings** (rows, month cards, by-month table) and its **Excel** show Labour / VAT /
+  Total; charges recorded before VAT have **no breakdown**: shown as "—" with the total only, counted in the Total but never in Labour/VAT, and
+  listed on their own line ("Jobs without a VAT breakdown"). Editing such an old charge defaults to "Not recorded", so a plain edit never invents a
+  VAT (the admin can pick 5%/0% to add one; once set it can't go back). The **single-complaint PDF** (page 2) now has an "Amount charged to
+  customer" panel — **admins only** (that action is also open to technicians, who never get it) and only for a private complaint with an amount;
+  the multi-complaint PDFs exclude private complaints, as before, so the amount appears in no other PDF. Activity log: "old -> new" with labour/VAT.
+  Migration `20261207050000_add_private_charge_vat` (2 nullable columns + a check constraint; applied to production, **no row updated** — there
+  were no recorded charges at all at the time). Checked with tsc, lint (40, none new), build, and a scratch script (login stubbed, temporary private
+  complaints, all deleted with their log rows) running 253 checks against the real actions: 105 / 100 / 105.01 / 100.10 incl and excl, 0%, zero,
+  the 1,000,000 cap, 44 amount × mode × rate cases against `computeVat`, every refusal (bad/missing rate or mode, negative, too high, NaN, non-private,
+  missing, EMPLOYEE, no session), the legacy path, the DB check constraint, the activity-log text, Earnings totals as before/after deltas and against an
+  independent SQL sum, the Excel (month and all) read back, and the PDF text via `pdftotext` for admin / 0% / legacy / no amount / non-private /
+  EMPLOYEE (no charge text). In the browser pane (not signed in, no password typed) the real card component and the real Earnings page (rendered to
+  HTML by the script) were viewed on a temporary route (since removed): live preview, the "Not recorded" default, the three-line footer. **Not
+  checked:** the real signed-in pages and the real toast flow after a save, the PDF as an image (no renderer; text and layout numbers only), Arabic
+  display (dictionary entries only), an `INVENTORY_MANAGER`/`EMPLOYEE` login on the complaint page (the card is admin-only by code).
+
 - 2026-12-07 — **Item movement details: stock movements linked to their request** (branch `claude/movement-request-link-47be8f`; client request
   "linking the history with the Request"). **New approvals only** — nothing old was changed, back-filled or guessed at. Every stock-out written
   by an approval (single request, one line of a multi-item request, "Approve all", "Approve remaining") now carries `InventoryTransaction.requestId`.
@@ -304,7 +325,8 @@ _Last updated: 2026-12-07_
 
 - Client to confirm how a *replacement* after a supplier return should work: today the PO stays Received (the supplier owes nothing more), so a replacement is a new PO or a restock.
 - Client fills in minimum levels (Low Stock → Set minimums).
-- Ask the client whether the 5% estimate for old restocks (before VAT was added) is wanted — today they show "—".
+- Ask the client whether the 5% estimate for old restocks (before VAT was added) is wanted — today they show "—". Same question for private-job amounts entered before VAT (none existed on 2026-12-07).
+- Ask the client whether the individual private-complaint PDF should carry the amount at all (it now does, admin-only, page 2) and whether the amount typed is usually the labour value (EXCL) or the all-in price (INCL, the default).
 - Next inventory request from the client's list (the orchestrating session knows the numbering).
 - Decide which existing events should also notify (new inventory request,
   leave requests, request approved/rejected, …).

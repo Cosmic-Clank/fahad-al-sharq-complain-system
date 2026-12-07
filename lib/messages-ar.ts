@@ -291,6 +291,17 @@ const MESSAGES_AR: Record<string, string> = {
 	"Charge saved.": "تم حفظ المبلغ.",
 	"Charge cleared.": "تم مسح المبلغ.",
 	"Enter the amount charged in AED.": "أدخل المبلغ المحصَّل بالدرهم.",
+	// ── Private job charges: labour + VAT = total (labels also shown in the Earnings report / complaint PDF) ──
+	"Labour / work value": "قيمة العمل",
+	"Labour (AED)": "قيمة العمل (درهم)",
+	"VAT (AED)": "ضريبة القيمة المضافة (درهم)",
+	"Total (AED)": "الإجمالي (درهم)",
+	"Total (incl. VAT)": "الإجمالي (شامل الضريبة)",
+	"Earned (with VAT)": "الإيرادات (شاملة الضريبة)",
+	"Without VAT breakdown (AED)": "بدون تفصيل الضريبة (درهم)",
+	"No VAT breakdown will be saved for this job: only the total.": "لن يتم حفظ تفصيل الضريبة لهذه المهمة: الإجمالي فقط.",
+	"Recorded before VAT was added: only the total is known.": "سُجِّل قبل إضافة الضريبة: الإجمالي فقط معروف.",
+	"Amount charged to customer": "المبلغ المحصَّل من العميل",
 	// ── Restock bills ──
 	"Please attach the bill for this restock.": "يرجى إرفاق فاتورة إعادة التخزين هذه.",
 	"Invalid bill. Use a photo (JPEG/PNG) or a PDF, max 4.5MB.": "فاتورة غير صالحة. استخدم صورة (JPEG/PNG) أو ملف PDF، بحد أقصى 4.5 ميجابايت.",

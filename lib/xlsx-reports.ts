@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import { daysInMonth, monthLabel } from "./hr-dates";
 import { unitLabel , type UnitRef } from "./inventory-units";
 import { summarizeRestockRows, type RestockSummary } from "./vat";
+import { chargeTotals } from "./private-charge";
 import type { SalarySummary } from "./hr-salary-summary";
 
 const FILL = {
@@ -374,23 +375,30 @@ export interface EarningsXlsxRow {
 	customerName: string;
 	buildingName: string;
 	apartmentNumber: string;
-	charged: number | null;
+	/** VAT-inclusive total charged; null = no amount entered yet */
+	total: number | null;
+	/** Labour / work value (total - VAT); null when the amount has no VAT breakdown (recorded before VAT was added) */
+	labour: number | null;
+	vatRate: number | null;
+	vat: number | null;
 }
 
 export function buildEarningsWorkbook(rows: EarningsXlsxRow[], title: string): ExcelJS.Workbook {
 	const wb = new ExcelJS.Workbook();
 	wb.creator = "Fahad Al Sharq AC Systems LLC";
 	const ws = wb.addWorksheet("Private Job Earnings", { views: [{ state: "frozen", ySplit: 4 }] });
+	const LAST = 10; // column J
+	const MONEY = "#,##0.00";
 
-	ws.mergeCells("A1:G1");
+	ws.mergeCells(1, 1, 1, LAST);
 	ws.getCell("A1").value = "Fahad Al Sharq AC Systems LLC — Private Job Earnings";
 	ws.getCell("A1").font = { bold: true, size: 13 };
-	ws.mergeCells("A2:G2");
+	ws.mergeCells(2, 1, 2, LAST);
 	ws.getCell("A2").value = title;
 	ws.getCell("A2").font = { size: 9, color: { argb: "FF6B7280" } };
 
 	const header = ws.getRow(4);
-	["Complaint #", "Job Date", "Status", "Customer", "Building", "Apartment", "Charged (AED)"].forEach((label, i) => {
+	["Complaint #", "Job Date", "Status", "Customer", "Building", "Apartment", "Labour (AED)", "VAT rate", "VAT (AED)", "Total (AED)"].forEach((label, i) => {
 		const cell = header.getCell(1 + i);
 		cell.value = label;
 		cell.font = { bold: true, size: 10 };
@@ -398,7 +406,6 @@ export function buildEarningsWorkbook(rows: EarningsXlsxRow[], title: string): E
 	});
 
 	let r = 5;
-	let total = 0;
 	for (const row of rows) {
 		const wsRow = ws.getRow(r++);
 		wsRow.getCell(1).value = row.complaintId;
@@ -407,23 +414,55 @@ export function buildEarningsWorkbook(rows: EarningsXlsxRow[], title: string): E
 		wsRow.getCell(4).value = row.customerName;
 		wsRow.getCell(5).value = row.buildingName;
 		wsRow.getCell(6).value = row.apartmentNumber;
-		if (row.charged !== null) {
-			wsRow.getCell(7).value = row.charged;
-			wsRow.getCell(7).numFmt = "#,##0.00";
-			total += row.charged;
-		} else {
-			wsRow.getCell(7).value = "not entered";
+		if (row.total === null) {
+			wsRow.getCell(10).value = "not entered";
+			continue;
 		}
+		if (row.labour !== null && row.vat !== null && row.vatRate !== null) {
+			wsRow.getCell(7).value = row.labour;
+			wsRow.getCell(8).value = row.vatRate / 100;
+			wsRow.getCell(9).value = row.vat;
+			wsRow.getCell(7).numFmt = MONEY;
+			wsRow.getCell(8).numFmt = "0%";
+			wsRow.getCell(9).numFmt = MONEY;
+		} else {
+			// recorded before VAT was added: only the total is known
+			for (const c of [7, 8, 9]) wsRow.getCell(c).value = "—";
+		}
+		wsRow.getCell(10).value = row.total;
+		wsRow.getCell(10).numFmt = MONEY;
 	}
 
-	const totalRow = ws.getRow(r + 1);
-	totalRow.getCell(6).value = "Total earned:";
-	totalRow.getCell(6).font = { bold: true };
-	totalRow.getCell(7).value = Number(total.toFixed(2));
-	totalRow.getCell(7).numFmt = "#,##0.00";
-	totalRow.getCell(7).font = { bold: true };
+	// Totals, exact in whole fils (lib/private-charge.ts). Amounts without a VAT breakdown are counted in the Total only.
+	const t = chargeTotals(rows);
+	const totalLine = (label: string, labour: number | null, vat: number | null, total: number, bold = true) => {
+		const line = ws.getRow(r++);
+		ws.mergeCells(line.number, 1, line.number, 6);
+		line.getCell(1).value = label;
+		line.getCell(1).alignment = { horizontal: "right" };
+		line.getCell(1).font = { bold };
+		if (labour !== null) line.getCell(7).value = labour;
+		if (vat !== null) line.getCell(9).value = vat;
+		line.getCell(10).value = total;
+		for (const c of [7, 9, 10]) {
+			line.getCell(c).numFmt = MONEY;
+			line.getCell(c).font = { bold };
+		}
+	};
+	r += 1;
+	if (t.withoutVat.jobs === 0) {
+		totalLine("Total earned:", t.withVat.labour, t.withVat.vat, t.total);
+	} else {
+		totalLine(`Jobs with a VAT breakdown (${t.withVat.jobs}):`, t.withVat.labour, t.withVat.vat, t.withVat.total, false);
+		totalLine(`Jobs without a VAT breakdown (${t.withoutVat.jobs}):`, null, null, t.withoutVat.total, false);
+		totalLine("Total earned (incl. VAT):", null, null, t.total);
+		r += 1;
+		ws.mergeCells(r, 1, r, LAST);
+		ws.getCell(r, 1).value = "Jobs without a VAT breakdown were recorded before VAT was added to this report: only their total is known (shown as —), so they are in the Total only, never in Labour or VAT.";
+		ws.getCell(r, 1).font = { size: 9, italic: true, color: { argb: "FF6B7280" } };
+	}
 
-	[12, 12, 12, 26, 26, 12, 15].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+	[12, 12, 12, 26, 26, 12, 15, 9, 12, 15].forEach((w, i) => (ws.getColumn(i + 1).width = w));
 	return wb;
 }
 

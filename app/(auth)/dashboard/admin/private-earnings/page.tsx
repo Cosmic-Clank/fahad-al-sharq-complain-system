@@ -8,6 +8,7 @@ import { Banknote } from "lucide-react";
 import { withRole } from "@/lib/page-guard";
 import { currentMonthDubai, monthLabel } from "@/lib/hr-dates";
 import DownloadPdfButton from "../hr/components/DownloadPdfButton";
+import type { ChargeTotals } from "@/lib/private-charge";
 import { exportPrivateEarningsXlsx, getPrivateEarnings } from "./actions";
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -17,6 +18,23 @@ const STATUS_STYLE: Record<string, string> = {
 	"In Progress": "bg-amber-100 text-amber-800",
 	Incomplete: "bg-red-100 text-red-800",
 };
+
+/** Under a total card: labour + VAT of the jobs that have a breakdown, and a note for older amounts that have none. */
+function Breakdown({ totals }: { totals: ChargeTotals }) {
+	return (
+		<div className='mt-1 text-xs text-gray-600 space-y-0.5'>
+			<p>
+				Labour {aed(totals.withVat.labour)} + VAT {aed(totals.withVat.vat)}
+				{totals.withVat.jobs > 0 ? ` = ${aed(totals.withVat.total)}` : ""}
+			</p>
+			{totals.withoutVat.jobs > 0 && (
+				<p className='text-amber-700'>
+					+ {aed(totals.withoutVat.total)} from {totals.withoutVat.jobs} older job{totals.withoutVat.jobs === 1 ? "" : "s"} without a VAT breakdown
+				</p>
+			)}
+		</div>
+	);
+}
 
 async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
 	const sp = await searchParams;
@@ -32,7 +50,7 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 					<h1 className='text-3xl font-bold'>Private Job Earnings</h1>
 				</div>
 				<p className='text-gray-600 mt-1'>
-					What each private job was charged, by month. A job counts in the month it was completed (or filed, if not completed yet). Enter the amount on the private complaint&apos;s page.
+					What each private job was charged, shown as labour / work value + VAT (5%) = total, by month. A job counts in the month it was completed (or filed, if not completed yet). Enter the amount, and whether it includes VAT, on the private complaint&apos;s page.
 				</p>
 			</div>
 
@@ -56,8 +74,9 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 
 			<div className='grid gap-3 sm:grid-cols-3'>
 				<Card className='p-4'>
-					<p className='text-xs text-gray-500'>Earned · {monthLabel(month)}</p>
-					<p className='text-2xl font-bold text-green-700'>AED {aed(report.total)}</p>
+					<p className='text-xs text-gray-500'>Earned (with VAT) · {monthLabel(month)}</p>
+					<p className='text-2xl font-bold text-green-700' data-testid='month-total'>AED {aed(report.total)}</p>
+						<Breakdown totals={report.totals} />
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Jobs · {monthLabel(month)}</p>
@@ -65,8 +84,9 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 					{report.missing > 0 && <p className='text-xs text-amber-700'>{report.missing} completed without an amount</p>}
 				</Card>
 				<Card className='p-4'>
-					<p className='text-xs text-gray-500'>Earned · all time</p>
+					<p className='text-xs text-gray-500'>Earned (with VAT) · all time</p>
 					<p className='text-2xl font-bold'>AED {aed(report.allTimeTotal)}</p>
+						<Breakdown totals={report.allTimeTotals} />
 				</Card>
 			</div>
 
@@ -84,7 +104,9 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 									<TableHead>Status</TableHead>
 									<TableHead>Customer</TableHead>
 									<TableHead>Building / Apt</TableHead>
-									<TableHead className='text-right'>Charged (AED)</TableHead>
+									<TableHead className='text-right'>Labour (AED)</TableHead>
+										<TableHead className='text-right'>VAT (AED)</TableHead>
+										<TableHead className='text-right'>Total (AED)</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -103,23 +125,57 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 										<TableCell className='text-sm'>
 											{r.buildingName || "No building"} · {r.apartmentNumber}
 										</TableCell>
-										<TableCell className='text-right font-medium'>
-											{r.charged !== null ? (
-												aed(r.charged)
-											) : (
+										{r.total === null ? (
+											<TableCell colSpan={3} className='text-right'>
 												<Link href={`/dashboard/admin/complaint/${r.complaintId}`} className='text-xs text-amber-700 hover:underline'>
 													Not entered
 												</Link>
-											)}
-										</TableCell>
+											</TableCell>
+										) : (
+											<>
+												<TableCell className='text-right'>{r.labour !== null ? aed(r.labour) : <span className='text-gray-400'>—</span>}</TableCell>
+												<TableCell className='text-right'>{r.vat !== null ? `${aed(r.vat)} (${r.vatRate}%)` : <span className='text-gray-400'>—</span>}</TableCell>
+												<TableCell className='text-right font-medium'>{aed(r.total)}</TableCell>
+											</>
+										)}
 									</TableRow>
 								))}
-								<TableRow className='bg-gray-50'>
-									<TableCell colSpan={5} className='font-semibold'>
-										Total earned · {monthLabel(month)}
-									</TableCell>
-									<TableCell className='text-right font-bold text-green-700'>{aed(report.total)}</TableCell>
-								</TableRow>
+									{report.totals.withoutVat.jobs === 0 ? (
+										<TableRow className='bg-gray-50'>
+											<TableCell colSpan={5} className='font-semibold'>
+												Total earned · {monthLabel(month)}
+											</TableCell>
+											<TableCell className='text-right font-bold'>{aed(report.totals.withVat.labour)}</TableCell>
+											<TableCell className='text-right font-bold'>{aed(report.totals.withVat.vat)}</TableCell>
+											<TableCell className='text-right font-bold text-green-700'>{aed(report.total)}</TableCell>
+										</TableRow>
+									) : (
+										<>
+											<TableRow className='bg-gray-50'>
+												<TableCell colSpan={5} className='font-medium'>
+													Jobs with a VAT breakdown ({report.totals.withVat.jobs})
+												</TableCell>
+												<TableCell className='text-right font-medium'>{aed(report.totals.withVat.labour)}</TableCell>
+												<TableCell className='text-right font-medium'>{aed(report.totals.withVat.vat)}</TableCell>
+												<TableCell className='text-right font-medium'>{aed(report.totals.withVat.total)}</TableCell>
+											</TableRow>
+											<TableRow className='bg-amber-50'>
+												<TableCell colSpan={5} className='font-medium text-amber-800'>
+													Jobs without a VAT breakdown ({report.totals.withoutVat.jobs}) — recorded before VAT was added
+												</TableCell>
+												<TableCell className='text-right text-gray-400'>—</TableCell>
+												<TableCell className='text-right text-gray-400'>—</TableCell>
+												<TableCell className='text-right font-medium text-amber-800'>{aed(report.totals.withoutVat.total)}</TableCell>
+											</TableRow>
+											<TableRow className='bg-gray-50'>
+												<TableCell colSpan={5} className='font-semibold'>
+													Total earned (with VAT) · {monthLabel(month)}
+												</TableCell>
+												<TableCell colSpan={2} />
+												<TableCell className='text-right font-bold text-green-700'>{aed(report.total)}</TableCell>
+											</TableRow>
+										</>
+									)}
 							</TableBody>
 						</Table>
 					</div>
@@ -135,7 +191,10 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 								<TableHead>Month</TableHead>
 								<TableHead className='text-right'>Jobs</TableHead>
 								<TableHead className='text-right'>With amount</TableHead>
-								<TableHead className='text-right'>Earned (AED)</TableHead>
+								<TableHead className='text-right'>Labour (AED)</TableHead>
+									<TableHead className='text-right'>VAT (AED)</TableHead>
+									<TableHead className='text-right'>Without VAT breakdown (AED)</TableHead>
+									<TableHead className='text-right'>Total (AED)</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
@@ -148,7 +207,10 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 									</TableCell>
 									<TableCell className='text-right'>{m.jobs}</TableCell>
 									<TableCell className='text-right'>{m.charged}</TableCell>
-									<TableCell className='text-right font-medium'>{aed(m.total)}</TableCell>
+									<TableCell className='text-right'>{aed(m.labour)}</TableCell>
+										<TableCell className='text-right'>{aed(m.vat)}</TableCell>
+										<TableCell className='text-right'>{m.withoutVat.jobs > 0 ? `${aed(m.withoutVat.total)} (${m.withoutVat.jobs})` : <span className='text-gray-400'>—</span>}</TableCell>
+										<TableCell className='text-right font-medium'>{aed(m.total)}</TableCell>
 								</TableRow>
 							))}
 						</TableBody>

@@ -116,7 +116,11 @@ model Complaint {
   convenientTime ConvenientTime // Default value for convenient time
 
   /// Private jobs: amount charged to the customer (AED), entered by an admin
+  /// chargedAmount is the VAT-INCLUSIVE total. chargedVatRate (5 or 0, percent) + chargedVatAmount (AED) are set together;
+  /// labour value = chargedAmount - chargedVatAmount. Both null = recorded before VAT was added (no breakdown).
   chargedAmount  Float?
+  chargedVatRate   Float?
+  chargedVatAmount Float?
   chargedAt      DateTime?
   chargedByName  String?
 

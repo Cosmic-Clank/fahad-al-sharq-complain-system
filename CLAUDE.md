@@ -162,6 +162,7 @@ components/ui/              # shadcn/ui components
 - The server runs in UTC — format server-rendered dates with `lib/dubai-time.ts`, not `toLocaleString()`
 - pdf-lib uses Helvetica (WinAnsi): pass text through `toWinAnsi` (`lib/pdf-text.ts`) and check signatures with `isValidSignature` before `embedPng` (a corrupt PNG hangs pdf-lib)
 - Restock money: `InventoryTransaction.cost` is the **VAT-inclusive total**; VAT is `vatRate`/`vatAmount` (null on pre-VAT rows) — always compute with `lib/vat.ts`, in whole fils, never from client numbers
+- Private-job money: `Complaint.chargedAmount` is likewise the **VAT-inclusive total**, with `chargedVatRate`/`chargedVatAmount` nullable (null = recorded before VAT) — use `lib/private-charge.ts` (`chargeFigures`/`chargeTotals`), never add or print `chargedAmount` as "labour"
 - Quantities and units: never print or validate a quantity with a bare `item.unit` — a custom unit is `unit = CUSTOM` + `customUnitId`.
   Select `...UNIT_SELECT` (or `include: WITH_UNIT`) wherever an item's unit is read and pass the row (or `unitRef(row)`) to
   `formatQty` / `isValidQtyForUnit` / `qtyStep` (`lib/inventory-units.ts`; the types reject the bare enum on purpose)

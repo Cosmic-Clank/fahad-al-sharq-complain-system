@@ -67,11 +67,31 @@ responses with photos, and logs stock used from their own stock
 (`addComplaintInventoryUsage`). Admin-only on private complaints: "Amount charged
 to customer" (`ComplaintChargeCard` / `complaint-charge-actions.ts`) feeding the
 **Earnings** page (`admin/private-earnings`; a job counts in the month it was
-completed, else filed).
+completed, else filed). See "Private-job charges (labour + VAT)" below.
 
 **Reports:** `dashboard/components/reportActions.ts` builds complaint PDFs
 (by filter / id / date range). It is ~143 KB with embedded base64 assets —
 **never read it whole**; grep for the function and read line ranges.
+Only `generateComplaintPdfById` (one complaint, 2 pages) can contain a private complaint — the filter/date-range PDFs exclude
+private ones (`buildWhere`). That action is also open to technicians, so it adds the "Amount charged to customer" panel (top of
+page 2) only when the caller is an ADMIN, from a separate query, and only for a private complaint that has an amount.
+
+**Private-job charges (labour + VAT)** — mirrors the restock VAT design (`lib/vat.ts`, `VatFields.tsx`):
+- `Complaint.chargedAmount` is, and always was, the **VAT-inclusive total** (so nothing that read it changed); `chargedVatRate`
+  (5 or 0) and `chargedVatAmount` (AED) are nullable and set together (DB check constraint; VAT ≤ total); labour = total − VAT, never stored.
+  Both null = recorded before VAT existed: no breakdown, nothing estimates one. `chargedAt`/`chargedByName` are rewritten on each save.
+- `setComplaintCharge(complaintId, amount, vatRate, vatMode)` (`complaint-charge-actions.ts`, ADMIN via `requireRole`) takes the amount
+  as typed + `vatRate` + `vatMode` (`INCL`/`EXCL`) and recomputes with `priceAmount`/`computeVat` (whole fils, half-up, net + VAT = total);
+  client numbers are never stored. A VAT choice is required unless the row already has an amount but no breakdown ("Not recorded": keeps the
+  total only, so a plain edit of an old charge never invents a VAT); once a breakdown exists it can't go back. Clearing nulls all four
+  fields. `logActivity` records `old -> new` with labour/VAT (`chargeText` in `lib/private-charge.ts`).
+- `lib/private-charge.ts` (client-safe) holds `chargeFigures` (labour/VAT/total of a job, null when no breakdown), `chargeTotals` (period
+  totals in whole fils: jobs with a breakdown → labour + VAT = total, jobs without → total only, grand total = both) and `chargeText`.
+- **Earnings** (`admin/private-earnings`): rows show Labour / VAT (rate) / Total; month and all-time cards show "Labour + VAT = total" plus a
+  line for older amounts; the footer has a "Jobs without a VAT breakdown" row when there are any; the by-month table has Labour, VAT,
+  "Without VAT breakdown" and Total columns (labour + VAT + without = total). `buildEarningsWorkbook` (Excel) has Labour, VAT rate, VAT, Total
+  columns, "—" for old amounts, numeric cells, and the same three total lines + a note. Totals are computed from the job rows (every private
+  complaint, uncapped — there are only a handful).
 
 ## Inventory
 

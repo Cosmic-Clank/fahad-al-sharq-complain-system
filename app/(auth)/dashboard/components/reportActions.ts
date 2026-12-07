@@ -8,6 +8,7 @@ import { UNIT_SELECT, type CustomUnitData } from "@/lib/inventory-units";
 import { requireRole } from "@/lib/authz";
 import { isValidSignature } from "@/lib/signature-server";
 import { pdfQty, toWinAnsi } from "@/lib/pdf-text";
+import { chargeBreakdown } from "@/lib/private-charge";
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -963,7 +964,8 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 
 // ===== SINGLE PAGE BY ID =====
 export async function generateComplaintPdfById(complaintId: string): Promise<{ fileName: string; base64: string }> {
-	if (!(await requireRole(["ADMIN", "EMPLOYEE"]))) throw new Error("Unauthorized. Please log in.");
+	const actor = await requireRole(["ADMIN", "EMPLOYEE"]);
+	if (!actor) throw new Error("Unauthorized. Please log in.");
 	const id = Number(complaintId);
 
 	const complaint = await prisma.complaint.findFirst({
@@ -1012,6 +1014,11 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 	});
 
 	if (!complaint) throw new Error("Complaint not found");
+
+	// What the customer was charged on a private job is for admins only (this action is also open to technicians)
+	const chargeRow = actor.role === "ADMIN" ? await prisma.complaint.findFirst({ where: { id, isPrivate: true }, select: { chargedAmount: true, chargedVatRate: true, chargedVatAmount: true } }) : null;
+	const charge = chargeRow && chargeRow.chargedAmount !== null ? { total: chargeRow.chargedAmount, breakdown: chargeBreakdown(chargeRow.chargedAmount, chargeRow.chargedVatRate, chargeRow.chargedVatAmount) } : null;
+	const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 	const now = new Date();
 	const firstStart = complaint.workTimes.length ? complaint.workTimes.reduce((min, wt) => (wt.startTime < min.startTime ? wt : min), complaint.workTimes[0]) : null;
@@ -1400,6 +1407,32 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 	text2(`Complaint #${complaint.id} - Responses`, M + 12, H - 110, 16, true);
 
 	let currentY = H - 150;
+
+	// Amount charged (private jobs, admins only): labour / work value + VAT = total
+	if (charge) {
+		const b = charge.breakdown;
+		const chargeH = b ? 56 : 68;
+		page2.drawRectangle({ x: M, y: currentY - chargeH, width: W - 2 * M, height: chargeH, color: panel, borderColor: panelBorder, borderWidth: 1 });
+		text2("Amount charged to customer", M + 12, currentY - 18, 11, true);
+		const cols: [string, string][] = b
+			? [
+					["Labour / work value", `AED ${money(b.net)}`],
+					[`VAT ${b.rate}%`, `AED ${money(b.vat)}`],
+					["Total (incl. VAT)", `AED ${money(b.gross)}`],
+				]
+			: [
+					["Labour / work value", "—"],
+					["VAT", "—"],
+					["Total (incl. VAT)", `AED ${money(charge.total)}`],
+				];
+		cols.forEach(([label, value], i) => {
+			const cx = M + 12 + i * 170;
+			text2(label, cx, currentY - 34, 8, false, subt);
+			text2(value, cx, currentY - 48, 11, true);
+		});
+		if (!b) text2("Recorded before VAT was added: only the total is known.", M + 12, currentY - 62, 8, false, subt);
+		currentY -= chargeH + 12;
+	}
 
 	// Inventory Items Used section
 	if (complaint.inventoryUsages && complaint.inventoryUsages.length > 0) {

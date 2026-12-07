@@ -107,7 +107,7 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 	// Customer charge on private jobs: admins only (kept out of the main query so it never reaches employees)
 	const chargeRow =
 		complaint.isPrivate && (await requireRole(["ADMIN"]))
-			? await prismaClient.complaint.findUnique({ where: { id: complaintId }, select: { chargedAmount: true, chargedAt: true, chargedByName: true } })
+			? await prismaClient.complaint.findUnique({ where: { id: complaintId }, select: { chargedAmount: true, chargedVatRate: true, chargedVatAmount: true, chargedAt: true, chargedByName: true } })
 			: null;
 
 	const timeLabels = {
@@ -201,7 +201,7 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 		})),
 		currentUserId: Number((session!.user as any).id),
 		charge: chargeRow
-			? { amount: chargeRow.chargedAmount, at: chargeRow.chargedAt ? formatDubaiDateTime(chargeRow.chargedAt) : null, by: chargeRow.chargedByName }
+			? { amount: chargeRow.chargedAmount, vatRate: chargeRow.chargedVatRate, vatAmount: chargeRow.chargedVatAmount, at: chargeRow.chargedAt ? formatDubaiDateTime(chargeRow.chargedAt) : null, by: chargeRow.chargedByName }
 			: null,
 	};
 

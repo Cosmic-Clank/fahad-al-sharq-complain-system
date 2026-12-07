@@ -14,6 +14,7 @@ import { priceAmount, VAT_MESSAGES, vatModeField, vatRateField, vatText } from "
 import { checkLowStock } from "@/lib/low-stock";
 import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
 import { removeBill, uploadBill } from "@/lib/inventory-bills";
+import { lockInventoryItems } from "@/lib/inventory-lock";
 import { formatQty, isValidQtyForUnit, QTY_EPSILON, UNIT_SELECT, unitLabel, type UnitRef, type UnitSource } from "@/lib/inventory-units";
 import { DELIVERY_EDITABLE_STATUSES, derivePoStatus, MAX_PO_LINE_COST, poNumber } from "@/lib/purchase-orders";
 import { PURCHASE_RETURN_MESSAGES } from "@/lib/purchase-returns";
@@ -226,6 +227,12 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 		const outcome = await prismaClient.$transaction(async (tx) => {
 			const { anchor: row } = await loadGroup(tx, id, false);
 			if (Math.abs(row.quantity - expectedQuantity) > QTY_EPSILON) throw new EditError(M.changedMeanwhile);
+			// Item locked and its unit re-read (the form was validated against the unit read before the transaction)
+			await lockInventoryItems(tx, [row.inventoryId]);
+			const unitNow = await tx.inventory.findUnique({ where: { id: row.inventoryId }, select: UNIT_SELECT });
+			// (only a CHANGED quantity is checked: an old part-quantity row may keep its quantity while its note or cost is corrected)
+			const newQuantity = Number(input.quantity.toFixed(3));
+			if (unitNow && Math.abs(newQuantity - row.quantity) > QTY_EPSILON && newQuantity > QTY_EPSILON && !isValidQtyForUnit(newQuantity, unitNow)) throw new EditError(M.quantityWhole);
 
 			const userNote = input.notes ?? "";
 			const notes = userNote || DEFAULT_RESTOCK_NOTE;
@@ -399,6 +406,9 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 			const { rows, po } = await loadGroup(tx, anchorId, true);
 			if (!po) throw new EditError(M.notDelivery);
 			const byId = new Map(rows.map((r) => [r.id, r]));
+			// Items locked and their unit re-read: a unit change at the same moment can't be overtaken by a part-quantity correction
+			await lockInventoryItems(tx, rows.map((r) => r.inventoryId));
+			const unitNow = new Map((await tx.inventory.findMany({ where: { id: { in: rows.map((r) => r.inventoryId) } }, select: { id: true, ...UNIT_SELECT } })).map((i) => [i.id, i]));
 			if (vatRate === undefined && rows.some((r) => r.vatRate !== null)) throw new EditError(VAT_MESSAGES.rateRequired);
 			if (lines.length !== rows.length || lines.some((l) => !byId.has(l.transactionId))) throw new EditError(M.changedMeanwhile);
 
@@ -412,7 +422,7 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 				const row = byId.get(l.transactionId)!;
 				if (Math.abs(row.quantity - l.expectedQuantity) > QTY_EPSILON) throw new EditError(M.changedMeanwhile);
 				const quantity = Number(l.quantity.toFixed(3));
-				if (quantity > QTY_EPSILON && !isValidQtyForUnit(quantity, row.inventory)) throw new EditError(M.quantityWhole);
+				if (quantity > QTY_EPSILON && !isValidQtyForUnit(quantity, unitNow.get(row.inventoryId) ?? row.inventory)) throw new EditError(M.quantityWhole);
 				const priced = priceAmount(l.cost, vatMode.data, vatRate);
 				const cost = priced.cost;
 				const u = unitWord(row.inventory);

@@ -8,6 +8,13 @@ import { ITEM_SEARCH_MAX } from "./item-search";
 /** Largest export we build. Excel is cheap; a PDF this size is already ~100+ pages, so it is capped lower. */
 export const MAX_EXPORT_ROWS_XLSX = 20000;
 export const MAX_EXPORT_ROWS_PDF = 5000;
+/** Rows a list PAGE loads at most (the rest is reached through the filters / the Excel download); the page says so when it cuts. */
+export const LIST_PAGE_CAP = 2000;
+
+/** "Showing the newest 2,000 of 5,321 rows." — one wording for pages and files. */
+export function cappedNotice(noun: string, shown: number, total: number): string {
+	return `Showing the newest ${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${noun}; older ones are not shown.`;
+}
 
 export const EXPORT_MESSAGES = {
 	notAuthorized: "Not authorized to export this list.",

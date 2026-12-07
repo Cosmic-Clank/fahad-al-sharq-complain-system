@@ -26,6 +26,9 @@ export async function exportInventoryList(input: unknown): Promise<PdfResult> {
 	if (!parsed.success) return { success: false, message: EXPORT_MESSAGES.invalid };
 	const req = parsed.data;
 
+	// Lists that cut their newest rows read up to what the chosen file can hold
+	const limit = req.format === "pdf" ? MAX_EXPORT_ROWS_PDF : MAX_EXPORT_ROWS_XLSX;
+
 	try {
 		let table: ExportTable;
 		switch (req.kind) {
@@ -39,21 +42,21 @@ export async function exportInventoryList(input: unknown): Promise<PdfResult> {
 				table = await buildTransactionsTable(req);
 				break;
 			case "requests":
-				table = await buildRequestsTable(req);
+				table = await buildRequestsTable(req, limit);
 				break;
 			case "returns":
-				table = await buildReturnsTable(req);
+				table = await buildReturnsTable(req, limit);
 				break;
 			case "purchase-orders":
-				table = await buildPurchaseOrdersTable(req);
+				table = await buildPurchaseOrdersTable(req, limit);
 				break;
 			case "purchase-returns":
-				table = await buildPurchaseReturnsTable(req);
+				table = await buildPurchaseReturnsTable(req, limit);
 				break;
 			case "restock-costs":
 				// Excel already has its own sheet (exportRestockCostsXlsx), only the PDF goes through here
 				if (req.format !== "pdf") return { success: false, message: EXPORT_MESSAGES.invalid };
-				table = await buildRestockCostsTable(req);
+				table = await buildRestockCostsTable(req, limit);
 				break;
 		}
 

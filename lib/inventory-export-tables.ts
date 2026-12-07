@@ -16,14 +16,14 @@ import { splitRejection } from "@/lib/inventory-requests";
 import { requestBuildingLabel } from "@/lib/inventory-requests";
 import { RETURN_STATUS_LABEL } from "@/lib/inventory-return";
 import { PO_FILTERS, PO_STATUS_LABELS, poNumber, type PoFilter } from "@/lib/purchase-orders";
-import { MAX_EXPORT_ROWS_XLSX } from "@/lib/inventory-export";
+import { cappedNotice, MAX_EXPORT_ROWS_XLSX } from "@/lib/inventory-export";
 import type { ExportTable } from "@/lib/table-export";
 import { getLowStockRows } from "@/app/(auth)/dashboard/components/low-stock-actions";
-import { getAllInventoryRequests } from "@/app/(auth)/dashboard/components/inventory-request-approval-actions";
-import { getAllInventoryReturns } from "@/app/(auth)/dashboard/components/inventory-return-actions";
+import { getInventoryRequestList } from "@/app/(auth)/dashboard/components/inventory-request-approval-actions";
+import { getInventoryReturnList } from "@/app/(auth)/dashboard/components/inventory-return-actions";
 import { getPurchaseOrderList } from "@/app/(auth)/dashboard/components/purchase-order-actions";
 import { getRestockCostReport } from "@/app/(auth)/dashboard/components/restock-cost-actions";
-import { getPurchaseReturns } from "@/app/(auth)/dashboard/components/purchase-return-actions";
+import { getPurchaseReturns, getPurchaseReturnsSummary } from "@/app/(auth)/dashboard/components/purchase-return-actions";
 
 const dt = (d: Date | string | null | undefined) => (d ? formatDubaiDateTime(new Date(d)) : "");
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -149,7 +149,7 @@ export async function buildTransactionsTable(f: { type?: string }): Promise<Expo
 			notes.push(`Corrected ${dt(t.editedAt)} by ${t.editedByName ?? "—"}${t.originalQuantity !== null ? ` (quantity was ${formatQty(t.originalQuantity, unit)})` : ""}`);
 		}
 		if (t.transactionType === "ADJUST") {
-			if (t.quantityBefore !== null && t.quantityAfter !== null) notes.push(`${formatQty(t.quantityBefore, unit)} → ${formatQty(t.quantityAfter, unit)}`);
+			if (t.quantityBefore !== null && t.quantityAfter !== null) notes.push(`${formatQty(t.quantityBefore, unit)} -> ${formatQty(t.quantityAfter, unit)}`);
 			notes.push(`Reason: ${t.reason || "-"}`);
 			notes.push(`Adjustment date: ${t.adjustmentDate ? formatYmd(t.adjustmentDate) : "-"}`);
 		} else {
@@ -186,9 +186,11 @@ export async function buildTransactionsTable(f: { type?: string }): Promise<Expo
 
 // ───────────────────────────── Requests ─────────────────────────────
 
-export async function buildRequestsTable(f: { status: string; range?: string; from?: string; to?: string }): Promise<ExportTable> {
+export async function buildRequestsTable(f: { status: string; range?: string; from?: string; to?: string }, limit: number): Promise<ExportTable> {
 	const range = resolveRange({ range: f.range, from: f.from, to: f.to });
-	const entries = buildRequestEntries(await getAllInventoryRequests()).filter((e) => isInRange(e.createdAt, range) && (f.status === "ALL" || e.status === f.status));
+	// The newest `limit` request lines (plus every pending one): when there are more requests than that, the file says so
+	const list = await getInventoryRequestList(limit);
+	const entries = buildRequestEntries(list.rows).filter((e) => isInRange(e.createdAt, range) && (f.status === "ALL" || e.status === f.status));
 
 	// One row per item line; the lines of one request are together and share its number (G = several items, R = single)
 	const rows = entries.flatMap((e) =>
@@ -215,7 +217,7 @@ export async function buildRequestsTable(f: { status: string; range?: string; fr
 	return {
 		title: "Inventory — Requests",
 		fileBase: "inventory-requests",
-		filters: [`Status: ${f.status === "ALL" ? "All requests" : (STATUS_LABEL[f.status as keyof typeof STATUS_LABEL] ?? f.status)}`, `Period: ${range.label}`, `Requests: ${entries.length}, item lines: ${rows.length}`],
+		filters: [`Status: ${f.status === "ALL" ? "All requests" : (STATUS_LABEL[f.status as keyof typeof STATUS_LABEL] ?? f.status)}`, `Period: ${range.label}`, `Requests: ${entries.length}, item lines: ${rows.length}`, ...(list.shown < list.total ? [`${cappedNotice("requests", list.shown, list.total)} Only these were searched for the filters above.`] : [])],
 		landscape: true,
 		columns: [
 			{ header: "Request", weight: 0.9 },
@@ -238,9 +240,10 @@ export async function buildRequestsTable(f: { status: string; range?: string; fr
 
 // ───────────────────────────── Returns ─────────────────────────────
 
-export async function buildReturnsTable(f: { status: string; range?: string; from?: string; to?: string }): Promise<ExportTable> {
+export async function buildReturnsTable(f: { status: string; range?: string; from?: string; to?: string }, limit: number): Promise<ExportTable> {
 	const range = resolveRange({ range: f.range, from: f.from, to: f.to });
-	const returns = (await getAllInventoryReturns()).filter((r) => isInRange(r.createdAt, range) && (f.status === "ALL" || r.status === f.status));
+	const list = await getInventoryReturnList(limit);
+	const returns = list.rows.filter((r) => isInRange(r.createdAt, range) && (f.status === "ALL" || r.status === f.status));
 
 	const rows = returns.flatMap((r) =>
 		r.items.map((i) => [
@@ -262,7 +265,7 @@ export async function buildReturnsTable(f: { status: string; range?: string; fro
 	return {
 		title: "Inventory — Returns from Technicians",
 		fileBase: "inventory-returns",
-		filters: [`Status: ${f.status === "ALL" ? "All returns" : (RETURN_STATUS_LABEL[f.status as keyof typeof RETURN_STATUS_LABEL] ?? f.status)}`, `Period: ${range.label}`, `Returns: ${returns.length}, item lines: ${rows.length}`],
+		filters: [`Status: ${f.status === "ALL" ? "All returns" : (RETURN_STATUS_LABEL[f.status as keyof typeof RETURN_STATUS_LABEL] ?? f.status)}`, `Period: ${range.label}`, `Returns: ${returns.length}, item lines: ${rows.length}`, ...(list.rows.length < list.total ? [`${cappedNotice("returns", list.rows.length, list.total)} Only these were searched for the filters above.`] : [])],
 		landscape: true,
 		columns: [
 			{ header: "Return", weight: 0.8 },
@@ -284,10 +287,10 @@ export async function buildReturnsTable(f: { status: string; range?: string; fro
 
 // ───────────────────────────── Purchase Orders ─────────────────────────────
 
-export async function buildPurchaseOrdersTable(f: { status: string; supplier?: number }): Promise<ExportTable> {
+export async function buildPurchaseOrdersTable(f: { status: string; supplier?: number }, limit: number): Promise<ExportTable> {
 	const filter: PoFilter = PO_FILTERS.some((p) => p.value === f.status) ? (f.status as PoFilter) : "all";
 	const [list, supplier] = await Promise.all([
-		getPurchaseOrderList(filter, f.supplier),
+		getPurchaseOrderList(filter, f.supplier, limit),
 		f.supplier ? prismaClient.supplier.findUnique({ where: { id: f.supplier }, select: { name: true } }) : Promise.resolve(null),
 	]);
 
@@ -295,7 +298,10 @@ export async function buildPurchaseOrdersTable(f: { status: string; supplier?: n
 		title: "Inventory — Purchase Orders",
 		fileBase: "purchase-orders",
 		filters: [`Status: ${PO_FILTERS.find((p) => p.value === filter)?.label ?? "All"}`, `Supplier: ${supplier?.name ?? "All suppliers"}`],
-		summary: [`Drafts: ${list.counts.draft} · Open: ${list.counts.open} · Overdue: ${list.counts.overdue} · Still to be delivered (at order prices): AED ${aed(list.valueOnOrder)}`],
+		summary: [
+			...(list.matching > list.rows.length ? [`${cappedNotice("orders", list.rows.length, list.matching)} Narrow the status / supplier filters to list the others.`] : []),
+			`Drafts: ${list.counts.draft} · Open: ${list.counts.open} · Overdue: ${list.counts.overdue} · Still to be delivered (at order prices): AED ${aed(list.valueOnOrder)}`,
+		],
 		landscape: false,
 		columns: [
 			{ header: "Order", weight: 1.1 },
@@ -322,20 +328,23 @@ export async function buildPurchaseOrdersTable(f: { status: string; supplier?: n
 
 // ───────────────────────────── Restock Costs (PDF; Excel has its own sheet) ─────────────────────────────
 
-export async function buildRestockCostsTable(f: { from?: string; to?: string }): Promise<ExportTable> {
-	const report = await getRestockCostReport({ from: f.from, to: f.to });
+export async function buildRestockCostsTable(f: { from?: string; to?: string }, limit: number): Promise<ExportTable> {
+	// The newest `limit` rows; every figure of the summary is a database aggregate over ALL rows of the period
+	const report = await getRestockCostReport({ from: f.from, to: f.to }, limit, false);
 	const period = f.from || f.to ? `${f.from || "…"} to ${f.to || "…"}` : "All time";
 	return {
 		title: "Inventory — Restock Costs",
 		fileBase: "restock-costs",
 		filters: [`Period: ${period}`],
 		summary: [
+			...(report.capped ? [`${cappedNotice("rows", report.rowsShown, report.rowsTotal)} The totals below cover all ${report.rowsTotal.toLocaleString("en-US")} rows. Narrow the dates, or use Download Excel on the page (up to ${MAX_EXPORT_ROWS_XLSX.toLocaleString("en-US")} rows).`] : []),
 			`Total material cost incl. VAT${report.returns.count > 0 ? ", net of returns" : ""}: AED ${aed(report.totalCost)} · Restocks: ${report.restockCount} · Without a recorded cost: ${report.withoutCost}`,
 			...(report.returns.count > 0
 				? [`Purchases AED ${aed(report.totalCost + report.returns.total)} minus ${report.returns.count} return line(s) to suppliers AED ${aed(report.returns.total)} (shown as negative rows)`]
 				: []),
 			report.vat.rows > 0 ? `Net (before VAT): AED ${aed(report.vat.net)} · VAT: AED ${aed(report.vat.vat)} (for the ${report.vat.rows} rows that have a VAT breakdown)` : "No VAT breakdown recorded in this period",
 			...(report.withoutVat.count > 0 ? [`${report.withoutVat.count} older restock(s) (AED ${aed(report.withoutVat.total)}) were recorded before VAT was added: only their total is known.`] : []),
+			...(report.returnsWithoutVat.count > 0 ? [`${report.returnsWithoutVat.count} return(s) of such older deliveries (AED ${aed(report.returnsWithoutVat.total)}) have no VAT breakdown either: deducted from the total only.`] : []),
 		],
 		landscape: true,
 		columns: [
@@ -371,10 +380,9 @@ export async function buildRestockCostsTable(f: { from?: string; to?: string }):
 
 // ───────────────────────────── Purchase Returns ─────────────────────────────
 
-export async function buildPurchaseReturnsTable(f: { from?: string; to?: string }): Promise<ExportTable> {
-	const returns = await getPurchaseReturns({ from: f.from, to: f.to });
-	const live = returns.filter((r) => !r.voided);
-	const sum = (list: number[]) => list.reduce((s, n) => s + Math.round(n * 100), 0) / 100;
+export async function buildPurchaseReturnsTable(f: { from?: string; to?: string }, limit: number): Promise<ExportTable> {
+	// The newest `limit` returns; counts and totals are database aggregates over ALL returns of the period
+	const [returns, totals] = await Promise.all([getPurchaseReturns({ from: f.from, to: f.to }, limit), getPurchaseReturnsSummary({ from: f.from, to: f.to })]);
 	const period = f.from || f.to ? `${f.from || "…"} to ${f.to || "…"}` : "All time";
 
 	// One row per item line; the lines of one return share its number
@@ -402,8 +410,9 @@ export async function buildPurchaseReturnsTable(f: { from?: string; to?: string 
 		fileBase: "purchase-returns",
 		filters: [`Return date: ${period}`],
 		summary: [
-			`Returns: ${live.length}${returns.length !== live.length ? ` (+ ${returns.length - live.length} voided, not counted)` : ""} · Credited incl. VAT: AED ${aed(sum(live.map((r) => r.total)))}`,
-			live.some((r) => r.vatItems > 0) ? `Net (before VAT): AED ${aed(sum(live.map((r) => r.net)))} · VAT: AED ${aed(sum(live.map((r) => r.vat)))} (lines with a VAT breakdown)` : "No VAT breakdown on these returns",
+			...(returns.length < totals.rowsTotal ? [`${cappedNotice("returns", returns.length, totals.rowsTotal)} The totals below cover all of them. Narrow the dates to list the others.`] : []),
+			`Returns: ${totals.liveCount}${totals.voidedCount > 0 ? ` (+ ${totals.voidedCount} voided, not counted)` : ""} · Credited incl. VAT: AED ${aed(totals.total)}`,
+			totals.vatItems > 0 ? `Net (before VAT): AED ${aed(totals.net)} · VAT: AED ${aed(totals.vat)} (lines with a VAT breakdown)` : "No VAT breakdown on these returns",
 		],
 		landscape: true,
 		columns: [

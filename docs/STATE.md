@@ -14,7 +14,7 @@ _Last updated: 2026-12-07_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261207020000_add_inventory_units`.
+  `20261207030000_inventory_unit_label_unique`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 40
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
@@ -22,6 +22,23 @@ _Last updated: 2026-12-07_
   throwaway scripts; record what was checked in the commit message.
 
 ## Recently shipped (newest first)
+
+- 2026-12-07 — **Review fixes for the integrated inventory work** (branch `claude/review-fixes-2-40f87a`; fixes for an independent review of
+  the integration). User-visible: **Restock Costs** totals, month table and Excel/PDF now come from database aggregates over *all* rows, and
+  the list shows only the newest 2,000 rows with an amber "Showing the newest N of M …" notice (PDF: 5,000, Excel: 20,000, with the same
+  note in the file); a month with only returns shows its negative Net/VAT; a return of a delivery recorded before VAT no longer inflates
+  the "older restocks without VAT" note (it has its own note); an impossible date in the URL (`?from=2026-02-30`) is ignored with a message
+  instead of crashing; the Restock Costs PDF works with one date box empty. **Requests, Returns, Purchase Orders and Purchase Returns**
+  pages and downloads are capped too (requests/returns: newest 2,000 + every pending one, whole multi-item requests; POs 500; purchase
+  returns 1,000) with the same notice and correct counts. A part quantity can no longer get past a unit switch (PO deliveries are checked
+  against the item's *current* unit; request / return / order-line / restock / adjustment / usage / minimum / delivery-edit saves lock the
+  item row and re-read its unit; the unit change locks it too); float leftovers (2.9999999) no longer block switching to a whole-number
+  unit; custom-unit short labels are unique ignoring case (also in the database); an item that is in a *pending* technician return can't
+  be deleted (clear message); the single-request approval card shows custom unit labels; adjustment rows print "->" in PDFs and a note with
+  line breaks no longer triggers the "text this PDF cannot show" footer. Migration `20261207030000_inventory_unit_label_unique` (unique
+  index, applied to production — there were no custom units, so no clash). Checked with tsc, lint (40, none new), build, and throwaway
+  scripts against temporary rows (all deleted): aggregates vs row totals on real data, the lock interleavings incl. 16 concurrent
+  request-vs-unit-change races, PO receive refusal, delete-with-pending-return, label uniqueness, PDF footer, exports. No browser run.
 
 - 2026-12-07 — **Inventory features integrated** (branch `claude/integration-2-c88b00`: technician returns, purchase returns,
   units, downloads merged together). Made them work together: purchase returns validate and print quantities with the item's
@@ -246,7 +263,8 @@ _Last updated: 2026-12-07_
 - `reportActions.ts` is one ~143 KB file with embedded assets.
 - `README.md` is still the create-next-app template.
 - No automated tests.
-- `isRealYmd` in `lib/request-date-range.ts` throws on a well-shaped but impossible date (`?range=custom&from=2026-13-99`), so a hand-edited URL crashes the Requests / Returns pages. The exports refuse such dates up front.
+- Admin-only corrections of past restocks (`updateRestock`) still validate the quantity's unit in the form schema and re-check it in the transaction only when the quantity changes.
+- The Requests / Returns status-tab counts and date filter work on the loaded rows (newest 2,000 + all pending); older rows need the Excel download (also capped, with a note).
 - React hydration warning on pages with react-data-table pagination (All Items,
   …): its pagination renders differently on the server (no window width). Harmless,
   the table re-renders on the client.

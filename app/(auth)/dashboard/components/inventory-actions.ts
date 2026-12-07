@@ -9,6 +9,10 @@ import { revalidatePath } from "next/cache";
 import { CUSTOM_UNIT_SELECT, flattenUnit, isValidQtyForUnit, QTY_EPSILON, QTY_WHOLE_MESSAGE, unitLabel, UNIT_SELECT } from "@/lib/inventory-units";
 import { listUnits, resolveUnitKey } from "@/lib/inventory-units-server";
 import { hasFractionalQuantities } from "@/lib/inventory-unit-safety";
+import { lockInventoryItems } from "@/lib/inventory-lock";
+
+/** A rule broken inside the restock transaction: rolls it back, its message is shown to the user. */
+class RestockRuleError extends Error {}
 import { inventoryItemSchemaFor, inventoryEditFields, unitQuantityCheck, INVENTORY_IMAGE_TYPES, INVENTORY_ITEM_MESSAGES, MAX_INVENTORY_IMAGE_BYTES } from "@/lib/inventory-item-schema";
 import { logActivity } from "@/lib/activity-log";
 import { getActor, requireRole } from "@/lib/authz";
@@ -254,6 +258,9 @@ export async function updateInventoryItem(formData: FormData) {
 		};
 
 		const saved = await prismaClient.$transaction(async (tx) => {
+			// Lock the item first: a request / return / order line / restock saved at the same moment either commits before
+			// the checks below (and is seen by them) or waits until this change is done and is validated against the new unit
+			await lockInventoryItems(tx, [itemId]);
 			if (!checksWhole) {
 				await tx.inventory.update({ where: { id: itemId }, data: details });
 				return true;
@@ -410,14 +417,19 @@ export async function restockInventoryItem(formData: FormData) {
 		}
 		billPath = uploaded.path;
 
-		// Update quantity
-		const [updated] = await prismaClient.$transaction([
-			prismaClient.inventory.update({
+		// Update quantity. The item is locked and its unit re-read inside the transaction, so a unit change at the same
+		// moment (to a whole-number unit) can't be overtaken by a part-quantity restock
+		const updated = await prismaClient.$transaction(async (tx) => {
+			await lockInventoryItems(tx, [itemId]);
+			const fresh = await tx.inventory.findUnique({ where: { id: itemId }, select: UNIT_SELECT });
+			if (!fresh) throw new RestockRuleError("Item not found");
+			if (!isValidQtyForUnit(validatedData.quantityToAdd, fresh)) throw new RestockRuleError(QTY_WHOLE_MESSAGE);
+			const after = await tx.inventory.update({
 				where: { id: itemId },
 				data: { quantity: { increment: validatedData.quantityToAdd } },
 				select: { quantity: true },
-			}),
-			prismaClient.inventoryTransaction.create({
+			});
+			await tx.inventoryTransaction.create({
 				data: {
 					inventoryId: itemId,
 					quantity: validatedData.quantityToAdd,
@@ -430,8 +442,9 @@ export async function restockInventoryItem(formData: FormData) {
 					supplierName: validatedData.supplierName || null,
 					recordedByName: actor.name,
 				},
-			}),
-		]);
+			});
+			return after;
+		});
 		billPath = null; // saved — keep the file
 		const newQuantity = Number(updated.quantity.toFixed(3));
 
@@ -467,6 +480,7 @@ export async function restockInventoryItem(formData: FormData) {
 			};
 		}
 
+		if (error instanceof RestockRuleError) return { success: false, message: error.message };
 		console.error("Error restocking inventory item:", error);
 		return {
 			success: false,
@@ -475,8 +489,12 @@ export async function restockInventoryItem(formData: FormData) {
 	}
 }
 
+/** Shown when an item can't be deleted because a technician has it in a return waiting for the warehouse (also in lib/messages-ar.ts). */
+const ITEM_IN_PENDING_RETURN_MESSAGE = "This item is in a return from a technician that is still waiting. Confirm or reject that return first, then delete the item.";
+
 // Delete an inventory item (admin only). Related transactions, requests,
-// employee stock and complaint usages are removed by DB cascade.
+// employee stock and complaint usages are removed by DB cascade — and so are the lines of returns, which is why an item in a
+// PENDING technician return is refused (that return would silently lose a line); finished returns are history, like the rest.
 export async function deleteInventoryItem(itemId: number) {
 	const admin = await requireRole(["ADMIN"]);
 	if (!admin) {
@@ -489,7 +507,16 @@ export async function deleteInventoryItem(itemId: number) {
 			return { success: false, message: "Item not found." };
 		}
 
-		await prismaClient.inventory.delete({ where: { id: itemId } });
+		// Checked and deleted under the item's row lock: a technician creating a return with this item at the same moment
+		// either commits first (and is seen here) or waits and then finds the item gone
+		const deleted = await prismaClient.$transaction(async (tx) => {
+			await lockInventoryItems(tx, [itemId]);
+			const pending = await tx.inventoryReturnItem.count({ where: { inventoryId: itemId, inventoryReturn: { status: "PENDING" } } });
+			if (pending > 0) return false;
+			await tx.inventory.delete({ where: { id: itemId } });
+			return true;
+		});
+		if (!deleted) return { success: false, message: ITEM_IN_PENDING_RETURN_MESSAGE };
 
 		await logActivity({
 			actorId: admin.id,

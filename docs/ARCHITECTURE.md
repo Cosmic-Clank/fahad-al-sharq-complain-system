@@ -102,8 +102,12 @@ completed, else filed).
   other figure by subtraction, so net + VAT = total exactly. A PO delivery has one VAT setting for the whole delivery (one
   bill), applied per line. Editing: "Not recorded" is offered (and is the default) only for a restock/delivery that has no
   breakdown, so a plain edit doesn't invent one; a cost added to a restock that had none requires a VAT. Restock Costs
-  (`restock-cost-actions.ts`) and the Excel (`buildRestockCostWorkbook`) get Net/VAT/Total per row and period totals from
-  `restockVatTotals`; rows without a breakdown show "—" and are in the Total only, with a note of their count and amount.
+  (`restock-cost-actions.ts`) and the Excel (`buildRestockCostWorkbook`) get Net/VAT/Total per row; rows without a breakdown show "—" and
+  are in the Total only, with a note of their count and amount (restocks only — a return of such a delivery is counted in its own note).
+  **Period totals and the by-month table are database aggregates** (`loadAggregates`, one raw SQL query grouped by Dubai month and
+  restock/return, in whole fils → `totalsFromAggregate` / `restockSummary` in `lib/vat.ts`), never computed from the listed rows: the list
+  is capped (page 2,000 rows, PDF 5,000, Excel 20,000; `rowsShown`/`rowsTotal`/`capped`) and says so (`ListCapNotice`, `cappedNotice` in
+  `lib/inventory-export.ts`). Dates in the URL go through `cleanRestockFilters` (`lib/restock-filters.ts`): a non-date is dropped with a note.
 - Buildings are deactivated, never deleted (`Buildings.isActive`): hidden from new
   complaints/requests, still shown in history and reports.
 
@@ -129,7 +133,13 @@ completed, else filed).
   in the new unit. A custom unit can't be switched to "no decimals" while items using it hold part quantities; a unit in use can't be deleted
   (only deactivated; deactivated units stay valid on the items that have them but can't be picked). Every unit change is logged
   (`INVENTORY_UNIT_*`).
-- When adding a new quantity path: validate with `isValidQtyForUnit(qty, itemRow)`, message `QTY_WHOLE_MESSAGE`.
+- When adding a new quantity path: validate with `isValidQtyForUnit(qty, itemRow)`, message `QTY_WHOLE_MESSAGE`, **inside the writing
+  transaction after `lockInventoryItems(tx, [itemId])`** (`lib/inventory-lock.ts`, `SELECT … FOR NO KEY UPDATE`, ids in ascending order) with the
+  unit re-read there — an item edit / "decimals off" locks the same rows before it checks live quantities, so one of the two always sees
+  the other's committed result (read the unit outside the transaction and a switch can slip a part quantity in). "Whole" checks use
+  `QTY_EPSILON` (`hasFractionalQuantities`); PO delivery lines are checked against the item's *current* unit, not the line's snapshot.
+- Custom-unit name and short label are each unique ignoring case (indexes `InventoryUnit_name_lower_key`, `InventoryUnit_shortLabel_lower_key`);
+  a P2002 is mapped back to "name taken" / "label taken".
 
 **Purchase orders** (`lib/purchase-orders.ts` = statuses, labels, messages;
 actions in `dashboard/components/purchase-order-actions.ts`,
@@ -291,7 +301,9 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
   Technician-side actions use `requireRole(["EMPLOYEE"])` and always act on the logged-in user.
 - Notifications: type `INVENTORY_RETURN` — "Item return from <technician>" to ADMIN + INVENTORY_MANAGER (link via
   `returnsPathForRole`); the technician gets "Your return was received / rejected".
-- Lists: warehouse `ReturnsClient` filters client-side by the shared date range (`RequestDateFilter` takes optional `labels`) and status
+- **Deleting an item** is refused while it is in a PENDING return (the cascade would drop the line); finished returns are history and go with it.
+- Lists: `getInventoryReturnList(cap)` / `getInventoryRequestList(cap)` load the newest 2,000 + every pending one (+ the rest of any multi-item request that was cut) and
+  the true total, so the pages show a "Showing the newest N of M" notice; warehouse `ReturnsClient` filters client-side by the shared date range (`RequestDateFilter` takes optional `labels`) and status
   tabs; the technician's `employee/returns` filters on the server. Reports: Restock Costs only reads `ADD`; Usage by Building reads
   requests, so a return does **not** reduce a building's usage figures.
 
@@ -346,6 +358,8 @@ One shared path for "this list as a file" (`Download PDF` / `Download Excel` nex
 - `exportInventoryList(input)` in `dashboard/components/inventory-export-actions.ts` — `requireRole(["ADMIN","INVENTORY_MANAGER"])`, Zod
   parse (dates must be real calendar days), builder, then file. Returns the existing `PdfResult` (base64 + mime) that
   `DownloadPdfButton` downloads. `InventoryExportButtons` is the two-button client component; give it the page's current filters.
+- Lists that were capped (requests / returns: newest lines; purchase orders; purchase returns; Restock Costs) read at most what the chosen file can hold and
+  put "Showing the newest N of M …" in the file's header lines; their totals are aggregates over everything.
 - Limits: Excel ≤ 20,000 rows, PDF ≤ 5,000 rows (a 5,000-row PDF takes ~15 s to build and is ~1.2 MB); over the limit the user gets a
   message ("use Excel / narrow the filters"). Nothing is streamed — the file comes back in the action response (Vercel's 4.5 MB limit is
   far above these sizes).

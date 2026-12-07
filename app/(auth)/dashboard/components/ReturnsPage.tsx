@@ -2,13 +2,14 @@ import React from "react";
 import Link from "next/link";
 import { Plus, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getAllInventoryReturns, getTechniciansWithStock } from "./inventory-return-actions";
+import { getInventoryReturnList, getTechniciansWithStock } from "./inventory-return-actions";
+import ListCapNotice from "./ListCapNotice";
 import { ReturnsClient } from "./ReturnsClient";
 import { ReturnForm } from "./ReturnForm";
 
 /** Returns from technicians, for the admin and the inventory manager (`base` = that role's returns page). */
 export async function ReturnsListPage({ base }: { base: string }) {
-	const returns = await getAllInventoryReturns();
+	const { rows: returns, total } = await getInventoryReturnList();
 	return (
 		<div className='p-4 space-y-4'>
 			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
@@ -26,6 +27,7 @@ export async function ReturnsListPage({ base }: { base: string }) {
 				</div>
 				<p className='text-gray-600'>Confirm items technicians hand back to the warehouse, or record one yourself when they bring items to the counter.</p>
 			</div>
+			<ListCapNotice noun='returns' shown={returns.length} total={total} hint='Every pending return is always listed. Older received or rejected ones are not shown.' />
 			<ReturnsClient returns={returns} />
 		</div>
 	);

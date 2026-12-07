@@ -19,6 +19,8 @@ import { logActivity } from "@/lib/activity-log";
 import { requireRole, type Actor } from "@/lib/authz";
 import { notify } from "@/lib/notifications";
 import { checkLowStock } from "@/lib/low-stock";
+import { lockInventoryItems } from "@/lib/inventory-lock";
+import { LIST_PAGE_CAP, MAX_EXPORT_ROWS_XLSX } from "@/lib/inventory-export";
 import { formatQty, isValidQtyForUnit, QTY_EPSILON, type UnitRef, UNIT_SELECT, type UnitSource, unitRef } from "@/lib/inventory-units";
 import {
 	EMPLOYEE_RETURNS_PATH,
@@ -180,6 +182,18 @@ export async function getMyInventoryReturns() {
 	});
 }
 
+/** Inside a transaction: locks the items, re-reads their unit and refuses a quantity the CURRENT unit doesn't allow. */
+async function assertQuantitiesFitUnits(tx: Prisma.TransactionClient, lines: { inventoryId: number; quantity: number }[]) {
+	const ids = lines.map((l) => l.inventoryId);
+	await lockInventoryItems(tx, ids);
+	const fresh = new Map((await tx.inventory.findMany({ where: { id: { in: ids } }, select: { id: true, ...UNIT_SELECT } })).map((i) => [i.id, i]));
+	for (const line of lines) {
+		const item = fresh.get(line.inventoryId);
+		if (!item) throw new ReturnError(M.itemNotFound);
+		if (!isValidQtyForUnit(line.quantity, item)) throw new ReturnError(M.wholeNumber);
+	}
+}
+
 /**
  * The technician hands items from their own stock back to the warehouse: creates a PENDING return, nothing moves
  * until the warehouse confirms. The check against their stock here is early feedback — confirming re-checks atomically.
@@ -213,10 +227,15 @@ export async function createInventoryReturn(input: CreateReturnInput): Promise<R
 		if (short.length) return { success: false, message: `Not enough in your stock to return: ${short.join("; ")}.` };
 
 		const reason = data.reason?.trim() || null;
-		const created = await prisma.inventoryReturn.create({
-			data: { employeeId: actor.id, reason, items: { create: data.lines.map((l) => ({ inventoryId: l.inventoryId, quantity: l.quantity })) } },
-			include: { items: { include: { inventory: { select: { itemName: true, ...UNIT_SELECT } } } } },
-		});
+		const created = await prisma.$transaction(async (tx) => {
+			// Lock the items and check the quantities against their CURRENT unit (an item switched to a whole-number unit
+			// a moment ago must not get a part-quantity return; the unit change waits for this transaction otherwise)
+			await assertQuantitiesFitUnits(tx, data.lines);
+			return tx.inventoryReturn.create({
+				data: { employeeId: actor.id, reason, items: { create: data.lines.map((l) => ({ inventoryId: l.inventoryId, quantity: l.quantity })) } },
+				include: { items: { include: { inventory: { select: { itemName: true, ...UNIT_SELECT } } } } },
+			});
+		}, TX_OPTIONS);
 
 		await logActivity({
 			actorId: actor.id,
@@ -238,6 +257,7 @@ export async function createInventoryReturn(input: CreateReturnInput): Promise<R
 		return { success: true, message: M.created, returnId: created.id };
 	} catch (error) {
 		if (error instanceof z.ZodError) return { success: false, message: firstZodMessage(error) };
+		if (error instanceof ReturnError) return { success: false, message: error.message };
 		console.error("Error creating inventory return:", error);
 		return { success: false, message: M.createFailed };
 	}
@@ -264,18 +284,33 @@ export async function cancelInventoryReturn(returnId: number): Promise<ReturnRes
 
 // ───────────────────────────── Warehouse ─────────────────────────────
 
-/** All returns (any technician), newest first. Approvers only. */
+const RETURN_LIST_INCLUDE = {
+	items: { include: { inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } } }, orderBy: { id: "asc" as const } },
+	employee: { select: { id: true, fullName: true, username: true } },
+	decidedBy: { select: { fullName: true } },
+	recordedBy: { select: { fullName: true } },
+};
+
+/**
+ * Returns (any technician), newest first — never unbounded: the newest `rowCap` returns plus every PENDING one (the
+ * warehouse must always see what is waiting). `total` = returns that exist. Approvers only.
+ */
+export async function getInventoryReturnList(rowCap: number = LIST_PAGE_CAP) {
+	if (!(await requireRole([...APPROVER_ROLES]))) return { rows: [], total: 0 };
+	const cap = Number.isFinite(rowCap) ? Math.min(Math.max(1, Math.floor(rowCap)), MAX_EXPORT_ROWS_XLSX) : LIST_PAGE_CAP;
+	const [newest, pending, total] = await Promise.all([
+		prisma.inventoryReturn.findMany({ include: RETURN_LIST_INCLUDE, orderBy: { createdAt: "desc" }, take: cap }),
+		prisma.inventoryReturn.findMany({ where: { status: "PENDING" }, include: RETURN_LIST_INCLUDE, orderBy: { createdAt: "desc" } }),
+		prisma.inventoryReturn.count(),
+	]);
+	const byId = new Map([...newest, ...pending].map((r) => [r.id, r]));
+	const rows = [...byId.values()].sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime() || y.id - x.id);
+	return { rows, total };
+}
+
+/** The returns the warehouse pages show, newest first (see getInventoryReturnList). Approvers only. */
 export async function getAllInventoryReturns() {
-	if (!(await requireRole([...APPROVER_ROLES]))) return [];
-	return prisma.inventoryReturn.findMany({
-		include: {
-			items: { include: { inventory: { select: { itemName: true, itemCode: true, ...UNIT_SELECT } } }, orderBy: { id: "asc" } },
-			employee: { select: { id: true, fullName: true, username: true } },
-			decidedBy: { select: { fullName: true } },
-			recordedBy: { select: { fullName: true } },
-		},
-		orderBy: { createdAt: "desc" },
-	});
+	return (await getInventoryReturnList()).rows;
 }
 
 /** Technicians that hold stock and what they hold (for recording a return at the counter). Approvers only. */
@@ -430,6 +465,7 @@ export async function recordDirectInventoryReturn(input: DirectReturnInput): Pro
 		const reason = data.reason?.trim() || null;
 
 		const ret = await prisma.$transaction(async (tx) => {
+			await assertQuantitiesFitUnits(tx, data.lines);
 			const created = await tx.inventoryReturn.create({
 				data: {
 					employeeId: technician.id,

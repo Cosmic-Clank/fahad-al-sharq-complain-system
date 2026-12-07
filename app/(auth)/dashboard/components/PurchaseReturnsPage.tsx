@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 import { formatQty } from "@/lib/inventory-units";
 import { currentMonthDubai, daysInMonth, todayYmdDubai } from "@/lib/hr-dates";
 import { inventoryBasePath } from "@/lib/inventory-paths";
-import { getPurchaseReturns, type PurchaseReturnFilters } from "./purchase-return-actions";
+import { getPurchaseReturns, getPurchaseReturnsSummary, type PurchaseReturnFilters } from "./purchase-return-actions";
+import ListCapNotice from "./ListCapNotice";
 import { VoidPurchaseReturnButton } from "./PurchaseReturnButtons";
 import InventoryExportButtons from "./InventoryExportButtons";
 
@@ -29,17 +30,15 @@ function previousMonth(month: string): string {
 export default async function PurchaseReturnsPage({ filters, role }: { filters: PurchaseReturnFilters; role: "admin" | "inventory_manager" }) {
 	const isAdmin = role === "admin";
 	const base = inventoryBasePath(role);
-	const returns = await getPurchaseReturns(filters);
-	const live = returns.filter((r) => !r.voided);
+	// The list is the newest rows only (capped); the counts and totals are database aggregates over the whole range
+	const [returns, summary] = await Promise.all([getPurchaseReturns(filters), getPurchaseReturnsSummary(filters)]);
 	const today = todayYmdDubai();
 	const thisMonth = monthRange(currentMonthDubai());
 	const lastMonth = monthRange(previousMonth(currentMonthDubai()));
 	const rangeLabel = filters.from || filters.to ? `${filters.from || "…"} to ${filters.to || "…"}` : "All time";
 
-	const total = live.reduce((s, r) => s + Math.round(r.total * 100), 0) / 100;
-	const net = live.reduce((s, r) => s + Math.round(r.net * 100), 0) / 100;
-	const vat = live.reduce((s, r) => s + Math.round(r.vat * 100), 0) / 100;
-	const hasVat = live.some((r) => r.vatItems > 0);
+	const { total, net, vat } = summary;
+	const hasVat = summary.vatItems > 0;
 
 	return (
 		<div className='p-4 space-y-4'>
@@ -98,9 +97,9 @@ export default async function PurchaseReturnsPage({ filters, role }: { filters: 
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Returns · {rangeLabel}</p>
 					<p className='text-2xl font-bold' data-testid='returns-count'>
-						{live.length}
+						{summary.liveCount}
 					</p>
-					{returns.length !== live.length && <p className='text-xs text-gray-500'>+ {returns.length - live.length} voided</p>}
+					{summary.voidedCount > 0 && <p className='text-xs text-gray-500'>+ {summary.voidedCount} voided</p>}
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Credited incl. VAT</p>
@@ -117,6 +116,8 @@ export default async function PurchaseReturnsPage({ filters, role }: { filters: 
 					<p className='text-2xl font-bold'>{hasVat ? `AED ${aed(vat)}` : "—"}</p>
 				</Card>
 			</div>
+
+			<ListCapNotice noun='purchase returns' shown={returns.length} total={summary.rowsTotal} />
 
 			{returns.length === 0 ? (
 				<Card className='p-8 text-center text-gray-500 text-sm'>No purchase returns in this period.</Card>

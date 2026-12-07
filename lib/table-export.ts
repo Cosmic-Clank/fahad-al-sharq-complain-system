@@ -175,14 +175,16 @@ export async function tableToPdfBase64(table: ExportTable, now: Date = new Date(
 
 	// Text safe for Helvetica; remember whether anything could not be drawn
 	let replaced = false;
-	const safe = (s: string): string => {
+	const safe = (raw: string): string => {
+		// Tabs and line breaks are drawable (each run becomes one space), so they must not count as "replaced" text
+		const s = raw.replace(/[\t\r\n]+/g, " ");
 		const out = toWinAnsi(s);
-		if (out === s.replace(/[\t\r\n]/g, " ")) return out;
+		if (out === s) return out;
 		replaced = true;
 		// A run of undrawable characters (an Arabic word) becomes one "?", not one per letter
 		let result = "";
 		let prevWasReplaced = false;
-		for (const ch of s.replace(/[\t\r\n]/g, " ")) {
+		for (const ch of s) {
 			const one = toWinAnsi(ch);
 			const bad = one === "?" && ch !== "?";
 			if (bad) {

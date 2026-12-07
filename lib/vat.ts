@@ -179,3 +179,68 @@ export function restockVatTotals(rows: { cost: number | null; net: number | null
 		withoutVat: { count: plainCount, total: fromFils(plain) },
 	};
 }
+
+// ───────────────────────── report summary (restocks net of returns) ─────────────────────────
+
+/**
+ * Period figures of the Restock Costs report: restocks minus purchase returns, in whole fils.
+ * A return of a delivery that has no VAT breakdown (recorded before VAT was added) is counted apart
+ * (`returnsWithoutVat`), never in the "older restocks without VAT" figure.
+ */
+export interface RestockSummary {
+	/** Net of returns, VAT-inclusive */
+	total: number;
+	/** Rows (restocks and returns) that have a breakdown; net + vat = total, all net of returns */
+	vat: { rows: number; net: number; vat: number; total: number };
+	/** Restocks only: cost recorded but no VAT breakdown */
+	withoutVat: { count: number; total: number };
+	/** Returns only (positive figures): value credited for deliveries that have no VAT breakdown */
+	returnsWithoutVat: { count: number; total: number };
+}
+
+/** `restocks` = totals of the restock rows (positive), `returns` = totals of the return rows (negative values, as the report shows them). */
+export function restockSummary(restocks: RestockVatTotals, returns: RestockVatTotals): RestockSummary {
+	const add = (a: number, b: number) => fromFils(toFils(a) + toFils(b));
+	return {
+		total: add(restocks.total, returns.total),
+		vat: {
+			rows: restocks.vat.rows + returns.vat.rows,
+			net: add(restocks.vat.net, returns.vat.net),
+			vat: add(restocks.vat.vat, returns.vat.vat),
+			total: add(restocks.vat.total, returns.vat.total),
+		},
+		withoutVat: restocks.withoutVat,
+		returnsWithoutVat: { count: returns.withoutVat.count, total: -returns.withoutVat.total || 0 },
+	};
+}
+
+type SummaryRow = { kind?: "RESTOCK" | "RETURN"; cost: number | null; net: number | null; vatAmount: number | null };
+
+/** The same summary worked out from a list of rows (returns are the rows with kind "RETURN", negative values). */
+export function summarizeRestockRows(rows: SummaryRow[]): RestockSummary {
+	return restockSummary(
+		restockVatTotals(rows.filter((r) => r.kind !== "RETURN")),
+		restockVatTotals(rows.filter((r) => r.kind === "RETURN"))
+	);
+}
+
+/** Aggregates the database returns for one group of rows (all in whole fils, positive for both restocks and returns). */
+export interface FilsAggregate {
+	count: number;
+	noCost: number;
+	vatRows: number;
+	vatTotalFils: number;
+	vatVatFils: number;
+	plainRows: number;
+	plainTotalFils: number;
+}
+
+/** Totals in the shape `restockVatTotals` returns, from database aggregates; `sign` -1 for returns. */
+export function totalsFromAggregate(a: FilsAggregate, sign: 1 | -1): RestockVatTotals {
+	const s = (fils: number) => fromFils(sign * fils) || 0; // (|| 0: never -0)
+	return {
+		total: s(a.vatTotalFils + a.plainTotalFils),
+		vat: { rows: a.vatRows, net: s(a.vatTotalFils - a.vatVatFils), vat: s(a.vatVatFils), total: s(a.vatTotalFils) },
+		withoutVat: { count: a.plainRows, total: s(a.plainTotalFils) },
+	};
+}

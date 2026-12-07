@@ -8,6 +8,8 @@ import { QTY_EPSILON, formatQty, WITH_UNIT } from "@/lib/inventory-units";
 import { checkLowStock } from "@/lib/low-stock";
 import type { Prisma } from "@/app/generated/prisma";
 import { z } from "zod";
+import { LIST_PAGE_CAP, MAX_EXPORT_ROWS_XLSX } from "@/lib/inventory-export";
+import { buildRequestEntries } from "@/lib/inventory-request-groups";
 
 const groupIdSchema = z.number().int().positive();
 
@@ -15,22 +17,53 @@ const APPROVER_ROLES = ["ADMIN", "INVENTORY_MANAGER"] as const;
 
 export type ApprovalResult = { success: true; message: string } | { success: false; message: string };
 
-/** All inventory requests (one row per item line; lines of one request share `groupId`), newest first. Approvers only. */
-export async function getAllInventoryRequests() {
-	if (!(await requireRole([...APPROVER_ROLES]))) return [];
+const REQUEST_LINE_INCLUDE = {
+	inventory: WITH_UNIT,
+	employee: { select: { id: true, fullName: true, username: true } },
+	approver: { select: { id: true, fullName: true, username: true } },
+} as const;
+
+/**
+ * The newest inventory request lines (one row per item line; lines of one request share `groupId`), newest first.
+ * Never unbounded: the newest `rowCap` lines, PLUS every pending line (an approver must always see what is waiting),
+ * PLUS the other lines of any multi-item request that was cut in the middle (its status is derived from all its lines).
+ * `total` = requests that exist (a multi-item request counts once), `shown` = requests in `rows`.
+ */
+async function loadRequestLines(rowCap: number): Promise<{ rows: Awaited<ReturnType<typeof findLines>>; total: number; shown: number }> {
+	const [newest, pending, ungrouped, groups] = await Promise.all([
+		findLines({ orderBy: { createdAt: "desc" }, take: rowCap }),
+		findLines({ where: { status: "PENDING" } }),
+		prisma.inventoryRequest.count({ where: { groupId: null } }),
+		prisma.inventoryRequestGroup.count(),
+	]);
+	const byId = new Map([...newest, ...pending].map((r) => [r.id, r]));
+	const groupIds = [...new Set([...byId.values()].map((r) => r.groupId).filter((g): g is number => g !== null))];
+	if (groupIds.length > 0) {
+		const rest = await findLines({ where: { groupId: { in: groupIds }, id: { notIn: [...byId.keys()] } } });
+		for (const r of rest) byId.set(r.id, r);
+	}
+	const rows = [...byId.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id);
+	return { rows, total: ungrouped + groups, shown: buildRequestEntries(rows).length };
+}
+
+function findLines(args: { where?: Prisma.InventoryRequestWhereInput; orderBy?: Prisma.InventoryRequestOrderByWithRelationInput; take?: number }) {
+	return prisma.inventoryRequest.findMany({ ...args, include: REQUEST_LINE_INCLUDE, orderBy: args.orderBy ?? { createdAt: "desc" } });
+}
+
+/** The request lines the approver pages show (see loadRequestLines: newest, all pending, whole requests) with how many requests there are. Approvers only. */
+export async function getInventoryRequestList(rowCap: number = LIST_PAGE_CAP): Promise<{ rows: Awaited<ReturnType<typeof findLines>>; total: number; shown: number }> {
+	if (!(await requireRole([...APPROVER_ROLES]))) return { rows: [], total: 0, shown: 0 };
 	try {
-		return await prisma.inventoryRequest.findMany({
-			include: {
-				inventory: WITH_UNIT,
-				employee: { select: { id: true, fullName: true, username: true } },
-				approver: { select: { id: true, fullName: true, username: true } },
-			},
-			orderBy: { createdAt: "desc" },
-		});
+		return await loadRequestLines(Number.isFinite(rowCap) ? Math.min(Math.max(1, Math.floor(rowCap)), MAX_EXPORT_ROWS_XLSX) : LIST_PAGE_CAP);
 	} catch (error) {
 		console.error("Error fetching inventory requests:", error);
 		throw new Error("Failed to fetch inventory requests");
 	}
+}
+
+/** Request lines for the approver pages, newest first (see getInventoryRequestList; the row type other components use). Approvers only. */
+export async function getAllInventoryRequests() {
+	return (await getInventoryRequestList()).rows;
 }
 
 function revalidateRequests() {

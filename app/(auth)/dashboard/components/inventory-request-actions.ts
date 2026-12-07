@@ -3,6 +3,7 @@
 import { z } from "zod";
 import prismaClient from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { lockInventoryItems } from "@/lib/inventory-lock";
 import { isValidQtyForUnit, QTY_EPSILON, unitLabel, UNIT_SELECT, WITH_UNIT, flattenUnit, QTY_WHOLE_MESSAGE } from "@/lib/inventory-units";
 import { logActivity } from "@/lib/activity-log";
 import { STOCK_VALUE } from "@/lib/inventory-request-building";
@@ -10,6 +11,9 @@ import { getActor, requireRole } from "@/lib/authz";
 import { notify } from "@/lib/notifications";
 import { inventoryRequestsPathForRole } from "@/lib/notification-types";
 import { requestBatchSchema, type RequestBatchInput } from "@/lib/inventory-request-schema";
+
+/** A rule broken inside the transaction: rolls it back, its message is shown to the user. */
+class BatchError extends Error {}
 
 /**
  * Create an inventory request with one or more item lines for the same building / flat.
@@ -66,6 +70,15 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 		};
 
 		const created = await prismaClient.$transaction(async (tx) => {
+			// Lock the items and re-check the quantities against their CURRENT unit: an item switched to a whole-number
+			// unit a moment ago must not get a part-quantity request (the unit change waits for this transaction otherwise)
+			await lockInventoryItems(tx, lines.map((l) => l.itemId));
+			const fresh = new Map((await tx.inventory.findMany({ where: { id: { in: lines.map((l) => l.itemId) } }, ...WITH_UNIT })).map((i) => [i.id, i]));
+			for (const line of lines) {
+				const current = fresh.get(line.itemId);
+				if (!current) throw new BatchError("Item not found");
+				if (!isValidQtyForUnit(line.quantity, current)) throw new BatchError(QTY_WHOLE_MESSAGE);
+			}
 			const group = lines.length > 1 ? await tx.inventoryRequestGroup.create({ data: { employeeId: empId }, select: { id: true } }) : null;
 			const rows = await tx.inventoryRequest.createManyAndReturn({
 				data: lines.map((line) => ({ ...shared, inventoryId: line.itemId, quantity: line.quantity, groupId: group?.id ?? null })),
@@ -116,6 +129,7 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 			return { success: false, message: first ? first.message : "Please check the form and try again." };
 		}
 
+		if (error instanceof BatchError) return { success: false, message: error.message };
 		console.error("Error creating inventory request:", error);
 		return {
 			success: false,

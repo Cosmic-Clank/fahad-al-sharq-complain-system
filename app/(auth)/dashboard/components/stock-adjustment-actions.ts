@@ -6,6 +6,7 @@ import prismaClient from "@/lib/prisma";
 import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 import { checkLowStock } from "@/lib/low-stock";
+import { lockInventoryItems } from "@/lib/inventory-lock";
 import { formatQty, isValidQtyForUnit, QTY_EPSILON , UNIT_SELECT } from "@/lib/inventory-units";
 import { ADJUSTMENT_MESSAGES, adjustStockInputSchema, type AdjustStockInput } from "@/lib/stock-adjustment";
 
@@ -31,6 +32,8 @@ export async function adjustInventoryStock(input: AdjustStockInput): Promise<Adj
 		const counted = Number(data.countedQuantity.toFixed(3));
 
 		const outcome = await prismaClient.$transaction(async (tx) => {
+			// Lock the item so a unit change at the same moment can't slip between the unit check and the write
+			await lockInventoryItems(tx, [data.itemId]);
 			const item = await tx.inventory.findUnique({ where: { id: data.itemId }, select: { itemName: true, ...UNIT_SELECT, quantity: true } });
 			if (!item) return { kind: "missing" as const };
 			if (!isValidQtyForUnit(counted, item)) return { kind: "fraction" as const };

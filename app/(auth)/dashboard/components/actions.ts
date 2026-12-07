@@ -9,6 +9,7 @@ import path from "path";
 import supabaseAdminClient from "@/lib/supabaseAdmin";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
+import { lockInventoryItems } from "@/lib/inventory-lock";
 import { flattenUnit, isValidQtyForUnit, QTY_EPSILON, QTY_WHOLE_MESSAGE, UNIT_SELECT } from "@/lib/inventory-units";
 import { logActivity } from "@/lib/activity-log";
 import { requireRole } from "@/lib/authz";
@@ -503,6 +504,10 @@ export async function addComplaintInventoryUsage(complaintId: number, _employeeI
 		// Decrement only while enough remains, in the same transaction as the usage row
 		// (a separate check + write lets two quick submits drive stock negative)
 		const logged = await prismaClient.$transaction(async (tx) => {
+			// Item locked and its unit re-read here: a unit change to whole numbers at the same moment must not be overtaken
+			await lockInventoryItems(tx, [inventoryId]);
+			const fresh = await tx.inventory.findUnique({ where: { id: inventoryId }, select: UNIT_SELECT });
+			if (!fresh || !isValidQtyForUnit(quantityUsed, fresh)) return "fraction" as const;
 			const taken = await tx.employeeInventory.updateMany({
 				where: { employeeId, inventoryId, quantity: { gte: quantityUsed - QTY_EPSILON } },
 				data: { quantity: { decrement: quantityUsed } },
@@ -513,6 +518,7 @@ export async function addComplaintInventoryUsage(complaintId: number, _employeeI
 			});
 			return true;
 		});
+		if (logged === "fraction") return { success: false, message: QTY_WHOLE_MESSAGE };
 		if (!logged) return insufficient;
 
 		await logActivity({

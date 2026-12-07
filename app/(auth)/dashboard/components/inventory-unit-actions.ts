@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 import { builtInClash, customUnitSchema, MAX_CUSTOM_UNITS, UNIT_MESSAGES as MSG, type CustomUnitInput, type CustomUnitRow } from "@/lib/inventory-unit-admin";
 import { hasFractionalQuantities } from "@/lib/inventory-unit-safety";
+import { lockItemsOfCustomUnit } from "@/lib/inventory-lock";
 
 type Result = { success: boolean; message: string };
 
@@ -45,6 +46,15 @@ async function nameOrLabelTaken(name: string, shortLabel: string, exceptId?: num
 
 const clashMessage = (clash: "name" | "label") => (clash === "name" ? MSG.nameTaken : MSG.labelTaken);
 
+/**
+ * The database refused a duplicate (two admins adding the same unit at once get past the check-then-insert):
+ * look again to say whether it is the name or the short label that is taken. Falls back to the name message.
+ */
+async function messageForViolation(name: string, shortLabel: string, exceptId?: number): Promise<string> {
+	const clash = await nameOrLabelTaken(name, shortLabel, exceptId).catch(() => null);
+	return clashMessage(clash ?? "name");
+}
+
 export async function createCustomUnit(input: CustomUnitInput): Promise<Result & { id?: number }> {
 	const actor = await requireInventoryAccess();
 	if (!actor) return { success: false, message: MSG.notAuthorized };
@@ -71,7 +81,7 @@ export async function createCustomUnit(input: CustomUnitInput): Promise<Result &
 		revalidateUnits();
 		return { success: true, message: "Unit added.", id: created.id };
 	} catch (error) {
-		if (isUniqueViolation(error)) return { success: false, message: MSG.nameTaken };
+		if (isUniqueViolation(error)) return { success: false, message: await messageForViolation(data.name, data.shortLabel) };
 		console.error("Error creating unit:", error);
 		return { success: false, message: MSG.saveFailed };
 	}
@@ -95,6 +105,9 @@ export async function updateCustomUnit(id: number, input: CustomUnitInput): Prom
 		// Turning decimals off: nothing live may be a part quantity, checked in the same transaction as the change
 		const turnsDecimalsOff = before.allowsDecimals && !data.allowsDecimals;
 		const saved = await prismaClient.$transaction(async (tx) => {
+			// Lock the items that use this unit first, so a write that validated its quantity against the "decimals on" unit
+			// has committed (and is seen by the check) or waits for this change and is validated against the new rule
+			if (turnsDecimalsOff) await lockItemsOfCustomUnit(tx, id);
 			if (turnsDecimalsOff && (await hasFractionalQuantities(tx, { customUnitId: id }))) return "fractional" as const;
 			await tx.inventoryUnit.update({
 				where: { id },
@@ -123,7 +136,7 @@ export async function updateCustomUnit(id: number, input: CustomUnitInput): Prom
 		revalidateUnits();
 		return { success: true, message: "Unit updated." };
 	} catch (error) {
-		if (isUniqueViolation(error)) return { success: false, message: MSG.nameTaken };
+		if (isUniqueViolation(error)) return { success: false, message: await messageForViolation(data.name, data.shortLabel, id) };
 		console.error("Error updating unit:", error);
 		return { success: false, message: MSG.saveFailed };
 	}

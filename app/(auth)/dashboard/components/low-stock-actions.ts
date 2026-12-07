@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import prismaClient from "@/lib/prisma";
 import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
+import { lockInventoryItems } from "@/lib/inventory-lock";
 import { formatQty, isValidQtyForUnit, QTY_EPSILON, type UnitRef, UNIT_SELECT, flattenUnit } from "@/lib/inventory-units";
 import { INVENTORY_ITEM_MESSAGES, minQuantityField } from "@/lib/inventory-item-schema";
 import { checkLowStock, isLowStock, openOrderQuantities, suggestedReorderQty, type OpenOrderRef } from "@/lib/low-stock";
@@ -111,14 +112,21 @@ export async function setMinimumStock(itemId: number, value: number | null): Pro
 	const minQuantity = parsed.data ?? null;
 
 	try {
-		const item = await prismaClient.inventory.findUnique({ where: { id: itemId }, select: { itemName: true, ...UNIT_SELECT, minQuantity: true } });
-		if (!item) return { success: false, message: LOW_STOCK_MESSAGES.itemNotFound };
-		if (minQuantity !== null && !isValidQtyForUnit(minQuantity, item)) {
-			return { success: false, message: INVENTORY_ITEM_MESSAGES.minQuantityWhole };
-		}
-		const unchanged = minQuantity === null ? item.minQuantity === null : item.minQuantity !== null && Math.abs(item.minQuantity - minQuantity) <= QTY_EPSILON;
+		// The item row is locked and its unit read inside the transaction: a unit change at the same moment
+		// (item edit / "decimals off") either happens first, so the new unit is validated, or waits for this save
+		const saved = await prismaClient.$transaction(async (tx) => {
+			await lockInventoryItems(tx, [itemId]);
+			const found = await tx.inventory.findUnique({ where: { id: itemId }, select: { itemName: true, ...UNIT_SELECT, minQuantity: true } });
+			if (!found) return { kind: "missing" as const };
+			if (minQuantity !== null && !isValidQtyForUnit(minQuantity, found)) return { kind: "fraction" as const };
+			const same = minQuantity === null ? found.minQuantity === null : found.minQuantity !== null && Math.abs(found.minQuantity - minQuantity) <= QTY_EPSILON;
+			if (!same) await tx.inventory.update({ where: { id: itemId }, data: { minQuantity } });
+			return { kind: "ok" as const, item: found, unchanged: same };
+		});
+		if (saved.kind === "missing") return { success: false, message: LOW_STOCK_MESSAGES.itemNotFound };
+		if (saved.kind === "fraction") return { success: false, message: INVENTORY_ITEM_MESSAGES.minQuantityWhole };
+		const { item, unchanged } = saved;
 		if (!unchanged) {
-			await prismaClient.inventory.update({ where: { id: itemId }, data: { minQuantity } });
 			await logActivity({
 				actorId: actor.id,
 				action: "INVENTORY_MIN_STOCK",

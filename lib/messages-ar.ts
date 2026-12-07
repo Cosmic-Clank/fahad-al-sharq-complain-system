@@ -178,6 +178,8 @@ const MESSAGES_AR: Record<string, string> = {
 	"Minimum stock level must be a whole number for this unit": "يجب أن يكون الحد الأدنى للمخزون عدداً صحيحاً لهذه الوحدة",
 	"This item has part quantities (decimals) in stock, with technicians, in pending requests or returns, or on open orders. It can't be switched to a unit that doesn't allow decimals.": "لهذا الصنف كميات كسرية (بالأرقام العشرية) في المخزون أو لدى الفنيين أو في طلبات أو مرتجعات معلّقة أو في أوامر شراء مفتوحة، لذلك لا يمكن تحويله إلى وحدة لا تسمح بالكسور.",
 	"That unit no longer exists.": "هذه الوحدة لم تعد موجودة.",
+	"An item's unit of measure was changed while you were saving. Reload the page and try again.": "تم تغيير وحدة قياس أحد الأصناف أثناء الحفظ. أعد تحميل الصفحة وحاول مرة أخرى.",
+	"This item is in a return from a technician that is still waiting. Confirm or reject that return first, then delete the item.": "هذا الصنف موجود في مرتجع من فني ما زال بانتظار القرار. أكّد المرتجع أو ارفضه أولاً ثم احذف الصنف.",
 	"That unit has been deactivated. Pick another unit.": "تم إيقاف هذه الوحدة. اختر وحدة أخرى.",
 	"Unit name is required": "اسم الوحدة مطلوب",
 	"Short label is required": "الاختصار مطلوب",

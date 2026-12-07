@@ -76,6 +76,7 @@ export const PO_MESSAGES = {
 	itemMissing: "One of the items no longer exists. Please reload the page.",
 	quantityInvalid: "Each quantity must be more than 0.",
 	quantityWhole: "Quantity must be a whole number for this unit.",
+	unitChanged: "An item's unit of measure was changed while you were saving. Reload the page and try again.",
 	priceInvalid: "Each price must be 0 AED or more.",
 	priceTooHigh: "That price looks too high. Please check it.",
 	dateInvalid: "Invalid date.",

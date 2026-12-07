@@ -40,9 +40,12 @@ export function addDaysYmd(ymd: string, days: number): string {
 	return d.toISOString().slice(0, 10);
 }
 
-function isRealYmd(s: string | null | undefined): s is string {
+/** A real calendar day in "YYYY-MM-DD" shape ("2026-02-30" and "2026-13-99" are not). */
+export function isRealYmd(s: string | null | undefined): s is string {
 	if (!s || !YMD.test(s)) return false;
-	return new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+	const d = new Date(`${s}T00:00:00Z`);
+	// (an invalid Date has no ISO string: toISOString() would throw)
+	return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
 /** "2026-12-06" -> "06/12/2026" (day first, as used in the UAE). */

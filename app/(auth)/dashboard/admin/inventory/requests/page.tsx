@@ -1,6 +1,7 @@
 import React from "react";
 import { auth } from "@/auth";
-import { getAllInventoryRequests } from "../../../components/inventory-request-approval-actions";
+import { getInventoryRequestList } from "../../../components/inventory-request-approval-actions";
+import ListCapNotice from "../../../components/ListCapNotice";
 import { RequestFilterClient } from "../../../components/RequestFilterClient";
 import { Package } from "lucide-react";
 import { withRole } from "@/lib/page-guard";
@@ -13,7 +14,9 @@ async function page() {
 		return <div>Error: Could not get user information</div>;
 	}
 
-	const allRequests = await getAllInventoryRequests();
+	// The newest requests plus every pending one (capped, never unbounded)
+	const list = await getInventoryRequestList();
+	const allRequests = list.rows;
 
 	return (
 		<div className='p-4 space-y-4'>
@@ -24,6 +27,8 @@ async function page() {
 				</div>
 				<p className='text-gray-600'>Review and approve employee inventory requests</p>
 			</div>
+
+			<ListCapNotice noun='requests' shown={list.shown} total={list.total} hint='Every pending request is always listed. Older approved or rejected ones are not shown.' />
 
 			<RequestFilterClient
 				allRequests={allRequests}

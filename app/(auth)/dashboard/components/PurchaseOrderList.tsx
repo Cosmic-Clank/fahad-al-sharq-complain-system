@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { PO_FILTERS, PO_STATUS_LABELS, PO_STATUS_STYLES, type PoFilter } from "@/lib/purchase-orders";
 import { getPurchaseOrderList } from "./purchase-order-actions";
+import ListCapNotice from "./ListCapNotice";
 import prismaClient from "@/lib/prisma";
 import InventoryExportButtons from "./InventoryExportButtons";
 
@@ -100,6 +101,8 @@ export default async function PurchaseOrderList({ filter, supplierId, role }: { 
 					<InventoryExportButtons request={{ kind: "purchase-orders", status: filter, supplier: supplierId }} />
 				</div>
 			</div>
+
+			<ListCapNotice noun='orders' shown={list.rows.length} total={list.matching} hint='Use the status or supplier filter to find the others, or download the list as Excel.' />
 
 			<Card className='p-0 overflow-hidden'>
 				<div className='overflow-x-auto'>

@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import type { Unit } from "@/app/generated/prisma";
+import type { Prisma, Unit } from "@/app/generated/prisma";
 import prismaClient from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
@@ -12,6 +12,7 @@ import { todayYmdDubai } from "@/lib/hr-dates";
 import { isValidQtyForUnit, QTY_EPSILON, unitLabel, type UnitRef, UNIT_SELECT, CUSTOM_UNIT_SELECT, unitRef, flattenUnit } from "@/lib/inventory-units";
 import { BILL_MESSAGES } from "@/lib/inventory-bill-rules";
 import { checkLowStock } from "@/lib/low-stock";
+import { lockInventoryItems } from "@/lib/inventory-lock";
 import { removeBill, signedBillUrls, uploadBill } from "@/lib/inventory-bills";
 import { WAREHOUSE_EDIT_MESSAGES } from "@/lib/warehouse-edit";
 import {
@@ -89,7 +90,10 @@ export interface PoListRow {
 }
 
 export interface PoList {
+	/** The newest orders matching the filter, at most the row cap */
 	rows: PoListRow[];
+	/** How many orders match the filter (more than `rows.length` when the list was cut) */
+	matching: number;
 	counts: { draft: number; open: number; overdue: number };
 	/** What is still to be delivered on open orders, at the agreed prices */
 	valueOnOrder: number;
@@ -103,21 +107,27 @@ function lineTotals(items: { quantity: number; unitPrice: number | null }[]) {
 	};
 }
 
-export async function getPurchaseOrderList(filter: PoFilter = "all", supplierId?: number): Promise<PoList> {
-	const empty: PoList = { rows: [], counts: { draft: 0, open: 0, overdue: 0 }, valueOnOrder: 0 };
+/** Orders the list page loads at most (it says so when there are more) */
+const PO_PAGE_CAP = 500;
+
+export async function getPurchaseOrderList(filter: PoFilter = "all", supplierId?: number, rowCap: number = PO_PAGE_CAP): Promise<PoList> {
+	const empty: PoList = { rows: [], matching: 0, counts: { draft: 0, open: 0, overdue: 0 }, valueOnOrder: 0 };
 	if (!(await requireInventoryAccess())) return empty;
+	const cap = Number.isFinite(rowCap) ? Math.min(Math.max(1, Math.floor(rowCap)), 20000) : PO_PAGE_CAP;
 
 	const statuses = PO_FILTER_STATUSES[filter] ?? null;
 	const supplierFilter = supplierId && Number.isInteger(supplierId) && supplierId > 0 ? { supplierId } : {};
 	const today = todayYmdDubai();
 
-	const [orders, statusCounts, openOrders] = await Promise.all([
+	const where = { ...supplierFilter, ...(statuses ? { status: { in: statuses } } : {}) };
+	const [orders, matching, statusCounts, openOrders] = await Promise.all([
 		prismaClient.purchaseOrder.findMany({
-			where: { ...supplierFilter, ...(statuses ? { status: { in: statuses } } : {}) },
+			where,
 			orderBy: { id: "desc" },
-			take: 500,
+			take: cap,
 			include: { supplier: { select: { name: true } }, items: { select: { quantity: true, unitPrice: true, quantityReceived: true } } },
 		}),
+		prismaClient.purchaseOrder.count({ where }),
 		prismaClient.purchaseOrder.groupBy({ by: ["status"], where: supplierFilter, _count: { _all: true } }),
 		prismaClient.purchaseOrder.findMany({
 			where: { ...supplierFilter, status: { in: OPEN_PO_STATUSES } },
@@ -128,6 +138,7 @@ export async function getPurchaseOrderList(filter: PoFilter = "all", supplierId?
 	const countOf = (s: PurchaseOrderStatus) => statusCounts.find((c) => c.status === s)?._count._all ?? 0;
 
 	return {
+		matching,
 		rows: orders.map((o) => ({
 			id: o.id,
 			number: poNumber(o.id),
@@ -444,6 +455,23 @@ async function prepareOrder(input: PoInput): Promise<{ error: string } | { data:
 	return { data, lines };
 }
 
+/**
+ * Inside the transaction that saves order lines: locks the items, re-reads their unit and refuses a line whose unit
+ * snapshot is stale (the item's unit was changed after `prepareOrder` read it) or whose quantity the unit doesn't allow.
+ * A unit change at the same moment waits for this transaction, or has already happened and is seen here.
+ */
+async function lockAndCheckLines(tx: Prisma.TransactionClient, lines: { inventoryId: number; quantity: number; unit: Unit; customUnitId: number | null }[]) {
+	const ids = lines.map((l) => l.inventoryId);
+	await lockInventoryItems(tx, ids);
+	const fresh = new Map((await tx.inventory.findMany({ where: { id: { in: ids } }, select: { id: true, ...UNIT_SELECT, customUnitId: true } })).map((i) => [i.id, i]));
+	for (const l of lines) {
+		const item = fresh.get(l.inventoryId);
+		if (!item) throw new PoError(PO_MESSAGES.itemMissing);
+		if (item.unit !== l.unit || item.customUnitId !== l.customUnitId) throw new PoError(PO_MESSAGES.unitChanged);
+		if (!isValidQtyForUnit(l.quantity, item)) throw new PoError(PO_MESSAGES.quantityWhole);
+	}
+}
+
 export async function createPurchaseOrder(input: PoInput): Promise<Result & { id?: number }> {
 	const actor = await requireInventoryAccess();
 	if (!actor) return { success: false, message: PO_MESSAGES.notAuthorized };
@@ -457,15 +485,18 @@ export async function createPurchaseOrder(input: PoInput): Promise<Result & { id
 		if (!supplier) return { success: false, message: PO_MESSAGES.supplierRequired };
 		if (!supplier.isActive) return { success: false, message: PO_MESSAGES.supplierInactive };
 
-		const po = await prismaClient.purchaseOrder.create({
-			data: {
-				supplierId: data.supplierId,
-				expectedDate: data.expectedDate,
-				notes: data.notes,
-				createdByName: actor.name,
-				items: { create: lines },
-			},
-			select: { id: true },
+		const po = await prismaClient.$transaction(async (tx) => {
+			await lockAndCheckLines(tx, lines);
+			return tx.purchaseOrder.create({
+				data: {
+					supplierId: data.supplierId,
+					expectedDate: data.expectedDate,
+					notes: data.notes,
+					createdByName: actor.name,
+					items: { create: lines },
+				},
+				select: { id: true },
+			});
 		});
 
 		await logActivity({
@@ -478,6 +509,7 @@ export async function createPurchaseOrder(input: PoInput): Promise<Result & { id
 		revalidatePurchaseOrders();
 		return { success: true, message: PO_MESSAGES.created, id: po.id };
 	} catch (error) {
+		if (error instanceof PoError) return { success: false, message: error.message };
 		console.error("Error creating purchase order:", error);
 		return { success: false, message: PO_MESSAGES.failed };
 	}
@@ -519,6 +551,7 @@ export async function updatePurchaseOrder(id: number, input: PoInput): Promise<R
 			if (locked.count === 0) throw new PoError(PO_MESSAGES.cannotEdit);
 			const delivered = await tx.purchaseOrderItem.count({ where: { purchaseOrderId: id, quantityReceived: { gt: 0 } } });
 			if (delivered > 0) throw new PoError(PO_MESSAGES.cannotEdit);
+			await lockAndCheckLines(tx, lines);
 			await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: id } });
 			await tx.purchaseOrderItem.createMany({ data: lines.map((l) => ({ ...l, purchaseOrderId: id })) });
 		});
@@ -564,6 +597,7 @@ async function updateAfterDelivery(
 					data: { supplierId: data.supplierId, expectedDate: data.expectedDate, notes: data.notes },
 				});
 				if (locked.count === 0) throw new PoError(PO_MESSAGES.cannotEdit);
+				await lockAndCheckLines(tx, lines);
 				const po = await tx.purchaseOrder.findUniqueOrThrow({ where: { id }, select: { status: true } });
 				const frozen = po.status === "CLOSED" || po.status === "CANCELLED";
 				const items = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: id }, orderBy: { id: "asc" } });
@@ -815,15 +849,23 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 
 				const items = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: id }, include: { customUnit: { select: CUSTOM_UNIT_SELECT } } });
 				const byId = new Map(items.map((i) => [i.id, i]));
+				// The quantity must fit the item's unit AS IT IS NOW (the line's unit is only a snapshot from when the order was made:
+				// an item switched from Meter to Piece with an open 10 m line must not take 2.5 into stock). Lock the items first so a
+				// unit change at the same moment either happens before this check or waits for the delivery.
+				const itemIds = pricedLines.map((l) => byId.get(l.lineId)?.inventoryId).filter((v): v is number => typeof v === "number");
+				await lockInventoryItems(tx, itemIds);
+				const currentUnits = new Map((await tx.inventory.findMany({ where: { id: { in: itemIds } }, select: { id: true, ...UNIT_SELECT } })).map((i) => [i.id, i]));
 				const received: { itemName: string; unit: UnitRef; quantity: number; cost: number; vatRate: number; vatAmount: number; inventoryId: number }[] = [];
 
 				for (const l of pricedLines) {
 					const item = byId.get(l.lineId);
 					if (!item) throw new PoError(PO_MESSAGES.notFound);
 					if (item.inventoryId === null) throw new PoError(PO_MESSAGES.lineItemDeleted);
-					if (!isValidQtyForUnit(l.quantity, item)) throw new PoError(PO_MESSAGES.quantityWhole);
+					const current = currentUnits.get(item.inventoryId);
+					if (!current) throw new PoError(PO_MESSAGES.lineItemDeleted);
+					if (!isValidQtyForUnit(l.quantity, current)) throw new PoError(PO_MESSAGES.quantityWhole);
 					if (l.quantity > item.quantity - item.quantityReceived + QTY_EPSILON) throw new PoError(PO_MESSAGES.tooMuchReceived);
-					received.push({ itemName: item.itemName, unit: unitRef(item), quantity: l.quantity, cost: l.vat.gross, vatRate: l.vat.rate, vatAmount: l.vat.vat, inventoryId: item.inventoryId });
+					received.push({ itemName: item.itemName, unit: unitRef(current), quantity: l.quantity, cost: l.vat.gross, vatRate: l.vat.rate, vatAmount: l.vat.vat, inventoryId: item.inventoryId });
 				}
 
 				for (const l of lines) {

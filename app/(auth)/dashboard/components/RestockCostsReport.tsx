@@ -6,6 +6,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ExternalLink, Receipt } from "lucide-react";
 import DownloadPdfButton from "@/app/(auth)/dashboard/admin/hr/components/DownloadPdfButton";
 import { exportRestockCostsXlsx, getRestockCostReport, getVoidedRestocks, type RestockCostFilters, type RestockCostRow } from "./restock-cost-actions";
+import { cleanRestockFilters } from "@/lib/restock-filters";
+import ListCapNotice from "./ListCapNotice";
 import RestockEditButtons from "./RestockEditButtons";
 import InventoryExportButtons from "./InventoryExportButtons";
 import { formatQty } from "@/lib/inventory-units";
@@ -28,8 +30,11 @@ function previousMonth(month: string): string {
  * Shared server component: every restock with what it cost and a link to its bill,
  * with the total material cost. Rendered by the admin and inventory_manager routes.
  */
-export default async function RestockCostsReport({ filters, role }: { filters: RestockCostFilters; role: "admin" | "inventory_manager" }) {
+export default async function RestockCostsReport({ filters: rawFilters, role }: { filters: RestockCostFilters; role: "admin" | "inventory_manager" }) {
 	const isAdmin = role === "admin";
+	// A date that isn't a real day (a hand-typed ?from=2026-02-30) or an empty box is left out, with a note below
+	const clean = cleanRestockFilters(rawFilters);
+	const filters: RestockCostFilters = { from: clean.from, to: clean.to };
 	const [report, voided] = await Promise.all([getRestockCostReport(filters), isAdmin ? getVoidedRestocks(filters) : Promise.resolve([] as RestockCostRow[])]);
 	const base = `${inventoryBasePath(role)}/restock-costs`;
 	const thisMonth = monthRange(currentMonthDubai());
@@ -82,7 +87,7 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 						</Link>
 					</div>
 					<div className='ml-auto flex flex-wrap gap-2'>
-						<InventoryExportButtons pdfOnly request={{ kind: "restock-costs", from: filters.from, to: filters.to }} />
+						<InventoryExportButtons pdfOnly request={{ kind: "restock-costs", from: filters.from || undefined, to: filters.to || undefined }} />
 						<DownloadPdfButton getPdf={exportRestockCostsXlsx.bind(null, filters)} label='Download Excel' />
 					</div>
 				</form>
@@ -119,10 +124,24 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 				</Card>
 			</div>
 
+			{clean.ignored.length > 0 && (
+				<p className='rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900' data-testid='bad-date-note'>
+					{clean.ignored.join(" and ")} {clean.ignored.length === 1 ? "is not a real date" : "are not real dates"}, so {clean.ignored.length === 1 ? "it was" : "they were"} ignored. Pick the dates again above.
+				</p>
+			)}
+
+			<ListCapNotice noun='restocks and returns' shown={report.rowsShown} total={report.rowsTotal} hint='The totals above cover all of them. Narrow the dates to list the others, or use Download Excel (up to 20,000 rows).' />
+
 			{report.withoutVat.count > 0 && (
 				<p className='rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900' data-testid='no-vat-note'>
 					{report.withoutVat.count} older restock{report.withoutVat.count === 1 ? "" : "s"} (AED {aed(report.withoutVat.total)}) {report.withoutVat.count === 1 ? "was" : "were"} recorded before VAT was added, so only their VAT-inclusive total is known. They are in the
 					total but not in Net or VAT (shown as &ldquo;—&rdquo;). Net + VAT = AED {aed(report.vat.total)} for the {report.vat.rows} row{report.vat.rows === 1 ? "" : "s"} that have a VAT breakdown.
+				</p>
+			)}
+
+			{report.returnsWithoutVat.count > 0 && (
+				<p className='rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900' data-testid='no-vat-returns-note'>
+					{report.returnsWithoutVat.count} return{report.returnsWithoutVat.count === 1 ? "" : "s"} to suppliers (AED {aed(report.returnsWithoutVat.total)}) {report.returnsWithoutVat.count === 1 ? "is" : "are"} of older deliveries that have no VAT breakdown either. {report.returnsWithoutVat.count === 1 ? "It is" : "They are"} deducted from the total only.
 				</p>
 			)}
 
@@ -152,11 +171,11 @@ export default async function RestockCostsReport({ filters, role }: { filters: R
 													{m.restocks}
 													{m.returns > 0 && <span className='text-orange-700'> / {m.returns}</span>}
 												</TableCell>
-											<TableCell className='text-right'>{m.net > 0 || m.vat > 0 ? aed(m.net) : <span className='text-gray-400'>—</span>}</TableCell>
-											<TableCell className='text-right'>{m.net > 0 || m.vat > 0 ? aed(m.vat) : <span className='text-gray-400'>—</span>}</TableCell>
+											<TableCell className='text-right'>{m.vatRows > 0 ? aed(m.net) : <span className='text-gray-400'>—</span>}</TableCell>
+											<TableCell className='text-right'>{m.vatRows > 0 ? aed(m.vat) : <span className='text-gray-400'>—</span>}</TableCell>
 											<TableCell className='text-right font-medium'>
 												{aed(m.cost)}
-												{m.withoutVatCost > 0 && <span className='block text-xs font-normal text-gray-500'>incl. {aed(m.withoutVatCost)} with no VAT breakdown</span>}
+												{m.withoutVatCost !== 0 && <span className='block text-xs font-normal text-gray-500'>incl. {aed(m.withoutVatCost)} with no VAT breakdown</span>}
 											</TableCell>
 										</TableRow>
 									))}

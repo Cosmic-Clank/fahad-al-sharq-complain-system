@@ -3,7 +3,7 @@
 import ExcelJS from "exceljs";
 import { daysInMonth, monthLabel } from "./hr-dates";
 import { unitLabel , type UnitRef } from "./inventory-units";
-import { restockVatTotals } from "./vat";
+import { summarizeRestockRows, type RestockSummary } from "./vat";
 import type { SalarySummary } from "./hr-salary-summary";
 
 const FILL = {
@@ -259,7 +259,15 @@ export interface RestockCostXlsxRow {
 	returnNumber?: string;
 }
 
-export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel: string): ExcelJS.Workbook {
+/** Figures for the whole period when `rows` is only the newest part of it (the export is capped): the totals come from the database. */
+export interface RestockWorkbookTotals {
+	summary: RestockSummary;
+	returns: { count: number; total: number };
+	/** Rows matching the period (restocks + returns) */
+	rowsTotal: number;
+}
+
+export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel: string, totals?: RestockWorkbookTotals): ExcelJS.Workbook {
 	const wb = new ExcelJS.Workbook();
 	wb.creator = "Fahad Al Sharq AC Systems LLC";
 	const ws = wb.addWorksheet("Restock Costs", { views: [{ state: "frozen", ySplit: 4 }] });
@@ -318,11 +326,13 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 		} else wsRow.getCell(15).value = "Restock";
 	}
 
-	// Totals of the filtered period (exact, in fils). Net and VAT only add up the restocks that have a breakdown.
-	const t = restockVatTotals(rows);
+	// Totals of the filtered period (exact, in fils). Net and VAT only add up the rows that have a breakdown.
+	// They cover ALL rows of the period (from the database when the list is capped), not just the rows above.
+	const returnRows = rows.filter((x) => x.kind === "RETURN");
+	const t = totals?.summary ?? summarizeRestockRows(rows);
+	const returned = totals?.returns ?? { count: returnRows.length, total: -summarizeRestockRows(returnRows).total };
 	const totalRow = ws.getRow(r + 1);
-	const returned = rows.filter((x) => x.kind === "RETURN");
-	totalRow.getCell(5).value = returned.length > 0 ? "Total (net of returns):" : "Total:";
+	totalRow.getCell(5).value = returned.count > 0 ? "Total (net of returns):" : "Total:";
 	totalRow.getCell(5).font = { bold: true };
 	if (t.vat.rows > 0) {
 		money(totalRow.getCell(6), t.vat.net);
@@ -330,17 +340,24 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 	}
 	money(totalRow.getCell(9), t.total);
 	for (const c of [6, 8, 9]) totalRow.getCell(c).font = { bold: true };
-	if (t.withoutVat.count > 0) {
-		const note = ws.getRow(r + 2);
-		note.getCell(5).value = `Net and VAT cover ${t.vat.rows} row(s) with a VAT breakdown (total ${t.vat.total.toFixed(2)} AED). ${t.withoutVat.count} older restock(s), ${t.withoutVat.total.toFixed(2)} AED, were recorded before VAT was added: only their VAT-inclusive total is known, so they are in the Total only.`;
-		note.getCell(5).font = { italic: true, size: 9, color: { argb: "FF6B7280" } };
-	}
 
-	if (returned.length > 0) {
-		const rt = restockVatTotals(returned);
-		const note = ws.getRow(r + (t.withoutVat.count > 0 ? 3 : 2));
-		note.getCell(5).value = `Includes ${returned.length} purchase return(s) (goods sent back to the supplier), shown as negative rows: ${(-rt.total).toFixed(2)} AED incl. VAT deducted from the purchases.`;
+	let noteAt = r + 2;
+	const addNote = (text: string) => {
+		const note = ws.getRow(noteAt++);
+		note.getCell(5).value = text;
 		note.getCell(5).font = { italic: true, size: 9, color: { argb: "FF6B7280" } };
+	};
+	if (totals && totals.rowsTotal > rows.length) {
+		addNote(`Only the newest ${rows.length} of ${totals.rowsTotal} rows are listed above. The totals cover all ${totals.rowsTotal} rows of this period. Narrow the dates to list the others.`);
+	}
+	if (t.withoutVat.count > 0) {
+		addNote(`Net and VAT cover ${t.vat.rows} row(s) with a VAT breakdown (total ${t.vat.total.toFixed(2)} AED). ${t.withoutVat.count} older restock(s), ${t.withoutVat.total.toFixed(2)} AED, were recorded before VAT was added: only their VAT-inclusive total is known, so they are in the Total only.`);
+	}
+	if (t.returnsWithoutVat.count > 0) {
+		addNote(`${t.returnsWithoutVat.count} purchase return(s) of such older deliveries (${t.returnsWithoutVat.total.toFixed(2)} AED) have no VAT breakdown either: they are deducted from the Total only.`);
+	}
+	if (returned.count > 0) {
+		addNote(`Includes ${returned.count} purchase return(s) (goods sent back to the supplier), shown as negative rows: ${returned.total.toFixed(2)} AED incl. VAT deducted from the purchases.`);
 	}
 
 	[18, 30, 14, 10, 7, 14, 8, 12, 16, 18, 7, 40, 24, 16, 24].forEach((w, i) => (ws.getColumn(i + 1).width = w));

@@ -8,12 +8,14 @@ import prismaClient from "@/lib/prisma";
 import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 import { checkLowStock } from "@/lib/low-stock";
+import { lockInventoryItems } from "@/lib/inventory-lock";
 import { removeBill, signedBillUrls, uploadBill } from "@/lib/inventory-bills";
 import { CUSTOM_UNIT_SELECT, formatQty, isValidQtyForUnit, QTY_EPSILON, UNIT_SELECT, unitLabel, unitRef, type CustomUnitData, type UnitRef } from "@/lib/inventory-units";
 import { DELIVERY_EDITABLE_STATUSES, poNumber } from "@/lib/purchase-orders";
 import { allocateReturn, purchaseReturnNumber, PURCHASE_RETURN_MESSAGES as M, returnDateField, returnLinesSchema, returnReasonField, returnState, voidReturnReasonField } from "@/lib/purchase-returns";
 import { dubaiDayOf, moveToDubaiDay } from "@/lib/warehouse-edit";
 import { restockVatTotals } from "@/lib/vat";
+import { MAX_EXPORT_ROWS_XLSX } from "@/lib/inventory-export";
 
 type Result = { success: boolean; message: string };
 
@@ -21,6 +23,8 @@ type Result = { success: boolean; message: string };
 class ReturnError extends Error {}
 
 const TX_OPTIONS = { maxWait: 5000, timeout: 15000 };
+/** Purchase returns a page loads at most (it says so when there are more) */
+const PURCHASE_RETURNS_PAGE_CAP = 1000;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const DUBAI_OFFSET_MS = 4 * 60 * 60 * 1000;
 
@@ -153,13 +157,60 @@ export interface PurchaseReturnFilters {
 	to?: string;
 }
 
-/** Purchase returns whose return date is in the range (voided ones included, marked), newest first. */
-export async function getPurchaseReturns(filters: PurchaseReturnFilters): Promise<PurchaseReturnView[]> {
-	if (!(await requireInventoryAccess())) return [];
+function returnRangeWhere(filters: PurchaseReturnFilters) {
 	const from = filters.from && YMD.test(filters.from) ? filters.from : undefined;
 	const to = filters.to && YMD.test(filters.to) ? filters.to : undefined;
-	const rows = await loadReturnRows({ ...(from || to ? { returnDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}) }, 1000);
+	return from || to ? { returnDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {};
+}
+
+/**
+ * The newest purchase returns whose return date is in the range (voided ones included, marked), newest first,
+ * at most `rowCap` (the page shows 1,000; exports pass their own limit). Counts and totals of the whole range
+ * come from `getPurchaseReturnsSummary`, never from this (possibly cut) list.
+ */
+export async function getPurchaseReturns(filters: PurchaseReturnFilters, rowCap = PURCHASE_RETURNS_PAGE_CAP): Promise<PurchaseReturnView[]> {
+	if (!(await requireInventoryAccess())) return [];
+	const cap = Number.isFinite(rowCap) ? Math.min(Math.max(1, Math.floor(rowCap)), MAX_EXPORT_ROWS_XLSX) : PURCHASE_RETURNS_PAGE_CAP;
+	const rows = await loadReturnRows(returnRangeWhere(filters), cap);
 	return toViews(rows);
+}
+
+export interface PurchaseReturnsSummary {
+	/** Returns in the range: live ones, voided ones (not counted in the figures) and both together */
+	liveCount: number;
+	voidedCount: number;
+	rowsTotal: number;
+	/** VAT-inclusive value credited by the live returns */
+	total: number;
+	/** Net / VAT over the lines that have a VAT breakdown */
+	net: number;
+	vat: number;
+	vatItems: number;
+}
+
+/** Counts and totals of ALL purchase returns in the range (database aggregates, not the page's capped list). */
+export async function getPurchaseReturnsSummary(filters: PurchaseReturnFilters): Promise<PurchaseReturnsSummary> {
+	const empty = { liveCount: 0, voidedCount: 0, rowsTotal: 0, total: 0, net: 0, vat: 0, vatItems: 0 };
+	if (!(await requireInventoryAccess())) return empty;
+	const range = returnRangeWhere(filters);
+	const live = { ...range, voidedAt: null };
+	const [liveCount, voidedCount, all, withVat] = await Promise.all([
+		prismaClient.purchaseReturn.count({ where: live }),
+		prismaClient.purchaseReturn.count({ where: { ...range, voidedAt: { not: null } } }),
+		prismaClient.purchaseReturnItem.aggregate({ where: { purchaseReturn: live }, _sum: { cost: true } }),
+		prismaClient.purchaseReturnItem.aggregate({ where: { purchaseReturn: live, vatAmount: { not: null } }, _sum: { cost: true, vatAmount: true }, _count: { _all: true } }),
+	]);
+	const vatFils = Math.round((withVat._sum.vatAmount ?? 0) * 100);
+	const vatCostFils = Math.round((withVat._sum.cost ?? 0) * 100);
+	return {
+		liveCount,
+		voidedCount,
+		rowsTotal: liveCount + voidedCount,
+		total: Math.round((all._sum.cost ?? 0) * 100) / 100,
+		net: (vatCostFils - vatFils) / 100,
+		vat: vatFils / 100,
+		vatItems: withVat._count._all,
+	};
 }
 
 /** What the PO page needs: the returns made on this order, and the delivery lines that can still go back (grouped by delivery). */
@@ -268,6 +319,8 @@ export async function createPurchaseReturn(formData: FormData): Promise<Result> 
 			if (locked.count === 0) throw new ReturnError(M.notReturnable);
 
 			const poItems = await tx.purchaseOrderItem.findMany({ where: { purchaseOrderId: poId }, select: { id: true, inventoryId: true, quantityReceived: true, quantityReturned: true } });
+			// Lock the items before their unit is read below: a unit change at the same moment waits for this return (or came first and is seen)
+			await lockInventoryItems(tx, poItems.map((i) => i.inventoryId).filter((v): v is number => v !== null));
 			const ids = lines.map((l) => l.transactionId);
 			const rows = await tx.inventoryTransaction.findMany({
 				where: { id: { in: ids }, purchaseOrderId: poId, transactionType: "ADD", voidedAt: null },

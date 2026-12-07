@@ -146,6 +146,15 @@ page 2) only when the caller is an ADMIN, from a separate query, and only for a 
   Earnings + Excel, delete-complaint log, inventory request cards/lists/exports, transaction → request link, Usage by Building (grouped and
   filtered by key; a bare name in an old `?building=` link still works) + its Excel/PDF. Renaming a building (`renameBuilding`) therefore
   shows the new name on every linked record; the rename dialog warns with a count when the building still has rows stored only by name.
+- **Linking old rows: `scripts/backfill-building-links.ts`** (`pnpm exec tsx scripts/backfill-building-links.ts`, loads `.env`, uses
+  `DIRECT_URL`). Dry run by default; `--apply` links rows with `buildingId IS NULL` and a non-empty name — per distinct name: exactly one
+  building with that exact name, else exactly one equal ignoring case/extra spaces; several = ambiguous, none = unmatched, both left alone
+  and listed on the console. `--apply` is refused while ambiguous/unmatched rows exist unless `--allow-partial`; `--only-name "<text>"`
+  (repeatable) narrows it. It writes ONLY `buildingId`, with raw SQL (Prisma's `updateMany` would bump `Complaint.updatedAt`), in batches
+  of 500 each in a transaction, guarded by `buildingId IS NULL AND buildingName = <text>`, and saves the `[rowId, buildingId]` pairs to
+  `scripts/backfill-output/` (gitignored) after each batch; `--undo <file> [--apply]` nulls exactly those (skipping rows relinked since).
+  `--verify` is read-only. Idempotent: re-run it after each deploy of a version that changes how buildings are written.
+  Legacy inventory requests with `buildingName` null (building only in `reason`) are never touched.
 
 **Units of measure** (`lib/inventory-units.ts` = client-safe helpers, `lib/inventory-units-server.ts` = DB lookups,
 `lib/inventory-unit-admin.ts` = Zod rules + messages for the Units page, `lib/inventory-unit-safety.ts`; actions in

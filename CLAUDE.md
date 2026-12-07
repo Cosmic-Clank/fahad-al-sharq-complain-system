@@ -43,6 +43,7 @@ pnpm exec tsc --noEmit -p .   # Type-check
 pnpm exec prisma generate      # Regenerate Prisma client (also runs on postinstall)
 pnpm exec prisma migrate status
 pnpm exec prisma migrate deploy   # Apply committed migrations
+pnpm exec tsx scripts/backfill-building-links.ts  # Link old complaints/requests to buildings: dry run; --apply writes (see ARCHITECTURE)
 ```
 
 > **The only database is production.** There is no dev/staging DB.

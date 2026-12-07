@@ -14,14 +14,28 @@ _Last updated: 2026-12-07_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261207050000_add_private_charge_vat`.
-- **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 40
+  `20261207070000_add_building_links`.
+- **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 37
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
 - **Tests:** none. Changes are verified by hand in the browser and with
   throwaway scripts; record what was checked in the commit message.
 
 ## Recently shipped (newest first)
+
+- 2026-12-07 — **Complaints and inventory requests linked to their building by id** (branch `claude/building-link-c5610d`; follows the
+  building rename). Migration `20261207070000_add_building_links` (nullable `buildingId` + index + FK `ON DELETE RESTRICT` on `Complaint`
+  and `InventoryRequest`; applied to production, no row changed). New complaints (public forms post the id; a form opened before the
+  deploy still posts the name, resolved to the one active building with it) and new requests store the id plus the name as a text
+  snapshot. Every screen, filter, report and export shows the building's **current** name and filters by id (see ARCHITECTURE →
+  Buildings); a row not linked yet falls back to the old exact-name match, so nothing that matched before stops matching (checked on real
+  data: all 99 report building choices, previews, emirate/building filters and Usage by Building give the same results as before).
+  **Old rows are NOT linked yet:** `scripts/backfill-building-links.ts` was dry-run on production (2026-12-07): complaints 15,384 rows —
+  5,783 match a building exactly (21 names), 0 by spelling, **9,493 match none (78 names; latest filed 2026-09-21)**, 108 have no building;
+  inventory requests 37 — 34 exact, **1 ambiguous** (two buildings share its name, one inactive), 2 stock. Not applied, waiting for the
+  decisions below. Until old rows are linked, a rename splits them from the building (the rename dialog warns with a count).
+  Checked with tsc, lint, build, 81 checks against the real actions on temporary rows, 23 checks of the backfill script (apply, refusal,
+  idempotency, undo, only `buildingId` changes), the real private form in the browser. **Not checked:** signed-in dashboard pages in a browser.
 
 - 2026-12-07 — **Edit a building's name** (Buildings page → "Edit" per row; client request). `renameBuilding` (ADMIN, Zod, unique among buildings
   case-/space-insensitively, `BUILDING_RENAME` activity "old → new", revalidates the forms). There is no owner field on buildings, so only the name is editable.
@@ -302,6 +316,11 @@ _Last updated: 2026-12-07_
 
 ## Known issues / tech debt
 
+- Old complaints/requests are not linked to their building yet (see Next up); while they aren't, they rely on the exact-name fallback and a
+  rename splits them. 9,493 complaints carry a building name that matches no building (removed from the list before buildings were
+  deactivated instead, a few spelling variants and test entries); they are listed and reported under their own text.
+- `createBuilding` doesn't refuse a duplicate name (`renameBuilding` does); one duplicate pair exists (one of them inactive).
+
 - Lint errors above (`any` casts on the session user — `lib/authz` is the typed
   replacement).
 - `ComplaintsTable` hard-codes `createdAt >= 2026-01-01`; older complaints never
@@ -322,6 +341,15 @@ _Last updated: 2026-12-07_
 - "ppv" on airline tickets was never explained; tickets use generic value/notes.
 
 ## Next up
+
+- **Buildings link — decisions for the user, then:** (1) whether to link the 5,783 exact-match complaints + 34 requests now
+  (`pnpm exec tsx scripts/backfill-building-links.ts --apply --allow-partial`), (2) what to do with the 78 unmatched names (e.g. re-create the
+  removed buildings as inactive buildings with their old names and emirate, then re-run; map the few spelling variants; or leave them as text),
+  (3) which building the 1 ambiguous request belongs to. Avoid renaming buildings until (1) is done.
+- **Right after deploying `claude/building-link-c5610d`:** the live site keeps writing text-only rows until then, so run
+  `pnpm exec tsx scripts/backfill-building-links.ts` (dry run), then with `--apply` (`--allow-partial` while unmatched names remain) and
+  keep the file it saves in `scripts/backfill-output/`. Safe to repeat; the code copes with unlinked rows meanwhile (exact-name fallback).
+- Phase 3 (stop reading the text column; it is kept as a snapshot, never dropped) only once no row with a name is left unlinked.
 
 - Client to confirm how a *replacement* after a supplier return should work: today the PO stays Received (the supplier owes nothing more), so a replacement is a new PO or a restock.
 - Client fills in minimum levels (Low Stock → Set minimums).

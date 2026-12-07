@@ -49,3 +49,5 @@ next-env.d.ts
 /public/uploads
 
 nul
+# scripts/backfill-building-links.ts --apply output (row ids, for --undo; local only)
+/scripts/backfill-output/

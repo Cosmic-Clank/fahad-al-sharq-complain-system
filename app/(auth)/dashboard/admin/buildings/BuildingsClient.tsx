@@ -16,7 +16,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-type Building = { id: string; buildingName: string; emirate: string; isActive: boolean };
+/** unlinkedRecords = older complaints / inventory requests stored only with this name, not linked to the building yet */
+type Building = { id: string; buildingName: string; emirate: string; isActive: boolean; unlinkedRecords: number };
 
 // Emirates list
 const EMIRATE_OPTIONS = ["Ajman", "Sharjah", "Dubai"];
@@ -256,10 +257,15 @@ function EditNameButton({ building }: { building: Building }) {
 			<DialogContent className='sm:max-w-md'>
 				<DialogHeader>
 					<DialogTitle>Edit building name</DialogTitle>
-					<DialogDescription>
-						Complaints and inventory requests already filed keep the name the building had at the time. New ones use the new name.
-					</DialogDescription>
+					<DialogDescription>Complaints and inventory requests of this building show its current name, so they will show the new name.</DialogDescription>
 				</DialogHeader>
+				{building.unlinkedRecords > 0 && (
+					<p className='text-sm rounded-md border border-amber-300 bg-amber-50 text-amber-900 p-2'>
+						{building.unlinkedRecords} older record{building.unlinkedRecords === 1 ? " is" : "s are"} stored only with the name &quot;{building.buildingName}&quot; and not linked
+						to this building yet. {building.unlinkedRecords === 1 ? "It" : "They"} would keep the old name and be listed apart from this building. Ask for them to be linked
+						before renaming.
+					</p>
+				)}
 				<div className='grid gap-2'>
 					<Label htmlFor={`rename-${building.id}`}>Building Name</Label>
 					<Input id={`rename-${building.id}`} value={name} onChange={(e) => setName(e.target.value)} />

@@ -40,9 +40,11 @@ export function BuildingsCombobox({ options, value, onChange, placeholder, class
 							{options.map((opt) => (
 								<CommandItem
 									key={opt.value}
+									// value is the building's id: the search matches the name through keywords
 									value={opt.value}
-									onSelect={(currentValue) => {
-										onChange(currentValue === value ? "" : currentValue);
+									keywords={[opt.label]}
+									onSelect={() => {
+										onChange(opt.value === value ? "" : opt.value);
 										setOpen(false);
 									}}>
 									<CheckIcon className={cn("mr-2 h-4 w-4", value === opt.value ? "opacity-100" : "opacity-0")} />

@@ -104,7 +104,12 @@ model Complaint {
   isPrivate       Boolean?
   customerPhone   String
   customerAddress String
+  /// Text copy of the building's name when the complaint was filed ("" = private complaint without a building). A snapshot:
+  /// screens, filters and reports use `building` (its CURRENT name) and fall back to this text only for rows not linked yet
+  /// (filed before the link existed and not matched by scripts/backfill-building-links.ts). See docs/ARCHITECTURE.md.
   buildingName    String
+  /// The building (null = private complaint without one, or an old row not linked yet)
+  buildingId      Int?
   apartmentNumber String // Optional field for apartment number
   description     String
   imagePaths      String[]
@@ -128,6 +133,9 @@ model Complaint {
   workTimes       WorkTimes[]
   assignedTo      User? @relation("AssignedComplaints", fields: [assignedToId], references: [id], onDelete: SetNull)
   inventoryUsages ComplaintInventoryUsage[]
+  building        Buildings? @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+
+  @@index([buildingId])
 }
 
 model ComplaintResponse {
@@ -167,6 +175,9 @@ model Buildings {
   emirate		String @default("dubai")
   /// Deactivated buildings are hidden from new complaints/requests but kept for history
   isActive	Boolean @default(true)
+  /// Records point here by id. Restrict: a building that has records cannot be deleted (deactivate it instead)
+  complaints        Complaint[]
+  inventoryRequests InventoryRequest[]
 }
 
 enum Unit {
@@ -478,7 +489,8 @@ model InventoryRequest {
   status            InventoryRequestStatus    @default(PENDING)
   reason            String?
   notes             String?
-  buildingName      String? // official building the items are for; "" = technician stock; null = older row (building parsed from reason)
+  buildingName      String? // text copy of the building when requested; "" = technician stock; null = older row (building parsed from reason). Snapshot: screens use `building`
+  buildingId        Int? // the building the items are for (null = technician stock, a row from before buildings were recorded, or not linked yet)
   location          String? // flat / room within the building
   technicianName    String? // who the items are for, when requested by the storekeeper
   approvedBy        Int?
@@ -491,6 +503,7 @@ model InventoryRequest {
   inventory         Inventory                 @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
   employee          User                      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   approver          User?                     @relation("ApprovedRequests", fields: [approvedBy], references: [id], onDelete: SetNull)
+  building          Buildings?                @relation(fields: [buildingId], references: [id], onDelete: Restrict)
   /// The stock movement(s) this request caused when it was approved (approvals made after InventoryTransaction.requestId existed)
   movements         InventoryTransaction[]
 
@@ -498,6 +511,7 @@ model InventoryRequest {
   @@index([inventoryId])
   @@index([status])
   @@index([groupId])
+  @@index([buildingId])
 }
 
 // One submission of several items for the same building/flat. The per-item InventoryRequest rows

@@ -24,8 +24,8 @@ export async function createBuilding(formData: FormData) {
 }
 
 /**
- * Buildings are deactivated, never deleted: complaints, requests and reports refer to them by
- * name. An inactive building no longer appears on the complaint forms or the inventory
+ * Buildings are deactivated, never deleted: complaints and inventory requests point to them by id
+ * (the foreign key refuses a delete). An inactive building no longer appears on the complaint forms or the inventory
  * request form, but stays in history, filters and reports. It can be reactivated any time.
  */
 export async function setBuildingActive(id: number, isActive: boolean): Promise<{ success: boolean; message: string }> {
@@ -61,9 +61,10 @@ const renameSchema = z.object({
 const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
 /**
- * Rename a building. Complaints and inventory requests store the building's NAME as text, so
- * existing records are deliberately left alone and keep the name they were filed under; only
- * the Buildings row (and everything that reads it: forms, lists) shows the new name.
+ * Rename a building. Complaints and inventory requests point to the building by id and show its
+ * CURRENT name, so they all follow the rename. Their stored text copy (the name when they were
+ * filed) is not rewritten; it is only read for old rows not linked yet (see lib/building-link-server.ts),
+ * which keep showing the old name until scripts/backfill-building-links.ts links them.
  */
 export async function renameBuilding(input: { id: number; buildingName: string }): Promise<{ success: boolean; message: string }> {
 	const admin = await requireRole(["ADMIN"]);

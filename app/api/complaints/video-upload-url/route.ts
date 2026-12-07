@@ -3,13 +3,16 @@ import { z } from "zod";
 import { nanoid } from "nanoid";
 import prismaClient from "@/lib/prisma";
 import supabaseAdminClient from "@/lib/supabaseAdmin";
+import { complaintBuildingWhere, findActiveBuilding, loadBuildingIndex } from "@/lib/building-link-server";
 import { EVIDENCE_MESSAGES, MAX_VIDEO_BYTES, VIDEO_BUCKET, VIDEO_TYPES } from "@/lib/complaint-evidence";
 
 const requestSchema = z.object({
 	contentType: z.string(),
 	size: z.number().int().positive(),
-	// Empty on private complaints without a building; /api/complaints enforces the real rules
-	buildingName: z.string().trim(),
+	// The building's id (current forms) or its name (a form opened before buildings were linked by id).
+	// Both empty on private complaints without a building; /api/complaints enforces the real rules
+	buildingId: z.string().trim().max(20).optional(),
+	buildingName: z.string().trim().max(200).optional(),
 	apartmentNumber: z.string().min(1),
 });
 
@@ -22,7 +25,7 @@ export async function POST(req: NextRequest) {
 	if (!parsed.success) {
 		return NextResponse.json({ message: "Invalid input" }, { status: 400 });
 	}
-	const { contentType, size, buildingName, apartmentNumber } = parsed.data;
+	const { contentType, size, buildingId, buildingName, apartmentNumber } = parsed.data;
 
 	const ext = VIDEO_TYPES[contentType];
 	if (!ext || size > MAX_VIDEO_BYTES) {
@@ -30,16 +33,18 @@ export async function POST(req: NextRequest) {
 	}
 
 	// A building deactivated or renamed after the form was opened
-	if (buildingName && !(await prismaClient.buildings.findFirst({ where: { buildingName, isActive: true }, select: { id: true } }))) {
+	const buildingGiven = Boolean(buildingId || buildingName);
+	const building = buildingGiven ? await findActiveBuilding({ id: buildingId, name: buildingName }) : null;
+	if (buildingGiven && !building) {
 		return NextResponse.json({ message: "This building is no longer available. Please reload the page and choose again." }, { status: 400 });
 	}
 
 	// Same 24h building+apartment duplicate rule as /api/complaints — checked up front so nobody uploads a
 	// large video for nothing (without a building, /api/complaints checks the phone number instead)
 	const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-	const existing = buildingName
+	const existing = building
 		? await prismaClient.complaint.findFirst({
-				where: { buildingName, apartmentNumber, createdAt: { gte: since } },
+				where: { AND: [complaintBuildingWhere({ kind: "id", id: building.id }, await loadBuildingIndex()), { apartmentNumber: apartmentNumber.trim(), createdAt: { gte: since } }] },
 				select: { id: true },
 			})
 		: null;

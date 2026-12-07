@@ -36,6 +36,7 @@ export const TXN_REQUEST_SELECT = {
 	id: true,
 	groupId: true,
 	buildingName: true,
+	building: { select: { buildingName: true } },
 	location: true,
 	technicianName: true,
 	reason: true,
@@ -61,6 +62,8 @@ type RequestRow = {
 	id: number;
 	groupId: number | null;
 	buildingName: string | null;
+	/** The linked building (its current name wins over the stored text) */
+	building?: { buildingName: string } | null;
 	location: string | null;
 	technicianName: string | null;
 	reason: string | null;
@@ -74,7 +77,7 @@ export function toTxnRequestLink(request: RequestRow | null | undefined, stockLa
 	return {
 		id: request.id,
 		groupId: request.groupId,
-		building: request.buildingName === null ? null : request.buildingName === "" ? stockLabel : request.buildingName,
+		building: request.building ? request.building.buildingName : request.buildingName === null ? null : request.buildingName === "" ? stockLabel : request.buildingName,
 		flat: request.location?.trim() || null,
 		technician: request.technicianName?.trim() || request.employee.fullName,
 		reason: request.reason?.trim() || null,

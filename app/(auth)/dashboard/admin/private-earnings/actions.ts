@@ -6,6 +6,7 @@ import { monthLabel } from "@/lib/hr-dates";
 import { chargeFigures, chargeTotals, type ChargeTotals } from "@/lib/private-charge";
 import { buildEarningsWorkbook, workbookToBase64, XLSX_MIME, type EarningsXlsxRow } from "@/lib/xlsx-reports";
 import type { PdfResult } from "@/app/(auth)/dashboard/admin/hr/hrReportActions";
+import { LINKED_BUILDING, linkedBuildingName } from "@/lib/building-link";
 
 const MONTH = /^\d{4}-\d{2}$/;
 const DUBAI_OFFSET_MS = 4 * 60 * 60 * 1000;
@@ -44,6 +45,7 @@ async function loadPrivateJobs(): Promise<EarningsRow[]> {
 			id: true,
 			customerName: true,
 			buildingName: true,
+			building: LINKED_BUILDING,
 			apartmentNumber: true,
 			createdAt: true,
 			chargedAmount: true,
@@ -65,7 +67,7 @@ async function loadPrivateJobs(): Promise<EarningsRow[]> {
 				month: jobDate.slice(0, 7),
 				status,
 				customerName: c.customerName,
-				buildingName: c.buildingName,
+				buildingName: linkedBuildingName(c), // current name; "" = no building
 				apartmentNumber: c.apartmentNumber,
 				// total = chargedAmount (VAT-inclusive); labour / VAT are null for amounts recorded before VAT existed
 				...chargeFigures(c.chargedAmount, c.chargedVatRate, c.chargedVatAmount),

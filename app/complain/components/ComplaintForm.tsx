@@ -31,7 +31,7 @@ const problemCategories = {
 	"Computer Maintenance": ["Desktop computer troubleshooting", "Laptop troubleshooting", "Operating system installation (Windows / macOS / Linux)", "OS formatting & reinstallation", "Software installation & updates", "Virus & malware removal", "Hardware diagnosis", "RAM installation or replacement", "Hard disk / SSD installation or upgrade", "Power supply replacement", "Motherboard diagnosis", "Screen replacement (laptop)", "Keyboard replacement (laptop / desktop)", "Fan & cooling system cleaning", "Overheating issue fixing", "Data backup & recovery", "Network & internet configuration", "Printer installation & troubleshooting", "Driver installation & updates", "General computer preventive maintenance"],
 };
 
-function ComplaintForm({ buildings }: { buildings: string[] }) {
+function ComplaintForm({ buildings }: { buildings: { id: string; name: string }[] }) {
 	const [images, setImages] = React.useState<File[]>([]);
 	const [video, setVideo] = React.useState<File | null>(null);
 	const [videoProgress, setVideoProgress] = React.useState<number | null>(null);
@@ -48,7 +48,7 @@ function ComplaintForm({ buildings }: { buildings: string[] }) {
 			email: "",
 			phoneNumber: "",
 			address: "",
-			buildingName: "",
+			buildingId: "",
 			apartmentNumber: "",
 			convenientTime: "EIGHT_AM_TO_TEN_AM", // Default value for convenient time
 			description: "",
@@ -70,7 +70,7 @@ function ComplaintForm({ buildings }: { buildings: string[] }) {
 		// Same rules as /api/complaints, checked before the (slow) video upload so nobody uploads only to be rejected
 		const problemText = (selectedProblem ? `${selectedProblem}
 ${values.description ?? ""}` : values.description ?? "").trim();
-		if (!values.buildingName) {
+		if (!values.buildingId) {
 			setSubmitError(translateMessage("Please select your building."));
 			return;
 		}
@@ -87,14 +87,14 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 		try {
 			// Upload the video straight to storage first (too large for the API request body)
 			setVideoProgress(0);
-			const videoPath = await uploadComplaintVideo(video, { buildingName: values.buildingName, apartmentNumber: values.apartmentNumber }, setVideoProgress);
+			const videoPath = await uploadComplaintVideo(video, { buildingId: values.buildingId, apartmentNumber: values.apartmentNumber }, setVideoProgress);
 
 			const formData = new FormData();
 			formData.append("fullname", values.fullname);
 			formData.append("email", values.email || ""); // Handle optional email
 			formData.append("phoneNumber", values.phoneNumber);
 			formData.append("address", values.address);
-			formData.append("buildingName", values.buildingName);
+			formData.append("buildingId", values.buildingId);
 			formData.append("apartmentNumber", values.apartmentNumber);
 			formData.append("convenientTime", values.convenientTime);
 
@@ -193,12 +193,12 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 				{/* Building Name */}
 				<FormField
 					control={form.control}
-					name='buildingName' // This name must match the schema and formData key
+					name='buildingId' // This name must match the schema and formData key
 					render={({ field }) => (
 						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>Building Name</FormLabel>
 							<FormControl>
-								<BuildingsCombobox options={buildings.map((b) => ({ value: b, label: b }))} value={field.value} onChange={field.onChange} placeholder='Select Building' />
+								<BuildingsCombobox options={buildings.map((b) => ({ value: b.id, label: b.name }))} value={field.value} onChange={field.onChange} placeholder='Select Building' />
 							</FormControl>
 							<FormMessage />
 						</FormItem>

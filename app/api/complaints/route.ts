@@ -5,6 +5,7 @@ import prismaClient from "@/lib/prisma"; // Your Prisma client singleton
 import path from "path"; // Import Node.js path module
 import { nanoid } from "nanoid"; // For unique file names
 import supabaseAdminClient from "@/lib/supabaseAdmin";
+import { findActiveBuilding, loadBuildingIndex, complaintBuildingWhere } from "@/lib/building-link-server";
 import { EVIDENCE_MESSAGES, IMAGE_BUCKET, IMAGE_TYPES, isEvidenceRequired, MAX_IMAGE_BYTES, MAX_IMAGES, MIN_IMAGES, VIDEO_BUCKET, VIDEO_PATH_PATTERN } from "@/lib/complaint-evidence";
 
 // IMPORTANT: Re-define your Zod schema on the server for validation!
@@ -20,8 +21,10 @@ const serverFormSchema = z.object({
 			message: "Enter a valid UAE mobile (e.g., 0501234567 or +971501234567)",
 		}),
 	address: z.string({ required_error: "Address is required" }).min(5, { message: "Address must be at least 5 characters long" }).max(100, { message: "Address must be at most 100 characters long" }),
-	// May be empty on private complaints only (checked below, once isPrivate is known)
-	buildingName: z.string({ required_error: "Building name is required" }).trim(),
+	// The building's id (current forms) or, from a form opened before buildings were linked by id, its name.
+	// Both may be empty on private complaints only (checked below, once isPrivate is known)
+	buildingId: z.string().trim().max(20).optional(),
+	buildingName: z.string().trim().max(200).optional(),
 	// trimmed so "101" and "101 " count as the same apartment in the 24h duplicate check
 	apartmentNumber: z.string({ required_error: "Apartment Number is required" }).trim().min(1, { message: "Minimum 1 character" }),
 	convenientTime: z.enum(["EIGHT_AM_TO_TEN_AM", "TEN_AM_TO_TWELVE_PM", "TWELVE_PM_TO_TWO_PM", "TWO_PM_TO_FOUR_PM", "FOUR_PM_TO_SIX_PM", "SIX_PM_TO_EIGHT_PM", "EIGHT_PM_TO_TEN_PM", "TEN_PM_TO_TWELVE_AM", "TWELVE_AM_TO_TWO_AM", "TWO_AM_TO_FOUR_AM", "FOUR_AM_TO_SIX_AM", "SIX_AM_TO_EIGHT_AM"], {
@@ -39,7 +42,8 @@ export async function POST(req: NextRequest) {
 		phoneNumber: formData.get("phoneNumber"),
 		address: formData.get("address"),
 		convenientTime: formData.get("convenientTime"), // Ensure this matches your schema
-		buildingName: formData.get("buildingName"),
+		buildingId: formData.get("buildingId") ?? undefined,
+		buildingName: formData.get("buildingName") ?? undefined,
 		apartmentNumber: formData.get("apartmentNumber"), // Ensure this matches your schema
 		branchArea: formData.get("branchArea"),
 		description: formData.get("description"),
@@ -75,16 +79,18 @@ export async function POST(req: NextRequest) {
 		);
 	}
 
-	const { fullname, email, phoneNumber, address, buildingName, apartmentNumber, convenientTime, description } = validatedFields.data;
+	const { fullname, email, phoneNumber, address, apartmentNumber, convenientTime, description } = validatedFields.data;
+	const buildingGiven = Boolean(validatedFields.data.buildingId || validatedFields.data.buildingName);
 
 	// Normal complaints must name a building; private ones may leave it empty
-	if (!buildingName && !isPrivate) {
+	if (!buildingGiven && !isPrivate) {
 		await discardVideo();
 		return NextResponse.json({ errors: { buildingName: ["Building name is required"] }, message: "Building name is required" }, { status: 400 });
 	}
 
-	// A building deactivated or renamed after the form was opened
-	if (buildingName && !(await prismaClient.buildings.findFirst({ where: { buildingName, isActive: true }, select: { id: true } }))) {
+	// The building must be an active one (it may have been deactivated or renamed after the form was opened)
+	const building = buildingGiven ? await findActiveBuilding({ id: validatedFields.data.buildingId, name: validatedFields.data.buildingName }) : null;
+	if (buildingGiven && !building) {
 		await discardVideo();
 		return NextResponse.json({ message: "This building is no longer available. Please reload the page and choose again." }, { status: 400 });
 	}
@@ -93,7 +99,9 @@ export async function POST(req: NextRequest) {
 	// (no building given: same phone number instead, so different customers don't block each other)
 	const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 	const existing = await prismaClient.complaint.findFirst({
-		where: buildingName ? { buildingName, apartmentNumber, createdAt: { gte: since } } : { buildingName: "", customerPhone: phoneNumber, createdAt: { gte: since } },
+		where: building
+			? { AND: [complaintBuildingWhere({ kind: "id", id: building.id }, await loadBuildingIndex()), { apartmentNumber, createdAt: { gte: since } }] }
+			: { buildingId: null, buildingName: "", customerPhone: phoneNumber, createdAt: { gte: since } },
 		select: { id: true },
 	});
 
@@ -101,7 +109,7 @@ export async function POST(req: NextRequest) {
 		await discardVideo();
 		return NextResponse.json(
 			{
-				message: buildingName
+				message: building
 					? "A complaint for this building and apartment was already submitted in the last 24 hours. Please wait before submitting another one."
 					: "A complaint with this phone number was already submitted in the last 24 hours. Please wait before submitting another one.",
 			},
@@ -189,7 +197,9 @@ export async function POST(req: NextRequest) {
 				isPrivate,
 				customerPhone: phoneNumber,
 				customerAddress: address,
-				buildingName: buildingName,
+				// The link, plus the name at filing time as a text snapshot ("" = no building)
+				buildingId: building?.id ?? null,
+				buildingName: building?.buildingName ?? "",
 				apartmentNumber: apartmentNumber,
 				convenientTime: convenientTime,
 				description: description,

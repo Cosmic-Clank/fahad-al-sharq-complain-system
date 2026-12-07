@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 
 // Shared type
 export type Building = {
+	id: number;
 	buildingName: string;
 	emirate: string;
 };
@@ -42,12 +43,12 @@ export async function getEmirates(): Promise<string[]> {
 export async function getBuildingsByEmirate(emirate: string): Promise<Building[]> {
 	const rows = await prisma.buildings.findMany({
 		where: { emirate: { equals: emirate, mode: "insensitive" } },
-		select: { buildingName: true, emirate: true },
+		select: { id: true, buildingName: true, emirate: true },
 		orderBy: { buildingName: "asc" },
 	});
 
 	// normalize capitalization
-	return rows.map((r) => ({ buildingName: r.buildingName, emirate: cap(r.emirate) }));
+	return rows.map((r) => ({ id: r.id, buildingName: r.buildingName, emirate: cap(r.emirate) }));
 }
 
 function cap(s: string) {

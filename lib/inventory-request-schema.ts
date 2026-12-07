@@ -9,7 +9,8 @@ export const requestLineSchema = z.object({
 });
 
 export const requestBatchSchema = z.object({
-	buildingName: z.string().min(1, "Please select a building (or Stock)"),
+	/** The building's id (Buildings.id as text), or STOCK_VALUE for technician stock */
+	buildingId: z.string().min(1, "Please select a building (or Stock)").max(20, "Please select a building (or Stock)"),
 	location: z.string().max(100).optional().or(z.literal("")),
 	technicianName: z.string().max(100).optional().or(z.literal("")),
 	reason: z.string().max(500).optional().or(z.literal("")),

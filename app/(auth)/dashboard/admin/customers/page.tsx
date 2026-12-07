@@ -16,10 +16,21 @@ async function page() {
 		thisMonthCount: number | bigint; // NEW
 	};
 
+	// One row per building + apartment. The building is the complaint's linked building (shown by its CURRENT name); a complaint
+	// not linked yet counts under the building whose current name is exactly its text (only if one building has that name),
+	// else under its own text — the same "effective building" rule as lib/building-link-server.ts.
 	const rawData = await prismaClient.$queryRaw<RawDataRow[]>`
+    WITH unique_names AS (
+      SELECT "buildingName", MIN(id) AS id FROM "Buildings" GROUP BY "buildingName" HAVING COUNT(*) = 1
+    ),
+    c AS (
+      SELECT cm.*, COALESCE(cm."buildingId", un.id) AS "effBuildingId"
+      FROM "Complaint" cm
+      LEFT JOIN unique_names un ON cm."buildingId" IS NULL AND un."buildingName" = cm."buildingName"
+    )
     SELECT
-      "buildingName",
-      "apartmentNumber",
+      MAX(COALESCE(b."buildingName", c."buildingName")) AS "buildingName",
+      c."apartmentNumber",
       COUNT(*) AS "complaintCount",
       MAX("createdAt") AS "latestComplaintAt",
       ARRAY_AGG("customerName"  ORDER BY "createdAt" DESC) AS "customerNames",
@@ -30,8 +41,9 @@ async function page() {
         WHERE "createdAt" + INTERVAL '4 hours' >= date_trunc('month', now() AT TIME ZONE 'Asia/Dubai')
           AND "createdAt" + INTERVAL '4 hours' <  (date_trunc('month', now() AT TIME ZONE 'Asia/Dubai') + INTERVAL '1 month')
       ) AS "thisMonthCount"  -- NEW
-    FROM "Complaint"
-    GROUP BY "buildingName", "apartmentNumber"
+    FROM c
+    LEFT JOIN "Buildings" b ON b.id = c."effBuildingId"
+    GROUP BY c."effBuildingId", CASE WHEN c."effBuildingId" IS NULL THEN c."buildingName" END, c."apartmentNumber"
     ORDER BY "latestComplaintAt" DESC;
   `;
 

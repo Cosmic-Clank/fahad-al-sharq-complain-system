@@ -35,7 +35,8 @@ interface InventoryItem {
 interface RequestInventoryFormProps {
 	employeeId: number;
 	/** Official building names for the Building dropdown. */
-	buildings: string[];
+	/** Active buildings: the form shows the name and sends the id */
+	buildings: { id: string; name: string }[];
 }
 
 const emptyLine = { inventoryId: "", quantity: 1 };
@@ -52,7 +53,7 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 	const form = useForm<RequestFormInput, unknown, RequestFormValues>({
 		resolver: zodResolver(requestBatchSchema),
 		defaultValues: {
-			buildingName: "",
+			buildingId: "",
 			location: "",
 			technicianName: "",
 			reason: "",
@@ -144,7 +145,7 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 		);
 	}
 
-	const buildingOptions = [...buildings.map((name) => ({ value: name, label: name })), { value: STOCK_VALUE, label: STOCK_LABEL }];
+	const buildingOptions = [...buildings.map((b) => ({ value: b.id, label: b.name })), { value: STOCK_VALUE, label: STOCK_LABEL }];
 
 	const optionsFor = (index: number) => {
 		// an item can only be on one line: hide the ones chosen on other lines
@@ -173,7 +174,7 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 				{/* Building — drives the Usage by Building report */}
 				<FormField
 					control={form.control}
-					name='buildingName'
+					name='buildingId'
 					render={({ field }) => (
 						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>

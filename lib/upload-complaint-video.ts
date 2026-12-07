@@ -6,7 +6,7 @@ export class VideoUploadError extends Error {}
  * Uploads the complaint video straight to Supabase Storage and returns its
  * stored path. Uses XHR (not fetch) so large uploads can report progress.
  */
-export async function uploadComplaintVideo(file: File, location: { buildingName: string; apartmentNumber: string }, onProgress?: (percent: number) => void): Promise<string> {
+export async function uploadComplaintVideo(file: File, location: { buildingId: string; apartmentNumber: string }, onProgress?: (percent: number) => void): Promise<string> {
 	const contentType = videoContentType(file);
 	if (!contentType) throw new VideoUploadError(EVIDENCE_MESSAGES.invalidVideo);
 

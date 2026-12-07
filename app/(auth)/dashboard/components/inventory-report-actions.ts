@@ -12,14 +12,21 @@ import type { PdfResult } from "@/app/(auth)/dashboard/admin/hr/hrReportActions"
 import { makeBuildingResolver, STOCK_LABEL } from "@/lib/inventory-request-building";
 import { pdfQty, toWinAnsi } from "@/lib/pdf-text";
 import { dubaiDayEnd, dubaiDayStart } from "@/lib/dubai-time";
+import { buildingIdKey, buildingTextKey, parseBuildingKey } from "@/lib/building-link";
+import { effectiveBuildingId, loadBuildingIndex, type BuildingIndex } from "@/lib/building-link-server";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface UsageReportFilters {
 	from?: string; // "YYYY-MM-DD"
 	to?: string;
+	/** A building key from the filter list ("b:<id>", "t:<text>", "stock", "none"); a plain building name (old link) also works */
 	building?: string;
 }
+
+const STOCK_KEY = "stock";
+const NO_BUILDING_KEY = "none";
+const NO_BUILDING_LABEL = "No building";
 
 function requireInventoryAccess() {
 	return requireRole(["ADMIN", "INVENTORY_MANAGER"]);
@@ -27,7 +34,10 @@ function requireInventoryAccess() {
 
 interface UsageEntry {
 	date: Date;
-	building: string; // STOCK_LABEL when not tied to a building
+	/** Which building (see UsageReportFilters.building) — entries are grouped and filtered by this */
+	buildingKey: string;
+	/** Its name to show: the building's CURRENT name, the stored text for rows not linked, STOCK_LABEL when not tied to a building */
+	building: string;
 	location: string | null;
 	quantity: number;
 	inventory: { id: number; itemName: string; itemCode: string | null; category: string | null; unit: UnitRef; unitPrice: number | null };
@@ -52,20 +62,39 @@ function compareBuildings(a: string, b: string): number {
  * storekeeper actually issues materials) plus items logged on complaint jobs.
  * Callers must check access.
  */
-async function loadUsageEntries(filters: UsageReportFilters): Promise<UsageEntry[]> {
+/** Key + name for a building: the linked one (or the one whose current name is exactly the text), else the text itself. */
+function buildingOf(row: { buildingId: number | null; buildingName: string }, index: BuildingIndex): { buildingKey: string; building: string } {
+	const id = effectiveBuildingId(row, index);
+	const linked = id !== null ? index.byId.get(id) : undefined;
+	if (linked) return { buildingKey: buildingIdKey(linked.id), building: linked.buildingName };
+	if (!row.buildingName.trim()) return { buildingKey: NO_BUILDING_KEY, building: NO_BUILDING_LABEL };
+	return { buildingKey: buildingTextKey(row.buildingName), building: row.buildingName };
+}
+
+/** The name to print for the building filter (header line and file name). */
+function filterLabel(value: string, index: BuildingIndex): string {
+	if (value === STOCK_KEY) return STOCK_LABEL;
+	if (value === NO_BUILDING_KEY) return NO_BUILDING_LABEL;
+	const key = parseBuildingKey(value);
+	if (key?.kind === "id") return index.byId.get(key.id)?.buildingName ?? value;
+	if (key?.kind === "text") return key.text;
+	return value;
+}
+
+async function loadUsageEntries(filters: UsageReportFilters, index: BuildingIndex): Promise<UsageEntry[]> {
 	// Dubai calendar days (the server runs in UTC)
 	const from = filters.from && YMD.test(filters.from) ? dubaiDayStart(filters.from) : null;
 	const to = filters.to && YMD.test(filters.to) ? dubaiDayEnd(filters.to) : null;
 	const inRange = (d: Date) => (!from || d >= from) && (!to || d <= to);
 
-	const [usages, requests, buildings] = await Promise.all([
+	const [usages, requests] = await Promise.all([
 		prismaClient.complaintInventoryUsage.findMany({
 			select: {
 				quantityUsed: true,
 				notes: true,
 				createdAt: true,
 				employee: { select: { fullName: true } },
-				complaint: { select: { id: true, buildingName: true, apartmentNumber: true, customerName: true } },
+				complaint: { select: { id: true, buildingId: true, buildingName: true, apartmentNumber: true, customerName: true } },
 				inventory: { select: INVENTORY_SELECT },
 			},
 		}),
@@ -76,6 +105,7 @@ async function loadUsageEntries(filters: UsageReportFilters): Promise<UsageEntry
 				quantity: true,
 				reason: true,
 				notes: true,
+				buildingId: true,
 				buildingName: true,
 				location: true,
 				technicianName: true,
@@ -85,16 +115,15 @@ async function loadUsageEntries(filters: UsageReportFilters): Promise<UsageEntry
 				inventory: { select: INVENTORY_SELECT },
 			},
 		}),
-		prismaClient.buildings.findMany({ select: { buildingName: true } }),
 	]);
 
-	const resolver = makeBuildingResolver(buildings.map((b) => b.buildingName));
+	const resolver = makeBuildingResolver([...index.byId.values()].map((b) => b.buildingName));
 	const entries: UsageEntry[] = [];
 
 	for (const u of usages) {
 		entries.push({
 			date: u.createdAt,
-			building: u.complaint.buildingName,
+			...buildingOf(u.complaint, index),
 			location: u.complaint.apartmentNumber,
 			quantity: u.quantityUsed,
 			inventory: flattenUnit(u.inventory),
@@ -107,13 +136,17 @@ async function loadUsageEntries(filters: UsageReportFilters): Promise<UsageEntry
 	}
 
 	for (const r of requests) {
-		// Requests made after the Building field existed always set it ("" = stock);
-		// older ones (null) only have the storekeeper's free text in `reason`.
-		const hasExplicitBuilding = r.buildingName !== null;
+		// Requests made after the Building field existed always set it (linked building, or "" = stock);
+		// older ones (null, unlinked) only have the storekeeper's free text in `reason`.
+		const hasExplicitBuilding = r.buildingId !== null || r.buildingName !== null;
 		const resolved = hasExplicitBuilding ? { building: r.buildingName || null, location: r.location } : resolver.fromReason(r.reason);
+		const where =
+			r.buildingId === null && !resolved.building
+				? { buildingKey: STOCK_KEY, building: STOCK_LABEL }
+				: buildingOf({ buildingId: r.buildingId, buildingName: resolved.building ?? "" }, index);
 		entries.push({
 			date: r.approvedAt ?? r.createdAt,
-			building: resolved.building ?? STOCK_LABEL,
+			...where,
 			location: resolved.location,
 			quantity: r.quantity,
 			inventory: flattenUnit(r.inventory),
@@ -126,22 +159,23 @@ async function loadUsageEntries(filters: UsageReportFilters): Promise<UsageEntry
 	}
 
 	return entries
-		.filter((e) => inRange(e.date) && (!filters.building || e.building === filters.building))
+		.filter((e) => inRange(e.date) && (!filters.building || e.buildingKey === filters.building || e.building === filters.building))
 		.sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 
 /** Aggregate building usage into per-building, per-item rows. */
 export async function getUsageByBuilding(filters: UsageReportFilters): Promise<UsageXlsxRow[]> {
 	if (!(await requireInventoryAccess())) return [];
-	const entries = await loadUsageEntries(filters);
+	const entries = await loadUsageEntries(filters, await loadBuildingIndex());
 
 	const grouped = new Map<string, UsageXlsxRow>();
 	for (const e of entries) {
-		const key = `${e.building}|${e.inventory.id}`;
+		const key = `${e.buildingKey}|${e.inventory.id}`;
 		let row = grouped.get(key);
 		if (!row) {
 			row = {
 				buildingName: e.building,
+				buildingKey: e.buildingKey,
 				itemName: e.inventory.itemName,
 				itemCode: e.inventory.itemCode,
 				category: e.inventory.category,
@@ -162,11 +196,12 @@ export async function getUsageByBuilding(filters: UsageReportFilters): Promise<U
 	return [...grouped.values()].sort((a, b) => compareBuildings(a.buildingName, b.buildingName) || a.itemName.localeCompare(b.itemName));
 }
 
-/** Distinct buildings that have any recorded usage (stock last). */
-export async function getUsageBuildingNames(): Promise<string[]> {
+/** Distinct buildings that have any recorded usage (stock last), for the filter: value = building key, label = its name. */
+export async function getUsageBuildingOptions(): Promise<{ value: string; label: string }[]> {
 	if (!(await requireInventoryAccess())) return [];
-	const entries = await loadUsageEntries({});
-	return [...new Set(entries.map((e) => e.building))].sort(compareBuildings);
+	const entries = await loadUsageEntries({}, await loadBuildingIndex());
+	const byKey = new Map(entries.map((e) => [e.buildingKey, e.building]));
+	return [...byKey.entries()].map(([value, label]) => ({ value, label })).sort((a, b) => compareBuildings(a.label, b.label));
 }
 
 export async function exportUsageByBuildingXlsx(filters: UsageReportFilters): Promise<PdfResult> {
@@ -175,13 +210,14 @@ export async function exportUsageByBuildingXlsx(filters: UsageReportFilters): Pr
 	}
 
 	const rows = await getUsageByBuilding(filters);
+	const buildingLabel = filters.building ? filterLabel(filters.building, await loadBuildingIndex()) : null;
 	const parts = [
 		filters.from || filters.to ? `${filters.from ?? "…"} to ${filters.to ?? "…"}` : "All time",
-		filters.building ? `Building: ${filters.building}` : "All buildings",
+		buildingLabel ? `Building: ${buildingLabel}` : "All buildings",
 	];
 	const wb = buildUsageWorkbook(rows, parts.join(" · "));
 
-	const suffix = filters.building ? `-${filters.building.replace(/[^a-zA-Z0-9-]/g, "_")}` : "";
+	const suffix = buildingLabel ? `-${buildingLabel.replace(/[^a-zA-Z0-9-]/g, "_")}` : "";
 	return { success: true, fileName: `inventory-usage-by-building${suffix}.xlsx`, base64: await workbookToBase64(wb), mime: XLSX_MIME };
 }
 
@@ -204,15 +240,18 @@ export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Pro
 	const actor = await requireInventoryAccess();
 	if (!actor) return { success: false, message: "Not authorized to export reports." };
 
-	const usages = await loadUsageEntries(filters);
+	const index = await loadBuildingIndex();
+	const usages = await loadUsageEntries(filters, index);
+	const buildingLabel = filters.building ? filterLabel(filters.building, index) : null;
 
-	// Group detail entries per building, and build the per-item summaries
+	// Group detail entries per building (by key: two buildings may share a name), and build the per-item summaries
 	const byBuilding = new Map<string, UsageEntry[]>();
 	for (const u of usages) {
-		if (!byBuilding.has(u.building)) byBuilding.set(u.building, []);
-		byBuilding.get(u.building)!.push(u);
+		if (!byBuilding.has(u.buildingKey)) byBuilding.set(u.buildingKey, []);
+		byBuilding.get(u.buildingKey)!.push(u);
 	}
-	const buildings = [...byBuilding.keys()].sort(compareBuildings);
+	const buildingName = (key: string) => byBuilding.get(key)![0].building;
+	const buildings = [...byBuilding.keys()].sort((a, b) => compareBuildings(buildingName(a), buildingName(b)));
 
 	const doc = await PDFDocument.create();
 	const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -239,7 +278,7 @@ export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Pro
 	y -= 14;
 	const rangeLabel = [
 		filters.from || filters.to ? `Period: ${filters.from ?? "beginning"} to ${filters.to ?? "today"}` : "Period: all time",
-		filters.building ? `Building: ${filters.building}` : "All buildings",
+		buildingLabel ? `Building: ${buildingLabel}` : "All buildings",
 		`Generated: ${todayYmdDubai()}`,
 	].join("  ·  ");
 	text(rangeLabel, MARGIN, 9, { color: subt });
@@ -278,7 +317,7 @@ export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Pro
 		ensure(60);
 		y -= 24;
 		page.drawRectangle({ x: MARGIN, y: y - 6, width: A4W - 2 * MARGIN, height: 22, color: rgb(0.95, 0.96, 0.98), borderColor: line, borderWidth: 0.5 });
-		text(building, MARGIN + 8, 11, { bold: true });
+		text(buildingName(building), MARGIN + 8, 11, { bold: true });
 		const bandRight = `${entries.length} usage entr${entries.length === 1 ? "y" : "ies"}  ·  est. cost AED ${buildingCost.toFixed(2)}`;
 		page.drawText(toWinAnsi(bandRight), { x: A4W - MARGIN - 8 - font.widthOfTextAtSize(bandRight, 9), y, size: 9, font, color: subt });
 		y -= 22;
@@ -327,6 +366,6 @@ export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Pro
 	}
 
 	const bytes = await doc.save();
-	const suffix = filters.building ? `-${filters.building.replace(/[^a-zA-Z0-9-]/g, "_")}` : "";
+	const suffix = buildingLabel ? `-${buildingLabel.replace(/[^a-zA-Z0-9-]/g, "_")}` : "";
 	return { success: true, fileName: `inventory-usage-detailed${suffix}.pdf`, base64: Buffer.from(bytes).toString("base64") };
 }

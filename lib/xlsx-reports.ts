@@ -110,6 +110,8 @@ export function buildAttendanceWorkbook(month: string, employees: AttendanceXlsx
 
 export interface UsageXlsxRow {
 	buildingName: string;
+	/** Which building the row is for ("b:<id>", "t:<text>", "stock", "none"); two buildings may share a name */
+	buildingKey?: string;
 	itemName: string;
 	itemCode: string | null;
 	category: string | null;

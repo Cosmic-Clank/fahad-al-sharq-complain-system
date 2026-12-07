@@ -12,9 +12,9 @@ async function page() {
 		return <div>Error: Could not get user information</div>;
 	}
 
-	const buildings = await prismaClient.buildings.findMany({ where: { isActive: true }, select: { buildingName: true }, orderBy: { buildingName: "asc" } });
+	const buildings = await prismaClient.buildings.findMany({ where: { isActive: true }, select: { id: true, buildingName: true }, orderBy: { buildingName: "asc" } });
 
-	return <RequestInventoryForm employeeId={employeeId} buildings={buildings.map((b) => b.buildingName)} />;
+	return <RequestInventoryForm employeeId={employeeId} buildings={buildings.map((b) => ({ id: String(b.id), name: b.buildingName }))} />;
 }
 
 export default withRole(["EMPLOYEE"], page);

@@ -8,6 +8,8 @@ import { isValidQtyForUnit, QTY_EPSILON, unitLabel, UNIT_SELECT, WITH_UNIT, flat
 import { logActivity } from "@/lib/activity-log";
 import { STOCK_VALUE } from "@/lib/inventory-request-building";
 import { getActor, requireRole } from "@/lib/authz";
+import { findActiveBuilding } from "@/lib/building-link-server";
+import { LINKED_BUILDING, withLinkedBuildingName } from "@/lib/building-link";
 import { notify } from "@/lib/notifications";
 import { inventoryRequestsPathForRole } from "@/lib/notification-types";
 import { requestBatchSchema, type RequestBatchInput } from "@/lib/inventory-request-schema";
@@ -29,13 +31,11 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 		const data = requestBatchSchema.parse(input);
 		const empId = actor.id;
 
-		// Building must be an official one, or the stock option ("" is stored for stock)
-		const isStock = data.buildingName === STOCK_VALUE;
-		if (!isStock) {
-			const building = await prismaClient.buildings.findFirst({ where: { buildingName: data.buildingName, isActive: true }, select: { id: true } });
-			if (!building) {
-				return { success: false, message: "Please select a building (or Stock)" };
-			}
+		// Building must be an active one, or the stock option (no link, "" stored as the text)
+		const isStock = data.buildingId === STOCK_VALUE;
+		const building = isStock ? null : await findActiveBuilding({ id: data.buildingId });
+		if (!isStock && !building) {
+			return { success: false, message: "Please select a building (or Stock)" };
 		}
 
 		const lines = data.lines.map((l) => ({ itemId: Number(l.inventoryId), quantity: l.quantity }));
@@ -64,7 +64,9 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 			employeeId: empId,
 			reason: data.reason || null,
 			notes: data.notes || null,
-			buildingName: isStock ? "" : data.buildingName,
+			// The link, plus the name at request time as a text snapshot ("" = stock)
+			buildingId: building?.id ?? null,
+			buildingName: building?.buildingName ?? "",
 			location: data.location?.trim() || null,
 			technicianName: data.technicianName?.trim() || null,
 		};
@@ -103,7 +105,7 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 		}
 
 		// One notification per submission (not per line); notify() never throws
-		const where = isStock ? "Stock" : [data.buildingName, shared.location].filter(Boolean).join(", ");
+		const where = isStock ? "Stock" : [building?.buildingName, shared.location].filter(Boolean).join(", ");
 		const firstItem = itemById.get(lines[0].itemId)!;
 		await notify({
 			roles: ["ADMIN", "INVENTORY_MANAGER"],
@@ -156,13 +158,15 @@ export async function getEmployeeInventoryRequests(_employeeId?: number) {
 						fullName: true,
 					},
 				},
+				building: LINKED_BUILDING,
 			},
 			orderBy: {
 				createdAt: "desc",
 			},
 		});
 
-		return requests;
+		// The building's current name (the stored text only for rows not linked)
+		return requests.map(withLinkedBuildingName);
 	} catch (error) {
 		console.error("Error fetching employee inventory requests:", error);
 		return [];

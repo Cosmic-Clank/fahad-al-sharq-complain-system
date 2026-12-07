@@ -130,10 +130,11 @@ components/ui/              # shadcn/ui components
 ## Data Models (Key)
 
 - **User** — roles: `ADMIN`, `EMPLOYEE`, `INVENTORY_MANAGER`, `HR_MANAGER`
-- **Complaint** — has `isPrivate` flag; linked to building, assigned employee, responses, work times
+- **Complaint** — has `isPrivate` flag; linked to building (`buildingId`; `buildingName` is only a text snapshot), assigned employee, responses, work times
 - **ComplaintResponse** — employee/admin replies to a complaint
 - **WorkTimes** — tracks when employees work on complaints; stores digital signatures (base64)
-- **Buildings** — list of buildings with emirate
+- **Buildings** — list of buildings with emirate; complaints and inventory requests point to them by `buildingId` (show the CURRENT name
+  with `lib/building-link.ts`, filter with `lib/building-link-server.ts` — never by the stored `buildingName` text alone)
 - **Inventory / InventoryTransaction / InventoryRequest / EmployeeInventory / ComplaintInventoryUsage** — stock, restocks, requests, technicians' own stock, usage per complaint
 - **HR:** EmployeeProfile, AttendanceRecord, EmployeeDocument, AirlineTicket, Penalty, Bonus,
   PassportHandover, LeaveRequest, JointLetter, ActivityLog — see docs/ARCHITECTURE.md

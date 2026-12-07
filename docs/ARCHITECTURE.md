@@ -35,9 +35,11 @@ forms) and `login/actions.ts`.
 - `/complain` (normal) and `/private-complain` (private job, sets `isPrivate=true`)
   post to `app/api/complaints/route.ts` — an API route, not a server action.
 - Validation: Zod, UAE phone regex, inactive buildings refused, one complaint per
-  building+apartment per 24h (429).
+  building+apartment per 24h (429). The forms post `buildingId` (the picker shows names; `BuildingsCombobox` searches the
+  name through cmdk `keywords`); the API also accepts a bare `buildingName` from a form opened before that change (resolved
+  to the one active building with exactly that name, else refused). It stores `buildingId` + the name as a text snapshot.
 - **Private complaints may leave out the building, photos and video** (since
-  2026-11-29). With no building, `buildingName` is stored as `""` (shown as "—"),
+  2026-11-29). With no building, `buildingId` is null and `buildingName` is stored as `""` (shown as "—"),
   and the 24h duplicate check uses the phone number instead. Anything a private
   complaint does attach is validated the same way. `isPrivate` comes from the form
   itself, so anyone posting to the API with `isPrivate=true` gets the relaxed rules.
@@ -104,7 +106,8 @@ page 2) only when the caller is an ADMIN, from a separate query, and only for a 
   insufficient), writes a `REQUEST` transaction (with `requestId` — see "Movement ↔ request link" under Request groups), upserts `EmployeeInventory`
   (the technician's own stock) → technician logs usage per complaint.
 - In practice one storekeeper account makes nearly all requests on behalf of
-  technicians. `buildingName` `""` = technician stock, `null` = legacy row whose
+  technicians. The form posts `buildingId` (or the stock option); the row stores `buildingId` + a text snapshot.
+  Unlinked rows: `buildingName` `""` = technician stock, `null` = legacy row whose
   building was typed into `reason`; `lib/inventory-request-building.ts` maps
   legacy text (aliases) for the **Usage by Building** report
   (`UsageByBuildingReport.tsx` + `inventory-report-actions.ts`).
@@ -128,11 +131,21 @@ page 2) only when the caller is an ADMIN, from a separate query, and only for a 
   restock/return, in whole fils → `totalsFromAggregate` / `restockSummary` in `lib/vat.ts`), never computed from the listed rows: the list
   is capped (page 2,000 rows, PDF 5,000, Excel 20,000; `rowsShown`/`rowsTotal`/`capped`) and says so (`ListCapNotice`, `cappedNotice` in
   `lib/inventory-export.ts`). Dates in the URL go through `cleanRestockFilters` (`lib/restock-filters.ts`): a non-date is dropped with a note.
-- Buildings are deactivated, never deleted (`Buildings.isActive`): hidden from new
-  complaints/requests, still shown in history and reports. **Records refer to a building by its name (text), not by id**
-  (`Complaint.buildingName`, `InventoryRequest.buildingName`). Renaming a building (`renameBuilding`, Buildings page) changes only the
-  `Buildings` row; old complaints/requests keep the old name, so name-based screens (emirate/building filters, Usage by Building) treat old and
-  new names as different buildings. Buildings have no owner field.
+- **Buildings** are deactivated, never deleted (`Buildings.isActive`): hidden from new
+  complaints/requests, still shown in history and reports. Buildings have no owner field.
+  **Records point to their building by id:** `Complaint.buildingId` and `InventoryRequest.buildingId` (nullable FK, `ON DELETE RESTRICT`,
+  migration `20261207070000_add_building_links`). Their `buildingName` is a **text snapshot** of the name at filing time (still written,
+  NOT NULL on complaints): screens never show it for a linked row. Helpers: `lib/building-link.ts` (client-safe: `LINKED_BUILDING` to
+  select, `linkedBuildingName` / `withLinkedBuildingName` = current name else the text, building keys `b:<id>` / `t:<text>`) and
+  `lib/building-link-server.ts` (`loadBuildingIndex`, `effectiveBuildingId`, `complaintBuildingWhere`, `findActiveBuilding` for writers).
+  **Effective building** of a row (all filters/reports): its `buildingId`; else, for a row not linked yet, the building whose CURRENT name is
+  exactly its text if only one building has that name (the old exact-name match, so rows written by the previous app version until the
+  backfill re-runs still count); else none — shown and grouped under its own text (e.g. buildings deleted before deactivation existed).
+  Where it is used: complaint lists (emirate/building buttons filter on ids), complaint detail, complaint report (building choices are keys:
+  every building by current name + leftover unlinked texts; preview, apartments and all PDFs), Customers (raw SQL, same rule), Private
+  Earnings + Excel, delete-complaint log, inventory request cards/lists/exports, transaction → request link, Usage by Building (grouped and
+  filtered by key; a bare name in an old `?building=` link still works) + its Excel/PDF. Renaming a building (`renameBuilding`) therefore
+  shows the new name on every linked record; the rename dialog warns with a count when the building still has rows stored only by name.
 
 **Units of measure** (`lib/inventory-units.ts` = client-safe helpers, `lib/inventory-units-server.ts` = DB lookups,
 `lib/inventory-unit-admin.ts` = Zod rules + messages for the Units page, `lib/inventory-unit-safety.ts`; actions in

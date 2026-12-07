@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Building2 } from "lucide-react";
-import { getUsageByBuilding, getUsageBuildingNames, exportUsageByBuildingXlsx, exportUsageByBuildingPdf, type UsageReportFilters } from "./inventory-report-actions";
+import { getUsageByBuilding, getUsageBuildingOptions, exportUsageByBuildingXlsx, exportUsageByBuildingPdf, type UsageReportFilters } from "./inventory-report-actions";
 import DownloadPdfButton from "@/app/(auth)/dashboard/admin/hr/components/DownloadPdfButton";
 import { formatQty } from "@/lib/inventory-units";
 import { round2 } from "@/lib/hr-payroll";
@@ -14,13 +14,16 @@ import { round2 } from "@/lib/hr-payroll";
  * admin and inventory_manager routes.
  */
 export default async function UsageByBuildingReport({ filters }: { filters: UsageReportFilters }) {
-	const [rows, buildingNames] = await Promise.all([getUsageByBuilding(filters), getUsageBuildingNames()]);
+	const [rows, buildingOptions] = await Promise.all([getUsageByBuilding(filters), getUsageBuildingOptions()]);
+	// An old link may carry a plain building name instead of a key: select its option
+	const selectedBuilding = buildingOptions.some((o) => o.value === filters.building) ? filters.building : (buildingOptions.find((o) => o.label === filters.building)?.value ?? "");
 
-	// Group rows per building for display
+	// Group rows per building (by key: two buildings may share a name) for display
 	const byBuilding = new Map<string, typeof rows>();
 	for (const row of rows) {
-		if (!byBuilding.has(row.buildingName)) byBuilding.set(row.buildingName, []);
-		byBuilding.get(row.buildingName)!.push(row);
+		const key = row.buildingKey ?? row.buildingName;
+		if (!byBuilding.has(key)) byBuilding.set(key, []);
+		byBuilding.get(key)!.push(row);
 	}
 
 	const grandCost = round2(rows.reduce((s, r) => s + (r.estimatedCost ?? 0), 0));
@@ -54,11 +57,11 @@ export default async function UsageByBuildingReport({ filters }: { filters: Usag
 						<label htmlFor='building' className='text-xs font-medium text-gray-600 block'>
 							Building
 						</label>
-						<select id='building' name='building' defaultValue={filters.building ?? ""} className='h-9 rounded-md border border-input bg-white px-3 text-sm min-w-48'>
+						<select id='building' name='building' defaultValue={selectedBuilding} className='h-9 rounded-md border border-input bg-white px-3 text-sm min-w-48'>
 							<option value=''>All buildings</option>
-							{buildingNames.map((name) => (
-								<option key={name} value={name}>
-									{name}
+							{buildingOptions.map((o) => (
+								<option key={o.value} value={o.value}>
+									{o.label}
 								</option>
 							))}
 						</select>
@@ -77,10 +80,11 @@ export default async function UsageByBuildingReport({ filters }: { filters: Usag
 				<Card className='p-8 text-center text-gray-500 text-sm'>No inventory usage recorded for the selected filters.</Card>
 			) : (
 				<>
-					{[...byBuilding.entries()].map(([building, items]) => {
+					{[...byBuilding.entries()].map(([key, items]) => {
+						const building = items[0].buildingName;
 						const buildingCost = round2(items.reduce((s, r) => s + (r.estimatedCost ?? 0), 0));
 						return (
-							<Card key={building} className='p-0 overflow-hidden'>
+							<Card key={key} className='p-0 overflow-hidden'>
 								<div className='px-4 py-3 bg-gray-50 border-b flex items-center justify-between flex-wrap gap-2'>
 									<h2 className='font-semibold flex items-center gap-2'>
 										<Building2 className='w-4 h-4 text-primary' />

@@ -16,7 +16,10 @@ type RowData = {
 	customerName: string;
 	customerEmail: string;
 	customerPhone: string;
+	/** The building's current name (stored text for rows not linked to a building) */
 	buildingName: string;
+	/** The building the row belongs to for the filters (null = none / an old name that matches no building) */
+	buildingId?: number | null;
 	apartmentNumber: string;
 	convenientTime: string;
 	description: string;
@@ -68,7 +71,7 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 
 	// Selections
 	const [selectedEmirate, setSelectedEmirate] = React.useState<string | null>(null);
-	const [selectedBuilding, setSelectedBuilding] = React.useState<string | null>(null);
+	const [selectedBuilding, setSelectedBuilding] = React.useState<number | null>(null);
 
 	// Emirate & building data (from Buildings table)
 	const [emirates, setEmirates] = React.useState<string[]>([]);
@@ -107,15 +110,15 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 		});
 	}, [selectedEmirate]);
 
-	// Filter complaints using buildingName based on emirate selection, plus submission date range
+	// Filter complaints by their building (id) for the emirate / building selection, plus submission date range
 	const filteredData = React.useMemo(() => {
 		let out = data;
 		if (selectedEmirate) {
-			const namesInEmirate = new Set(buildings.map((b) => b.buildingName));
-			out = out.filter((row) => namesInEmirate.has(row.buildingName));
+			const idsInEmirate = new Set(buildings.map((b) => b.id));
+			out = out.filter((row) => row.buildingId != null && idsInEmirate.has(row.buildingId));
 		}
-		if (selectedBuilding) {
-			out = out.filter((row) => row.buildingName === selectedBuilding);
+		if (selectedBuilding !== null) {
+			out = out.filter((row) => row.buildingId === selectedBuilding);
 		}
 		if (fromParam) {
 			const fromDate = new Date(`${fromParam}T00:00:00`);
@@ -262,7 +265,7 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 				<div className='rounded-md border p-3 space-y-2'>
 					<Label className='text-sm font-semibold'>Buildings in {selectedEmirate}</Label>
 					<div className='flex flex-wrap gap-2'>
-						<Button variant={!selectedBuilding ? "default" : "outline"} onClick={() => setSelectedBuilding(null)}>
+						<Button variant={selectedBuilding === null ? "default" : "outline"} onClick={() => setSelectedBuilding(null)}>
 							All {selectedEmirate}
 						</Button>
 
@@ -276,7 +279,7 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 							</Button>
 						) : (
 							buildings.map((b) => (
-								<Button key={`${b.emirate}:${b.buildingName}`} variant={selectedBuilding === b.buildingName ? "default" : "outline"} onClick={() => setSelectedBuilding(b.buildingName)}>
+								<Button key={b.id} variant={selectedBuilding === b.id ? "default" : "outline"} onClick={() => setSelectedBuilding(b.id)}>
 									{b.buildingName}
 								</Button>
 							))
@@ -285,7 +288,7 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 
 					<div className='mt-1 flex gap-2 flex-wrap'>
 						<Badge variant='secondary'>{selectedEmirate}</Badge>
-						{selectedBuilding && <Badge variant='outline'>{selectedBuilding}</Badge>}
+						{selectedBuilding !== null && <Badge variant='outline'>{buildings.find((b) => b.id === selectedBuilding)?.buildingName}</Badge>}
 					</div>
 				</div>
 			)}

@@ -3,12 +3,14 @@ import CustomDataTable from "./data-table";
 import prismaClient from "@/lib/prisma";
 import { auth } from "@/auth";
 import { dubaiDateString } from "@/lib/dubai-time";
+import { LINKED_BUILDING, linkedBuildingName } from "@/lib/building-link";
+import { effectiveBuildingId, loadBuildingIndex } from "@/lib/building-link-server";
 
 type StatusFilter = "Completed" | "Incomplete" | "In Progress";
 
 async function ComplaintsTable({ role, status }: { role: "admin" | "employee"; status?: StatusFilter }) {
 	const session = await auth(); // Get the current user session
-	const data = await prismaClient.complaint.findMany({
+	const [data, buildingIndex] = await Promise.all([prismaClient.complaint.findMany({
 		where: {
 			createdAt: {
 				gte: new Date("2026-01-01"),
@@ -21,6 +23,8 @@ async function ComplaintsTable({ role, status }: { role: "admin" | "employee"; s
 			customerEmail: true,
 			customerPhone: true,
 			buildingName: true,
+			buildingId: true,
+			building: LINKED_BUILDING,
 			apartmentNumber: true,
 			convenientTime: true,
 			description: true,
@@ -42,7 +46,7 @@ async function ComplaintsTable({ role, status }: { role: "admin" | "employee"; s
 				orderBy: [{ date: "asc" }, { id: "asc" }],
 			},
 		},
-	});
+	}), loadBuildingIndex()]);
 
 	// newest first
 	data.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
@@ -68,12 +72,15 @@ async function ComplaintsTable({ role, status }: { role: "admin" | "employee"; s
 		SIX_AM_TO_EIGHT_AM: "6am to 8am",
 	};
 
-	const formattedData = data.map((item) => {
+	const formattedData = data.map(({ building, ...item }) => {
 		const latestWT = item.workTimes[item.workTimes.length - 1];
 		const statusComputed = item.workTimes.length > 0 ? (latestWT.endTime ? "Completed" : "In Progress") : "Incomplete";
 
 		return {
 			...item,
+			// The building's current name; the building filters match on its id (see lib/building-link-server.ts)
+			buildingName: linkedBuildingName({ buildingName: item.buildingName, building }),
+			buildingId: effectiveBuildingId(item, buildingIndex),
 			id: String(item.id),
 			customerEmail: item.customerEmail || "-",
 			createdAt: dubaiDateString(item.createdAt),

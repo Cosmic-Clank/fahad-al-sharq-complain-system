@@ -9,6 +9,9 @@ import { requireRole } from "@/lib/authz";
 import { isValidSignature } from "@/lib/signature-server";
 import { pdfQty, toWinAnsi } from "@/lib/pdf-text";
 import { chargeBreakdown } from "@/lib/private-charge";
+import type { Prisma } from "@/app/generated/prisma";
+import { buildingIdKey, buildingTextKey, LINKED_BUILDING, linkedBuildingName, parseBuildingKey } from "@/lib/building-link";
+import { complaintBuildingWhere, loadBuildingIndex } from "@/lib/building-link-server";
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -24,6 +27,7 @@ export type ComplaintPreviewRow = {
 	customerEmail: string | null;
 	customerPhone: string;
 	customerAddress: string;
+	/** The building's current name (stored text for complaints not linked to a building) */
 	buildingName: string;
 	apartmentNumber: string | null;
 	description?: string | null;
@@ -32,6 +36,7 @@ export type ComplaintPreviewRow = {
 };
 
 type ExtraFilters = {
+	/** A building key from getUniqueOptions("buildingName"): "b:<id>" or "t:<text>" (see lib/building-link.ts) */
 	buildingName?: string;
 	/** If present, we AND: apartmentNumber IN (apartmentNumbers) */
 	apartmentNumbers?: string[];
@@ -187,47 +192,89 @@ function isDateCriterion(c?: PreviewCriterion): c is DateCriterion {
 	return c === "createdAt";
 }
 
-function buildWhere(
+const NOT_PRIVATE: Prisma.ComplaintWhereInput = { OR: [{ isPrivate: false }, { isPrivate: null }] };
+
+/** Complaints of one building, from a building key ("b:<id>" = that building incl. its not-yet-linked rows, "t:<text>" = unlinked text). */
+async function buildingFilterWhere(value: unknown): Promise<Prisma.ComplaintWhereInput> {
+	const key = parseBuildingKey(value);
+	if (!key) throw new Error("Invalid building");
+	return complaintBuildingWhere(key, await loadBuildingIndex());
+}
+
+async function buildWhere(
 	input: {
 		criterion?: PreviewCriterion;
 		value?: string;
 		startDate?: string;
 		endDate?: string;
 	} & ExtraFilters
-) {
+): Promise<Prisma.ComplaintWhereInput> {
 	const { criterion, value, startDate, endDate, buildingName, apartmentNumbers } = input;
-	const where: any = {};
+	const and: Prisma.ComplaintWhereInput[] = [NOT_PRIVATE];
 
 	if (isDateCriterion(criterion)) {
 		if (!startDate || !endDate) throw new Error("startDate and endDate are required for createdAt");
 		const { start, endExclusive } = toUtcDayRange(startDate, endDate);
-		where.createdAt = { gte: start, lt: endExclusive };
+		and.push({ createdAt: { gte: start, lt: endExclusive } });
 	} else if (criterion) {
 		if (!ALLOWED.has(criterion)) throw new Error("Invalid column");
 		if (value != null && String(value).trim() !== "" && value !== "__ANY__") {
-			(where as any)[criterion] = value;
+			// The building is matched through its link (value = building key), never by the stored name alone
+			and.push(criterion === "buildingName" ? await buildingFilterWhere(value) : { [criterion]: value });
 		}
 		// A date range narrows any other criterion too (preview and download must match)
 		if (startDate && endDate) {
 			const { start, endExclusive } = toUtcDayRange(startDate, endDate);
-			where.createdAt = { gte: start, lt: endExclusive };
+			and.push({ createdAt: { gte: start, lt: endExclusive } });
 		}
 	}
 
 	if (buildingName && String(buildingName).trim() !== "") {
-		where.buildingName = buildingName;
+		and.push(await buildingFilterWhere(buildingName));
 	}
 
 	if (Array.isArray(apartmentNumbers) && apartmentNumbers.length > 0) {
 		const vals = Array.from(new Set(apartmentNumbers.map((v) => String(v).trim()).filter((v) => v.length > 0)));
 		if (vals.length > 0) {
-			where.apartmentNumber = { in: vals };
+			and.push({ apartmentNumber: { in: vals } });
 		}
 	}
 
-	where.OR = [{ isPrivate: false }, { isPrivate: null }];
+	return { AND: and };
+}
 
-	return where;
+/**
+ * The building choices for the report: every building that has (non-private) complaints — linked ones, plus complaints not
+ * linked yet whose text is exactly a building's current name — by CURRENT name, and the remaining unlinked texts (e.g. buildings
+ * deleted before buildings were deactivated instead) as their own choices. value = building key.
+ */
+async function buildingOptions(): Promise<UniqueOption[]> {
+	const [linked, unlinked, index] = await Promise.all([
+		prisma.complaint.groupBy({ by: ["buildingId"], where: { AND: [NOT_PRIVATE, { buildingId: { not: null } }] } }),
+		prisma.complaint.groupBy({ by: ["buildingName"], where: { AND: [NOT_PRIVATE, { buildingId: null }] } }),
+		loadBuildingIndex(),
+	]);
+	const labels = new Map<string, string>();
+	for (const r of linked) {
+		const b = r.buildingId !== null ? index.byId.get(r.buildingId) : undefined;
+		if (b) labels.set(buildingIdKey(b.id), b.buildingName);
+	}
+	for (const r of unlinked) {
+		if (!r.buildingName.trim()) continue;
+		const id = index.idByName.get(r.buildingName);
+		if (id !== undefined) labels.set(buildingIdKey(id), r.buildingName);
+		else labels.set(buildingTextKey(r.buildingName), r.buildingName);
+	}
+	const options = [...labels.entries()].map(([value, label]) => ({ value, label }));
+	// Two choices with the same name (two buildings sharing one): tell them apart
+	const seen = new Map<string, number>();
+	for (const o of options) seen.set(o.label, (seen.get(o.label) ?? 0) + 1);
+	for (const o of options) {
+		if ((seen.get(o.label) ?? 0) < 2) continue;
+		const key = parseBuildingKey(o.value);
+		o.label = key?.kind === "id" ? `${o.label} (building #${key.id})` : `${o.label} (old record)`;
+	}
+	return options.sort((a, b) => a.label.localeCompare(b.label));
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -237,19 +284,21 @@ function buildWhere(
 export async function getUniqueOptions(column: ComplaintColumn, filters?: { buildingName?: string; apartmentNumbers?: string[] }): Promise<UniqueOption[]> {
 	if (!(await requireRole(["ADMIN", "EMPLOYEE"]))) return [];
 	if (!ALLOWED.has(column)) throw new Error("Invalid column");
+	if (column === "buildingName") return buildingOptions();
 
 	// Only these filters are accepted — client values never become arbitrary Prisma conditions
-	const where: any = {};
-	if (typeof filters?.buildingName === "string" && filters.buildingName) where.buildingName = filters.buildingName;
-	if (Array.isArray(filters?.apartmentNumbers) && filters.apartmentNumbers.length > 0) {
-		where.apartmentNumber = { in: filters.apartmentNumbers.map((x) => String(x)) };
+	const and: Prisma.ComplaintWhereInput[] = [NOT_PRIVATE];
+	if (typeof filters?.buildingName === "string" && filters.buildingName) {
+		if (!parseBuildingKey(filters.buildingName)) return [];
+		and.push(await buildingFilterWhere(filters.buildingName));
 	}
-
-	where.OR = [{ isPrivate: false }, { isPrivate: null }];
+	if (Array.isArray(filters?.apartmentNumbers) && filters.apartmentNumbers.length > 0) {
+		and.push({ apartmentNumber: { in: filters.apartmentNumbers.map((x) => String(x)) } });
+	}
 
 	const rows = await prisma.complaint.findMany({
 		distinct: [column as any],
-		where: Object.keys(where).length ? where : undefined,
+		where: { AND: and },
 		select: { [column]: true } as any,
 		orderBy: { [column]: "asc" } as any,
 	});
@@ -265,7 +314,7 @@ export async function getUniqueOptions(column: ComplaintColumn, filters?: { buil
 export async function previewComplaints(params: { criterion: PreviewCriterion; value?: string; startDate?: string; endDate?: string; buildingName?: string; apartmentNumbers?: string[]; limit?: number }): Promise<ComplaintPreviewRow[]> {
 	if (!(await requireRole(["ADMIN", "EMPLOYEE"]))) return [];
 	const limit = Math.min(Math.max(Number(params.limit ?? 50), 1), 500);
-	const where = buildWhere(params);
+	const where = await buildWhere(params);
 
 	const rows = await prisma.complaint.findMany({
 		where,
@@ -278,6 +327,7 @@ export async function previewComplaints(params: { criterion: PreviewCriterion; v
 			customerPhone: true,
 			customerAddress: true,
 			buildingName: true,
+			building: LINKED_BUILDING,
 			apartmentNumber: true,
 			description: true,
 			createdAt: true,
@@ -291,7 +341,7 @@ export async function previewComplaints(params: { criterion: PreviewCriterion; v
 		customerEmail: r.customerEmail,
 		customerPhone: r.customerPhone,
 		customerAddress: r.customerAddress,
-		buildingName: r.buildingName,
+		buildingName: linkedBuildingName(r),
 		apartmentNumber: r.apartmentNumber,
 		description: r.description ?? null,
 		createdAt: r.createdAt.toISOString(),
@@ -309,7 +359,7 @@ type ComplaintsPdfResult = { fileName: string; base64: string };
 // ===== MULTI-PAGE =====
 export async function generateComplaintsPdfByFilter(column: string, value: unknown, extra?: ExtraFilters & { startDate?: string; endDate?: string }): Promise<ComplaintsPdfResult> {
 	if (!(await requireRole(["ADMIN", "EMPLOYEE"]))) throw new Error("Unauthorized. Please log in.");
-	const where = buildWhere({
+	const where = await buildWhere({
 		criterion: column as any,
 		value: typeof value === "string" ? value : String(value),
 		startDate: extra?.startDate,
@@ -327,6 +377,7 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 			customerPhone: true,
 			customerAddress: true,
 			buildingName: true,
+			building: LINKED_BUILDING,
 			apartmentNumber: true,
 			description: true,
 			imagePaths: true,
@@ -530,7 +581,7 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 		y = panelTop - 24;
 		textField("Address", c.customerAddress, 1);
 		y -= FIELD_SPACING;
-		textField("Building", c.buildingName, 1);
+		textField("Building", linkedBuildingName(c), 1);
 		y -= FIELD_SPACING;
 		textField("Apartment", c.apartmentNumber ?? "—", 1);
 		y -= FIELD_SPACING;
@@ -957,7 +1008,9 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 
 	const bytes = await doc.save();
 	const base64 = Buffer.from(bytes).toString("base64");
-	const safeVal = typeof value === "string" ? value.replace(/[^\w.-]+/g, "_").slice(0, 40) : String(value);
+	// A building filter's value is a key ("b:12"): name the file after the building instead
+	const fileValue = column === "buildingName" ? linkedBuildingName(complaints[0]) : value;
+	const safeVal = typeof fileValue === "string" ? fileValue.replace(/[^\w.-]+/g, "_").slice(0, 40) : String(fileValue);
 	const fileName = `complaints_${column}_${safeVal}.pdf`;
 	return { fileName, base64 };
 }
@@ -977,6 +1030,7 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 			customerPhone: true,
 			customerAddress: true,
 			buildingName: true,
+			building: LINKED_BUILDING,
 			apartmentNumber: true,
 			description: true,
 			imagePaths: true,
@@ -1171,7 +1225,7 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 	y = panelTop - 24;
 	drawField("Address", complaint.customerAddress, 1);
 	y -= FIELD_SPACING;
-	drawField("Building", complaint.buildingName, 1);
+	drawField("Building", linkedBuildingName(complaint), 1);
 	y -= FIELD_SPACING;
 	drawField("Apartment", complaint.apartmentNumber ?? "—", 1);
 	y -= FIELD_SPACING;

@@ -15,6 +15,7 @@ import { logActivity } from "@/lib/activity-log";
 import { requireRole } from "@/lib/authz";
 import { HR_STAFF_ROLES } from "@/lib/hr-roles";
 import { isValidSignature } from "@/lib/signature-server";
+import { LINKED_BUILDING, linkedBuildingName } from "@/lib/building-link";
 
 export async function addComplaintResponse(formData: FormData) {
 	const session = await auth();
@@ -253,6 +254,7 @@ export async function deleteComplaint(complaintId: number) {
 		// Verify the complaint exists
 		const complaint = await prismaClient.complaint.findUnique({
 			where: { id: complaintId },
+			include: { building: LINKED_BUILDING },
 		});
 
 		if (!complaint) {
@@ -278,7 +280,7 @@ export async function deleteComplaint(complaintId: number) {
 			action: "COMPLAINT_DELETE",
 			entityType: "Complaint",
 			entityId: complaintId,
-			details: `${session.user.name ?? "Admin"} deleted complaint #${complaintId} (${complaint.customerName}, ${complaint.buildingName})`,
+			details: `${session.user.name ?? "Admin"} deleted complaint #${complaintId} (${complaint.customerName}, ${linkedBuildingName(complaint)})`,
 		});
 
 		revalidatePath("/dashboard");

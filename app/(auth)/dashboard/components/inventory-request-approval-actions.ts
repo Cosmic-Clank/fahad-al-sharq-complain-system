@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/authz";
 import { QTY_EPSILON, formatQty, WITH_UNIT } from "@/lib/inventory-units";
 import { checkLowStock } from "@/lib/low-stock";
 import type { Prisma } from "@/app/generated/prisma";
+import { LINKED_BUILDING, withLinkedBuildingName } from "@/lib/building-link";
 import { z } from "zod";
 import { LIST_PAGE_CAP, MAX_EXPORT_ROWS_XLSX } from "@/lib/inventory-export";
 import { buildRequestEntries } from "@/lib/inventory-request-groups";
@@ -23,6 +24,8 @@ const REQUEST_LINE_INCLUDE = {
 	approver: { select: { id: true, fullName: true, username: true } },
 	/** The stock movement(s) the approval wrote (empty for pending/rejected requests and for approvals made before requests were linked) */
 	movements: { select: { id: true, quantity: true, createdAt: true, transactionType: true }, orderBy: { id: "asc" } },
+	/** Read only to show the building's CURRENT name (findLines puts it into buildingName) */
+	building: LINKED_BUILDING,
 } as const;
 
 /**
@@ -48,8 +51,10 @@ async function loadRequestLines(rowCap: number): Promise<{ rows: Awaited<ReturnT
 	return { rows, total: ungrouped + groups, shown: buildRequestEntries(rows).length };
 }
 
-function findLines(args: { where?: Prisma.InventoryRequestWhereInput; orderBy?: Prisma.InventoryRequestOrderByWithRelationInput; take?: number }) {
-	return prisma.inventoryRequest.findMany({ ...args, include: REQUEST_LINE_INCLUDE, orderBy: args.orderBy ?? { createdAt: "desc" } });
+async function findLines(args: { where?: Prisma.InventoryRequestWhereInput; orderBy?: Prisma.InventoryRequestOrderByWithRelationInput; take?: number }) {
+	const rows = await prisma.inventoryRequest.findMany({ ...args, include: REQUEST_LINE_INCLUDE, orderBy: args.orderBy ?? { createdAt: "desc" } });
+	// buildingName = the linked building's current name (the stored text only for rows not linked: "" = stock, null = legacy)
+	return rows.map(withLinkedBuildingName);
 }
 
 /** The request lines the approver pages show (see loadRequestLines: newest, all pending, whole requests) with how many requests there are. Approvers only. */

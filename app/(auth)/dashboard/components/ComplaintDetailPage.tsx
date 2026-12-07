@@ -7,6 +7,7 @@ import prismaClient from "@/lib/prisma"; // Your Prisma client instance
 import ComplaintCard from "./ComplaintCard"; // The Client Component to display the complaint
 import { auth } from "@/auth";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
+import { LINKED_BUILDING, linkedBuildingName } from "@/lib/building-link";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import { requireRole } from "@/lib/authz";
 import { UNIT_SELECT, unitRef } from "@/lib/inventory-units";
@@ -38,6 +39,7 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 			customerName: true,
 			customerPhone: true,
 			buildingName: true,
+			building: LINKED_BUILDING,
 			apartmentNumber: true,
 			convenientTime: true,
 			description: true,
@@ -128,8 +130,11 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 	// Serialize the data for the Client Component
 	// Date objects must be converted to strings (e.g., ISO string)
 	// JSON string imagePaths must be parsed into an array
+	const { building, ...complaintFields } = complaint;
 	const formattedComplaint = {
-		...complaint,
+		...complaintFields,
+		// The building's current name (the stored text only while the complaint is not linked to a building)
+		buildingName: linkedBuildingName({ buildingName: complaint.buildingName, building }),
 		currentUser: {
 			fullName: session!.user!.name!,
 			role: (session!.user as any).role,

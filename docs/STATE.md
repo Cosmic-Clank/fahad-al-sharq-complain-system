@@ -23,6 +23,19 @@ _Last updated: 2026-12-07_
 
 ## Recently shipped (newest first)
 
+- 2026-12-07 — **Much faster multi-complaint PDFs + "Include photos" option** (branch `claude/report-speed-9f59cc`; client complaint that building
+  reports were very slow). Cause: `reportActions.ts` fetched, downscaled and embedded every photo one at a time (~2 s each), so a building with
+  215 photos took ~7.5 min (past the serverless limit). Now all photos a report needs are fetched + downscaled up front, 8 at a time
+  (`prefetchPhotos`), and the pages are built in the same order from the results — same layout, same skip-on-failure, same 15 s per-photo
+  timeout, plus a 150 s overall photo budget (photos not started by then are left out and logged). Applies to the filter, date-range and
+  single-complaint PDFs. The **Reports** screen has an **Include photos** checkbox (default on): off → no complaint/response photos are
+  fetched (the complaint page says "Photos not included in this report."), signatures and everything else stay; the server validates the flag
+  with Zod. No migration. Supabase Storage image transformations were checked and **not used** (Pro includes only 100 origin images a month, then
+  $5 per 1,000; a single building report is 50–215 photos; with the spend cap on, going over means a grace period / restrictions, not a bill).
+  Timed on production data from a dev machine (not Vercel), seconds before → after → no photos: 45 complaints/22 photos 46 → 4.1 → 1.7;
+  204/59 123 → 6.5 → 2.4; 357/215 446 → 16 → 4.2; one complaint with 8 photos 13.9 → 1.3. PDFs compared with the old code: same page count, same text
+  (only the "Time worked" of still-open complaints, which is computed from "now"), byte-identical photo streams. **Not checked:** the checkbox in a
+  signed-in browser (only rendered to HTML: present, ticked), the PDF as an image, timings on Vercel itself.
 - 2026-12-07 — **Unmatched building names: plan mode + duplicate-name guard** (branch `claude/building-unmatched-246cec`). (1) `createBuilding`
   now refuses a name another building (active or inactive) already has, ignoring case and extra spaces (Arabic message; it returns
   `{success, message}` and the dialog toasts it instead of throwing). (2) `scripts/backfill-building-links.ts --plan <file>` applies a

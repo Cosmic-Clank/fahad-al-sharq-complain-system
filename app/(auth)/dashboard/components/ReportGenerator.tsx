@@ -50,6 +50,8 @@ export default function ReportGenerator() {
 
 	// download state
 	const [downloading, startDownloadTransition] = React.useTransition();
+	// Photos make a report much slower to build and larger to download
+	const [includePhotos, setIncludePhotos] = React.useState(true);
 
 	// enable rules
 	const canPreview = criterion === "customerPhone" ? Boolean(selected?.value) : Boolean(selected?.value || selectedApartments.length > 0);
@@ -144,7 +146,7 @@ export default function ReportGenerator() {
 				let result: { fileName: string; base64: string };
 
 				if (criterion === "customerPhone") {
-					result = await generateComplaintsPdfByFilter("customerPhone", selected!.value);
+					result = await generateComplaintsPdfByFilter("customerPhone", selected!.value, { includePhotos });
 				} else {
 					if (!selected?.value && selectedApartments.length === 0) {
 						throw new Error("Choose a building or apartments first.");
@@ -155,17 +157,20 @@ export default function ReportGenerator() {
 						result = await generateComplaintsPdfByDateRange(startDate, endDate, 1000, {
 							buildingName: selected?.value,
 							apartmentNumbers: selectedApartments.map((o) => o.value),
+							includePhotos,
 						} as any);
 					} else {
 						// No dates → filter by building (and possibly apartments)
 						if (selected?.value) {
 							result = await generateComplaintsPdfByFilter("buildingName", selected.value, {
 								apartmentNumbers: selectedApartments.map((o) => o.value),
+								includePhotos,
 							} as any);
 						} else {
 							// Only apartments chosen (rare)
 							result = await generateComplaintsPdfByFilter("apartmentNumber", "__ANY__", {
 								apartmentNumbers: selectedApartments.map((o) => o.value),
+								includePhotos,
 							} as any);
 						}
 					}
@@ -441,6 +446,11 @@ export default function ReportGenerator() {
 							{downloading ? <Loader2 className='h-4 w-4 animate-spin' /> : <FileDown className='h-4 w-4' />}
 							Download PDF
 						</Button>
+						<label className='flex cursor-pointer items-center gap-2 text-sm'>
+							<input type='checkbox' className='h-4 w-4 accent-primary' checked={includePhotos} onChange={(e) => setIncludePhotos(e.target.checked)} disabled={downloading} />
+							Include photos
+						</label>
+						{!includePhotos && <span className='text-xs text-muted-foreground'>Without photos the report is built much faster and is a smaller file.</span>}
 					</div>
 
 					{/* Preview table */}

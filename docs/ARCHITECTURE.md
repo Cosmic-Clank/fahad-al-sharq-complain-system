@@ -77,6 +77,12 @@ completed, else filed). See "Private-job charges (labour + VAT)" below.
 Only `generateComplaintPdfById` (one complaint, 2 pages) can contain a private complaint — the filter/date-range PDFs exclude
 private ones (`buildWhere`). That action is also open to technicians, so it adds the "Amount charged to customer" panel (top of
 page 2) only when the caller is an ADMIN, from a separate query, and only for a private complaint that has an amount.
+Photos in the PDFs: **never fetch them one by one while drawing**. `prefetchPhotos(urls, include)` downloads + downscales (sharp, 900px, q72)
+all the photos a report needs (every complaint photo + the first 3 per response, `complaintPhotoUrls`) 8 at a time with the usual 15 s timeout per
+photo and a 150 s overall budget, keeping only the downscaled bytes; the page builders then call `photos.embed(doc, url)` in the original
+order. `includePhotos: false` (the report screen's "Include photos" checkbox, Zod-checked in `generateComplaintsPdfByFilter`, passed through
+`generateComplaintsPdfByDateRange`) skips every fetch and draws "Photos not included in this report." instead of the thumbnails. Supabase Storage
+image transformations were evaluated and rejected: Pro includes 100 origin images/month then $5 per 1,000, and one report already needs more than 100.
 
 **Private-job charges (labour + VAT)** — mirrors the restock VAT design (`lib/vat.ts`, `VatFields.tsx`):
 - `Complaint.chargedAmount` is, and always was, the **VAT-inclusive total** (so nothing that read it changed); `chargedVatRate`

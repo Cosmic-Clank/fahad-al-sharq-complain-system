@@ -346,9 +346,12 @@ _Last updated: 2026-12-07_
   (`pnpm exec tsx scripts/backfill-building-links.ts --apply --allow-partial`), (2) what to do with the 78 unmatched names (e.g. re-create the
   removed buildings as inactive buildings with their old names and emirate, then re-run; map the few spelling variants; or leave them as text),
   (3) which building the 1 ambiguous request belongs to. Avoid renaming buildings until (1) is done.
-- **Right after deploying `claude/building-link-c5610d`:** the live site keeps writing text-only rows until then, so run
-  `pnpm exec tsx scripts/backfill-building-links.ts` (dry run), then with `--apply` (`--allow-partial` while unmatched names remain) and
-  keep the file it saves in `scripts/backfill-output/`. Safe to repeat; the code copes with unlinked rows meanwhile (exact-name fallback).
+- **Right after deploying `claude/building-link-c5610d`** (the old live code writes text-only rows until then), from the project folder:
+  1. `pnpm exec tsx scripts/backfill-building-links.ts` — dry run, writes nothing; check the counts.
+  2. `pnpm exec tsx scripts/backfill-building-links.ts --apply --allow-partial` — links every row that matches exactly one building
+     (only once the user has agreed to link while unmatched/ambiguous names remain; without them, plain `--apply` refuses).
+  Keep the file it saves in `scripts/backfill-output/` (undo: `--undo <file> --apply`). Idempotent: it only touches rows with
+  `buildingId IS NULL`, so it can be re-run any time. Unlinked rows never break a page: they show their stored text, "—" when empty.
 - Phase 3 (stop reading the text column; it is kept as a snapshot, never dropped) only once no row with a name is left unlinked.
 
 - Client to confirm how a *replacement* after a supplier return should work: today the PO stays Received (the supplier owes nothing more), so a replacement is a new PO or a restock.

@@ -19,7 +19,7 @@ function CustomDataTable({ data }: { data: RowData[]; role: "admin" | "employee"
 	const columns = [
 		{
 			name: "Building Name",
-			selector: (row: RowData) => row.buildingName,
+			selector: (row: RowData) => row.buildingName || "—", // "" = private complaint without a building
 			sortable: true,
 		},
 		{

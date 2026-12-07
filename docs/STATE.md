@@ -10,7 +10,8 @@ _Last updated: 2026-12-07_
 ## Snapshot
 
 - **Branch:** `master` is the live line and is pushed straight to (the user's
-  choice); `chore/code-audit` is a working branch kept level with it. Older feature branches (`feature/hr-system`,
+  choice); feature sessions work on their own `claude/*` branches cut from `master` and are merged back into it.
+  Older feature branches (`feature/hr-system`,
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to

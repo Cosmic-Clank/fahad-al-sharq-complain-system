@@ -23,6 +23,17 @@ _Last updated: 2026-12-07_
 
 ## Recently shipped (newest first)
 
+- 2026-12-07 — **Unmatched building names: plan mode + duplicate-name guard** (branch `claude/building-unmatched-246cec`). (1) `createBuilding`
+  now refuses a name another building (active or inactive) already has, ignoring case and extra spaces (Arabic message; it returns
+  `{success, message}` and the dialog toasts it instead of throwing). (2) `scripts/backfill-building-links.ts --plan <file>` applies a
+  reviewed plan to the old rows the automatic matching leaves alone: creates the missing buildings **inactive** (only if no building has that
+  name), links rows by setting only `buildingId` where it is NULL, dry run by default, idempotent, undo file (created building ids + linked
+  row ids; `--undo` also removes the created buildings nothing points to), `--verify-plan` read-only. Plan files hold real names, so they live in
+  `scripts/backfill-output/` (gitignored). Checked: tsc, lint (37, none new), build, 42 checks of the plan mode on temporary rows (dry run,
+  apply, reuse of an existing name, idempotency, undo incl. a created building another row now uses, 10 refusal cases, no other column
+  incl. `updatedAt` changed), a read-only dry run of the real plan on production. **Not applied yet** — waiting for the user's review of
+  the plan (which names map to which building, a handful of undecided names). **Not checked:** the Add Building dialog in a browser.
+
 - 2026-12-07 — **Complaints and inventory requests linked to their building by id** (branch `claude/building-link-c5610d`; follows the
   building rename). Migration `20261207070000_add_building_links` (nullable `buildingId` + index + FK `ON DELETE RESTRICT` on `Complaint`
   and `InventoryRequest`; applied to production, no row changed). New complaints (public forms post the id; a form opened before the
@@ -316,10 +327,11 @@ _Last updated: 2026-12-07_
 
 ## Known issues / tech debt
 
-- Old complaints/requests are not linked to their building yet (see Next up); while they aren't, they rely on the exact-name fallback and a
-  rename splits them. 9,493 complaints carry a building name that matches no building (removed from the list before buildings were
-  deactivated instead, a few spelling variants and test entries); they are listed and reported under their own text.
-- `createBuilding` doesn't refuse a duplicate name (`renameBuilding` does); one duplicate pair exists (one of them inactive).
+- The exact-match complaints and requests were linked on production on 2026-12-07; **9,493 complaints** still carry a building name that
+  matches no building (removed from the list before buildings were deactivated instead, a few spelling variants, test entries). Until the
+  plan is applied they rely on the exact-name fallback, show under their own text, and a rename splits them.
+- One duplicate-name pair of buildings exists (one inactive); `createBuilding` can no longer add another. There is no unique index (the pair
+  would block it), so two admins adding the same name at the same instant could still both succeed.
 
 - Lint errors above (`any` casts on the session user — `lib/authz` is the typed
   replacement).
@@ -342,10 +354,10 @@ _Last updated: 2026-12-07_
 
 ## Next up
 
-- **Buildings link — decisions for the user, then:** (1) whether to link the 5,783 exact-match complaints + 34 requests now
-  (`pnpm exec tsx scripts/backfill-building-links.ts --apply --allow-partial`), (2) what to do with the 78 unmatched names (e.g. re-create the
-  removed buildings as inactive buildings with their old names and emirate, then re-run; map the few spelling variants; or leave them as text),
-  (3) which building the 1 ambiguous request belongs to. Avoid renaming buildings until (1) is done.
+- **Unmatched building names:** the user reviews the plan (`scripts/backfill-output/building-plan.txt` / `.json`, local), then
+  `pnpm exec tsx scripts/backfill-building-links.ts --plan scripts/backfill-output/building-plan.json` (dry run) and the same with `--apply`;
+  `--plan … --verify-plan` afterwards. Names the plan leaves as "?" or test text stay unlinked and keep showing their own text. Avoid renaming
+  buildings until it is applied.
 - **Right after deploying `claude/building-link-c5610d`** (the old live code writes text-only rows until then), from the project folder:
   1. `pnpm exec tsx scripts/backfill-building-links.ts` — dry run, writes nothing; check the counts.
   2. `pnpm exec tsx scripts/backfill-building-links.ts --apply --allow-partial` — links every row that matches exactly one building

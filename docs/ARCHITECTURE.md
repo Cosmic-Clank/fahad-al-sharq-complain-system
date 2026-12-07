@@ -155,6 +155,14 @@ page 2) only when the caller is an ADMIN, from a separate query, and only for a 
   `scripts/backfill-output/` (gitignored) after each batch; `--undo <file> [--apply]` nulls exactly those (skipping rows relinked since).
   `--verify` is read-only. Idempotent: re-run it after each deploy of a version that changes how buildings are written.
   Legacy inventory requests with `buildingName` null (building only in `reason`) are never touched.
+- **Plan mode (`--plan <file>`)** handles what the automatic matching leaves alone (buildings dropped from the list long ago, spelling
+  variants, one request whose name two buildings share). The plan is reviewed JSON: `buildings` (key, name, emirate) to make sure exist and
+  `links` (stored text, tables, target = a plan key or an existing `buildingId`). A plan building is **created inactive** only if no building
+  has that name (equal ignoring case/spaces), else reused; a link sets `buildingId` only on rows of the listed tables where it IS NULL and
+  `buildingName` is exactly the text. Dry run by default, validated first (unknown key/table, bad emirate, a name two buildings share, a stale
+  target name → refused, nothing written), idempotent; the undo file holds the created building ids + linked `[rowId, buildingId]` pairs and
+  `--undo` also removes the created buildings no row points to. `--plan <file> --verify-plan` is read-only. Plan files contain real names:
+  keep them in `scripts/backfill-output/` (gitignored). `createBuilding` and `renameBuilding` both refuse a name another building has.
 
 **Units of measure** (`lib/inventory-units.ts` = client-safe helpers, `lib/inventory-units-server.ts` = DB lookups,
 `lib/inventory-unit-admin.ts` = Zod rules + messages for the Units page, `lib/inventory-unit-safety.ts`; actions in

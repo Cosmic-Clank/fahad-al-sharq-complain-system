@@ -8,19 +8,30 @@ import { z } from "zod";
 import { requireRole } from "@/lib/authz";
 import { logActivity } from "@/lib/activity-log";
 
-export async function createBuilding(formData: FormData) {
-	if (!(await requireRole(["ADMIN"]))) throw new Error("Only admins can manage buildings.");
-	const buildingName = String(formData.get("buildingName") || "").trim();
+/** Collapse inner whitespace and ignore case so "Al  Barsha " and "AL BARSHA" count as the same name. */
+const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Add a building. Refuses a name another building (active or not) already has, ignoring case and extra spaces. */
+export async function createBuilding(formData: FormData): Promise<{ success: boolean; message: string }> {
+	if (!(await requireRole(["ADMIN"]))) return { success: false, message: "Only admins can manage buildings." };
+	const buildingName = String(formData.get("buildingName") || "").trim().replace(/\s+/g, " ");
 	const emirate = String(formData.get("emirate") || "").trim();
 
-	if (!buildingName) throw new Error("Building name is required.");
-	if (!emirate) throw new Error("Emirate is required.");
+	if (!buildingName) return { success: false, message: "Building name is required." };
+	if (buildingName.length > 120) return { success: false, message: "Building name is too long." };
+	if (!emirate) return { success: false, message: "Emirate is required." };
+
+	const all = await prisma.buildings.findMany({ select: { buildingName: true } });
+	if (all.some((b) => nameKey(b.buildingName) === nameKey(buildingName))) {
+		return { success: false, message: "A building with this name already exists." };
+	}
 
 	await prisma.buildings.create({
 		data: { id: Number(randomUUID().replace(/\D/g, "").slice(0, 8)), buildingName, emirate },
 	});
 
 	revalidatePath("/dashboard/admin/buildings");
+	return { success: true, message: "Building added." };
 }
 
 /**
@@ -56,9 +67,6 @@ const renameSchema = z.object({
 	id: z.number().int(),
 	buildingName: z.string().trim().min(1, "Building name is required.").max(120, "Building name is too long."),
 });
-
-/** Collapse inner whitespace so "Al  Barsha" and "Al Barsha" count as the same name. */
-const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
 /**
  * Rename a building. Complaints and inventory requests point to the building by id and show its

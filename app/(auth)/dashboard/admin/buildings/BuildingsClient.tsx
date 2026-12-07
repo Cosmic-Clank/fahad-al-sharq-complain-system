@@ -23,6 +23,7 @@ type Building = { id: string; buildingName: string; emirate: string; isActive: b
 const EMIRATE_OPTIONS = ["Ajman", "Sharjah", "Dubai"];
 
 export default function BuildingsClient({ buildings }: { buildings: Building[] }) {
+	const router = useRouter();
 	const [openAdd, setOpenAdd] = React.useState(false);
 	const [name, setName] = React.useState("");
 	const [emirate, setEmirate] = React.useState("");
@@ -97,10 +98,16 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 													action={async (formData: FormData) => {
 														formData.set("buildingName", name);
 														formData.set("emirate", emirate);
-														await createBuilding(formData);
+														const result = await createBuilding(formData);
+														if (!result.success) {
+															toast.error(result.message);
+															return;
+														}
+														toast.success(result.message);
 														setName("");
 														setEmirate("");
 														setOpenAdd(false);
+														router.refresh();
 													}}>
 													<AlertDialogAction asChild>
 														<Button type='submit'>Confirm</Button>

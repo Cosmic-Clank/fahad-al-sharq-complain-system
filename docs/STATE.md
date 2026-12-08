@@ -15,7 +15,7 @@ _Last updated: 2026-12-08_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261208010000_add_leave_salary_payment`.
+  `20261208020100_fix_ticket_period_check`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 37
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
@@ -24,6 +24,15 @@ _Last updated: 2026-12-08_
 
 ## Recently shipped (newest first)
 
+- 2026-12-08 — **Ticket period on airline tickets** (branch `claude/hr-tickets-allowances-607000`; client request #5: specify the payment year, e.g.
+  2026–2027). `AirlineTicket` got two nullable columns `periodStartYear` / `periodEndYear` (migrations `20261208020000_add_ticket_period` +
+  `20261208020100_fix_ticket_period_check`, additive, applied to production; the second tightens the CHECK, whose first version let a half-filled
+  pair through). The Tickets tab shows a **Period** column "2026–2027"; the form has start + end year (end follows start + 1 until edited by hand,
+  range 2000–2100, end ≥ start, at most 5 years later); **required on every new or edited ticket**, so the form refuses a save without it. Tickets
+  recorded before this keep NULL and show "—" until someone edits them (no backfill; editing pre-fills the ticket's own year as a suggestion).
+  The pre-existing `year` column is untouched. There is no ticket list page, PDF or Excel in the system, so there was nothing else to extend.
+  Activity log records period old → new. Checked: tsc, a scratch script against the real action (temporary employee, deleted): default, custom,
+  same-year, 7 refusals, old ticket edit, DB CHECK, log text.
 - 2026-12-08 — **Leave salary records in HR** (branch `claude/hr-leave-salary-ae90fa`; client request: specify the leave salary, the year it
   belongs to, arrears/accruals, and the payment date). New table `LeaveSalaryPayment` (migration `20261208010000_add_leave_salary_payment`,
   additive, applied to production, table empty). One record per employee per **entitlement year**: leave days, basic-salary snapshot, daily rate

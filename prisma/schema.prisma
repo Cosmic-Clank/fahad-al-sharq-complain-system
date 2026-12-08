@@ -694,6 +694,10 @@ model AirlineTicket {
   destination String
   value       Float?
   notes       String?
+  // Entitlement / payment period shown "2026–2027" (lib/hr-ticket-period.ts). Both null on tickets recorded before
+  // this existed (shown "—" until edited); required together on every new or edited ticket. A DB CHECK mirrors the rules.
+  periodStartYear Int?
+  periodEndYear   Int?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

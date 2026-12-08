@@ -460,6 +460,10 @@ create/delete/credential edits stay admin-only.
   informational. Leave salary = override ?? basic × completed years −
   LEAVE_SALARY_DEDUCTION penalties. Salary Summary (`lib/hr-salary-summary.ts`) is
   computed on demand (no month-end close — client declined).
+- **Airline tickets** (`AirlineTicket`, Tickets tab): `year` + `destination` + `value` + notes, plus the **entitlement period** `periodStartYear`/
+  `periodEndYear` shown "2026–2027" (`lib/hr-ticket-period.ts`: format, default end = start + 1, `validateTicketPeriod`: whole years, 2000–2100,
+  end ≥ start, ≤ 5 years apart). The pair is required whenever a ticket is saved; pre-existing rows keep NULL/NULL and render "—" (never backfilled).
+  A DB CHECK mirrors the rules.
 - **Leave salary records** (`LeaveSalaryPayment`; `lib/hr-leave-salary.ts` client-safe maths/validation,
   `lib/hr-leave-salary-server.ts` reads, actions in `admin/employees/[slug]/leave-salary/actions.ts`, tab component beside it, HR-wide page
   `admin/hr/leave-salary` + `hr_manager/leave-salary`, exports `exportLeaveSalaryXlsx/Pdf` in `hrReportActions.ts` + `buildLeaveSalaryWorkbook`).

@@ -10,8 +10,8 @@ async function page({ params }: { params: Promise<{ slug: string }> }) {
 	const [tickets, profile] = await Promise.all([
 		prismaClient.airlineTicket.findMany({
 			where: { userId },
-			orderBy: { year: "desc" },
-			select: { id: true, year: true, destination: true, value: true, notes: true },
+			orderBy: [{ periodStartYear: { sort: "desc", nulls: "last" } }, { year: "desc" }],
+			select: { id: true, year: true, periodStartYear: true, periodEndYear: true, destination: true, value: true, notes: true },
 		}),
 		prismaClient.employeeProfile.findUnique({ where: { userId }, select: { nationality: true } }),
 	]);

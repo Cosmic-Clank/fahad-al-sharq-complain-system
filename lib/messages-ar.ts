@@ -254,6 +254,11 @@ const MESSAGES_AR: Record<string, string> = {
 	"Failed to delete document. Please try again.": "فشل حذف المستند. يرجى المحاولة مرة أخرى.",
 	"Ticket not found.": "التذكرة غير موجودة.",
 	"Ticket deleted.": "تم حذف التذكرة.",
+	"Enter the ticket period (start and end year).": "أدخل فترة التذكرة (سنة البداية وسنة النهاية).",
+	"The ticket period years must be whole numbers.": "يجب أن تكون سنوات فترة التذكرة أعداداً صحيحة.",
+	"The ticket period years must be between 2000 and 2100.": "يجب أن تكون سنوات فترة التذكرة بين 2000 و2100.",
+	"The period end year cannot be before the start year.": "لا يمكن أن تكون سنة نهاية الفترة قبل سنة البداية.",
+	"The period can cover at most 6 years.": "يمكن أن تشمل الفترة 6 سنوات كحد أقصى.",
 
 	// ── HR: leave salary ──
 	"Only HR can manage leave salary.": "إدارة راتب الإجازة متاحة للموارد البشرية فقط.",

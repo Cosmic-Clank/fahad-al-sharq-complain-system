@@ -14,41 +14,69 @@ import { Loading } from "@/components/ui/loading";
 import { Plane, Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { saveAirlineTicket, deleteAirlineTicket } from "../actions";
+import { defaultPeriodEnd, formatTicketPeriod, validateTicketPeriod } from "@/lib/hr-ticket-period";
 
 export interface TicketRow {
 	id: number;
 	year: number;
+	periodStartYear: number | null;
+	periodEndYear: number | null;
 	destination: string;
 	value: number | null;
 	notes: string | null;
 }
 
+const blankForm = () => {
+	const y = new Date().getFullYear();
+	return { year: String(y), periodStart: String(y), periodEnd: String(defaultPeriodEnd(y)), destination: "", value: "", notes: "" };
+};
+
 export default function TicketsSection({ userId, nationality, tickets }: { userId: number; nationality: string | null; tickets: TicketRow[] }) {
 	const router = useRouter();
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editingId, setEditingId] = useState<number | null>(null);
-	const [form, setForm] = useState({ year: String(new Date().getFullYear()), destination: "", value: "", notes: "" });
+	const [form, setForm] = useState(blankForm);
 	const [isSaving, setIsSaving] = useState(false);
 
 	const openCreate = () => {
 		setEditingId(null);
-		setForm({ year: String(new Date().getFullYear()), destination: "", value: "", notes: "" });
+		setForm(blankForm());
 		setDialogOpen(true);
 	};
 
 	const openEdit = (t: TicketRow) => {
 		setEditingId(t.id);
-		setForm({ year: String(t.year), destination: t.destination, value: t.value === null ? "" : String(t.value), notes: t.notes ?? "" });
+		// A ticket recorded before periods existed starts from its own year as a suggestion; saving confirms it.
+		const start = t.periodStartYear ?? t.year;
+		const end = t.periodEndYear ?? defaultPeriodEnd(start);
+		setForm({ year: String(t.year), periodStart: String(start), periodEnd: String(end), destination: t.destination, value: t.value === null ? "" : String(t.value), notes: t.notes ?? "" });
 		setDialogOpen(true);
 	};
 
+	// Typing a start year moves the end year to start + 1 (the usual two-year entitlement) unless the end year was set by hand.
+	const setPeriodStart = (value: string) => {
+		setForm((f) => {
+			const start = Number(f.periodStart);
+			const endIsDefault = Number.isInteger(start) && f.periodEnd === String(defaultPeriodEnd(start));
+			const next = Number(value);
+			return { ...f, periodStart: value, periodEnd: endIsDefault && Number.isInteger(next) && value !== "" ? String(defaultPeriodEnd(next)) : f.periodEnd };
+		});
+	};
+
 	const handleSave = async () => {
+		const periodError = validateTicketPeriod(form.periodStart, form.periodEnd);
+		if (periodError) {
+			toast.error(periodError);
+			return;
+		}
 		setIsSaving(true);
 		try {
 			const fd = new FormData();
 			if (editingId) fd.append("id", String(editingId));
 			fd.append("userId", String(userId));
 			fd.append("year", form.year);
+			fd.append("periodStartYear", form.periodStart);
+			fd.append("periodEndYear", form.periodEnd);
 			fd.append("destination", form.destination);
 			fd.append("value", form.value);
 			fd.append("notes", form.notes);
@@ -99,6 +127,7 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 					<Table>
 						<TableHeader>
 							<TableRow>
+								<TableHead>Period</TableHead>
 								<TableHead>Year</TableHead>
 								<TableHead>Destination</TableHead>
 								<TableHead>Value</TableHead>
@@ -109,7 +138,10 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 						<TableBody>
 							{tickets.map((t) => (
 								<TableRow key={t.id}>
-									<TableCell className='font-medium'>{t.year}</TableCell>
+									<TableCell className='font-medium whitespace-nowrap' translate='no'>
+										{formatTicketPeriod(t.periodStartYear, t.periodEndYear)}
+									</TableCell>
+									<TableCell>{t.year}</TableCell>
 									<TableCell>{t.destination}</TableCell>
 									<TableCell>{t.value !== null ? `AED ${t.value.toFixed(2)}` : "—"}</TableCell>
 									<TableCell className='text-sm text-gray-600'>{t.notes ?? "—"}</TableCell>
@@ -127,7 +159,7 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 												<AlertDialogHeader>
 													<AlertDialogTitle>Delete ticket?</AlertDialogTitle>
 													<AlertDialogDescription>
-														{t.year} → {t.destination}. This cannot be undone.
+														{t.year} → {t.destination} (period {formatTicketPeriod(t.periodStartYear, t.periodEndYear)}). This cannot be undone.
 													</AlertDialogDescription>
 												</AlertDialogHeader>
 												<AlertDialogFooter>
@@ -154,6 +186,17 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 					</DialogHeader>
 
 					<div className='space-y-3 py-2'>
+						<div className='space-y-1'>
+							<Label>
+								Ticket period (payment years) <span className='text-red-500'>*</span>
+							</Label>
+							<div className='flex items-center gap-2' translate='no'>
+								<Input aria-label='Period start year' type='number' min='2000' max='2100' value={form.periodStart} onChange={(e) => setPeriodStart(e.target.value)} disabled={isSaving} />
+								<span className='text-gray-500'>–</span>
+								<Input aria-label='Period end year' type='number' min='2000' max='2105' value={form.periodEnd} onChange={(e) => setForm({ ...form, periodEnd: e.target.value })} disabled={isSaving} />
+							</div>
+							<p className='text-xs text-gray-500'>The years the ticket entitlement covers, e.g. 2026–2027. The end year follows the start year (start + 1) until you change it.</p>
+						</div>
 						<div className='grid grid-cols-2 gap-3'>
 							<div className='space-y-1'>
 								<Label htmlFor='ticket-year'>Year</Label>

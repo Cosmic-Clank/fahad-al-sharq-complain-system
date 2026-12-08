@@ -651,6 +651,8 @@ model EmployeeProfile {
   id                    Int       @id @default(autoincrement())
   userId                Int       @unique
   nationality           String?
+  /// Free-text job title shown on the technician report and the profile header (null = not set; trimmed, 1-100 chars, DB CHECK)
+  jobTitle              String?
   joiningDate           DateTime?
   basicSalary           Float     @default(0)
   allowances            Float     @default(0)

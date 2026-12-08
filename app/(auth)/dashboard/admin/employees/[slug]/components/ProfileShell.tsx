@@ -33,6 +33,7 @@ export default async function ProfileShell({ children, slug, basePath = "/dashbo
 					role: true,
 					createdAt: true,
 					updatedAt: true,
+					employeeProfile: { select: { jobTitle: true } },
 				},
 		  })
 		: null;
@@ -52,6 +53,11 @@ export default async function ProfileShell({ children, slug, basePath = "/dashbo
 					</h1>
 					{canEditAccount && <EmployeeEditDialog employee={employee} />}
 				</div>
+				{employee.employeeProfile?.jobTitle && (
+					<p className='text-sm text-gray-700 -mt-2' translate='no'>
+						<span className='font-medium'>Job title:</span> {employee.employeeProfile.jobTitle}
+					</p>
+				)}
 				<div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm text-gray-700'>
 					<div className='flex items-center gap-2 min-w-0'>
 						<IdBadge className='w-4 h-4 text-primary shrink-0' />

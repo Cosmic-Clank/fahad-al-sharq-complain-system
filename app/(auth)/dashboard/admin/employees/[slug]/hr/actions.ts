@@ -7,10 +7,13 @@ import { revalidatePath } from "next/cache";
 import { logActivity } from "@/lib/activity-log";
 import { round2 } from "@/lib/hr-payroll";
 import { requireHrAccess } from "@/lib/authz";
+import { jobTitleSchema } from "@/lib/hr-job-title";
 
 const profileSchema = z.object({
 	userId: z.coerce.number().int().positive(),
 	nationality: z.string().max(100).optional().or(z.literal("")),
+	// undefined = the form did not send it (an old page): leave the stored title alone
+	jobTitle: jobTitleSchema.optional(),
 	joiningDate: z
 		.string()
 		.regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -31,6 +34,7 @@ export async function upsertEmployeeProfile(formData: FormData) {
 	const parsed = profileSchema.safeParse({
 		userId: formData.get("userId"),
 		nationality: formData.get("nationality") ?? "",
+		jobTitle: formData.has("jobTitle") ? String(formData.get("jobTitle")) : undefined,
 		joiningDate: formData.get("joiningDate") ?? "",
 		basicSalary: formData.get("basicSalary"),
 		allowances: formData.get("allowances"),
@@ -52,8 +56,12 @@ export async function upsertEmployeeProfile(formData: FormData) {
 	});
 	if (!employee) return { success: false, message: "Employee not found." };
 
+	const oldTitle = (await prismaClient.employeeProfile.findUnique({ where: { userId: d.userId }, select: { jobTitle: true } }))?.jobTitle ?? null;
+	const newTitle = d.jobTitle === undefined ? oldTitle : d.jobTitle || null;
+
 	const data = {
 		nationality: d.nationality || null,
+		jobTitle: newTitle,
 		joiningDate: d.joiningDate ? new Date(`${d.joiningDate}T00:00:00Z`) : null,
 		basicSalary: round2(d.basicSalary),
 		allowances: round2(d.allowances),
@@ -82,7 +90,19 @@ export async function upsertEmployeeProfile(formData: FormData) {
 			details: `${admin.name} updated HR profile of ${employee.fullName} (basic ${data.basicSalary}, allowances ${data.allowances}, start ${data.workStartTime})`,
 		});
 
+		if (newTitle !== oldTitle) {
+			await logActivity({
+				actorId: admin.id,
+				targetUserId: d.userId,
+				action: "HR_JOB_TITLE_UPDATE",
+				entityType: "EmployeeProfile",
+				details: `${admin.name} changed the job title of ${employee.fullName}: ${oldTitle ? `"${oldTitle}"` : "(none)"} -> ${newTitle ? `"${newTitle}"` : "(none)"}`,
+			});
+		}
+
 		revalidatePath(`/dashboard/admin/employees/${d.userId}/hr`);
+		revalidatePath(`/dashboard/admin/employees/${d.userId}`);
+		revalidatePath(`/dashboard/hr_manager/employees/${d.userId}/hr`);
 		return { success: true, message: "HR profile saved." };
 	} catch (error) {
 		console.error("Error saving HR profile:", error);

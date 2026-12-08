@@ -619,6 +619,7 @@ const MESSAGES_AR: Record<string, string> = {
 	"Item history": "سجل الصنف",
 	"Transactions": "الحركات",
 	"This request has no linked stock movement (it is not approved, or was approved before requests were linked to the history).": "لا توجد حركة مخزون مرتبطة بهذا الطلب (لم تتم الموافقة عليه بعد، أو تمت الموافقة عليه قبل ربط الطلبات بالسجل).",
+	"Job title must be at most 100 characters.": "يجب ألا يزيد المسمى الوظيفي عن 100 حرف.",
 	// ── Technician activity report ──
 	"Choose a technician.": "اختر فنياً.",
 	"Choose a date.": "اختر تاريخاً.",

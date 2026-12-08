@@ -507,7 +507,7 @@ create/delete/credential edits stay admin-only.
   - *Attendance* (`attendanceFigures`): present = PRESENT or LATE entries (late shown separately), absent = ABSENT entries, leave = approved leave days **without** an attendance entry
     (an entry wins, as on the attendance sheet), no entry = days up to today with neither. Calendar days include Fridays; there is no working-day calendar. Year: days present, leave days,
     penalties (count + AED; ticket removals have no amount) and bonuses (BONUS + INCENTIVE + OVERTIME, AED, by payslip month) per month, money summed in whole fils.
-  - *Job title*: the HR profile has no job-title field; the header prints "Technician" (`JOB_TITLE_FALLBACK`). Add a nullable `EmployeeProfile.jobTitle` + form field if the client wants it.
+  - *Job title*: `EmployeeProfile.jobTitle` (nullable, trimmed, ≤ 100 chars, DB CHECK; edited on the HR Profile tab, logged as `HR_JOB_TITLE_UPDATE` old → new, shown in the profile header); the report prints it or "—" (`JOB_TITLE_FALLBACK`).
   - Queries are batched, never per job: visits, then in parallel jobs (with all visits for the status), responses, usages, attendance, leave (7 for a month, 6 for a year, counting the technician lookup).
 - **OTHER×3 rule:** every 3rd "Other" early leave in a month auto-creates a
   penalty of `round2(basic/30*2)` with `autoKey` `OTHER3-{userId}-{month}-{n}`;

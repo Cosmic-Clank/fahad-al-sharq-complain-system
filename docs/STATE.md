@@ -15,7 +15,7 @@ _Last updated: 2026-12-08_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261208030000_add_itemised_allowances`.
+  `20261208050000_add_employee_job_title`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 37
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
@@ -24,6 +24,14 @@ _Last updated: 2026-12-08_
 
 ## Recently shipped (newest first)
 
+- 2026-12-08 — **Job title on the HR profile** (same branch as the technician report; the client approved adding it). New nullable `EmployeeProfile.jobTitle`
+  (migration `20261208050000_add_employee_job_title`, additive, applied to production, no row touched or backfilled; DB CHECK: trimmed, 1–100 characters when set).
+  HR Profile tab has a **Job Title** field (admin + HR manager via `upsertEmployeeProfile`: `requireHrAccess`, Zod `jobTitleSchema` in `lib/hr-job-title.ts` — whitespace
+  collapsed, ≤ 100 characters, empty clears; a form opened before this change that does not send the field leaves the title alone; `HR_JOB_TITLE_UPDATE` activity entry
+  `"old" -> "new"` only when it changed). The profile header (both route trees) shows it when set; the **Technician Report** header prints it, or "—" when empty (it used to print
+  "Technician"). Checked: tsc, lint (37, none new), build, the column + CHECK exist in production (read-only), the Zod rules on sample strings. **Not run: the end-to-end test on a temporary
+  employee** (set, edit, same value, stale form, clear, 101 characters, DB CHECK, admin target refused, report header) — the tool sandbox blocked creating a temporary user in production;
+  the script is described in the session report and needs the user's go-ahead. Not checked in a browser.
 - 2026-12-08 — **Technician activity report** (branch `claude/technician-report-fec69d`; client request HR #7: a daily / weekly / monthly / yearly employee report
   with dates, employee name and job title). **No migration, nothing is typed in:** it is compiled from what is already recorded (visits, responses, materials,
   attendance, leave, penalties, bonuses). New **Technician Report** page in the admin HR sidebar and the HR manager sidebar (`…/hr/technician-report`,
@@ -35,8 +43,7 @@ _Last updated: 2026-12-08_
   **What the real data looks like (read this before trusting "hours"):** a "visit" is a Start/End tap pair; the median visit lasts about 3 minutes and about 1 in 7
   (588 of 4,286 recorded) was never ended or ended days later (e.g. one technician's 2026: 160 of 399 visits not timed). Hours therefore only count visits that ended within 12 h, with overlaps
   counted once, and the report says how many visits were not timed. **Also empty in production today:** attendance entries (6 rows for technicians), materials logged on
-  complaints (0 rows), penalties and bonuses (0 rows for technicians) — so those columns show zeros/"—" until the staff use them. **Job title:** the HR profile has no
-  such field, so the report prints "Technician" (the role); an editable title would need one nullable column (waiting on the client). Checked: tsc, lint (37, none new),
+  complaints (0 rows), penalties and bonuses (0 rows for technicians) — so those columns show zeros/"—" until the staff use them. **Job title:** at first the HR profile had no such field and the report printed "Technician"; see the next entry (a real, editable title now exists). Checked: tsc, lint (37, none new),
   build; 224 cross-checks against independent SQL over 16 real technician/period cases (day, week, month, custom, year, midnight boundaries, leave spanning a year end,
   attendance rows) incl. every job row; 53 checks of the report builders on made-up rows (materials, units, notes, attendance rules, penalties, bonuses, merges); the real
   server actions with the login stubbed: PDF text read back, Excel read back, refusals (EMPLOYEE role, no session, bad ids/dates/ranges); timings below; the page rendered
@@ -429,7 +436,7 @@ _Last updated: 2026-12-08_
 
 ## Open questions / waiting on the client
 
-- Technician report: **job title** — the HR profile has no such field (the report prints "Technician"); ask whether to add an editable one. Ask whether the 12-hour cap on a counted visit is right, and whether technicians should be asked to end their visits (a third of one technician's 2026 visits were never ended or ran days).
+- Technician report: nobody has filled in a **job title** yet (existing profiles are empty; the report shows "—"). Ask whether the 12-hour cap on a counted visit is right, and whether technicians should be asked to end their visits (a third of one technician's 2026 visits were never ended or ran days).
 - "ppv" on airline tickets was never explained; tickets use generic value/notes.
 
 ## Next up

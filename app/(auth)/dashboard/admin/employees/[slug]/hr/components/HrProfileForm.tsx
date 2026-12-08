@@ -9,11 +9,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loading } from "@/components/ui/loading";
 import { toast } from "@/lib/notify";
 import { upsertEmployeeProfile } from "../actions";
+import { JOB_TITLE_MAX } from "@/lib/hr-job-title";
 
 interface HrProfileFormProps {
 	userId: number;
 	initial: {
 		nationality: string;
+		jobTitle: string;
 		joiningDate: string; // "YYYY-MM-DD" or ""
 		basicSalary: number;
 		allowances: number;
@@ -28,6 +30,7 @@ export default function HrProfileForm({ userId, initial }: HrProfileFormProps) {
 	const [isSaving, setIsSaving] = useState(false);
 	const [form, setForm] = useState({
 		nationality: initial.nationality,
+		jobTitle: initial.jobTitle,
 		joiningDate: initial.joiningDate,
 		basicSalary: String(initial.basicSalary),
 		allowances: String(initial.allowances),
@@ -45,6 +48,7 @@ export default function HrProfileForm({ userId, initial }: HrProfileFormProps) {
 			const fd = new FormData();
 			fd.append("userId", String(userId));
 			fd.append("nationality", form.nationality);
+			fd.append("jobTitle", form.jobTitle);
 			fd.append("joiningDate", form.joiningDate);
 			fd.append("basicSalary", form.basicSalary || "0");
 			fd.append("allowances", form.allowances || "0");
@@ -74,6 +78,11 @@ export default function HrProfileForm({ userId, initial }: HrProfileFormProps) {
 				<div className='space-y-1'>
 					<Label htmlFor='nationality'>Nationality</Label>
 					<Input id='nationality' value={form.nationality} onChange={set("nationality")} placeholder='e.g. Pakistani' disabled={isSaving} />
+				</div>
+				<div className='space-y-1'>
+					<Label htmlFor='jobTitle'>Job Title</Label>
+					<Input id='jobTitle' value={form.jobTitle} onChange={set("jobTitle")} maxLength={JOB_TITLE_MAX} placeholder='e.g. AC Technician' disabled={isSaving} />
+					<p className='text-xs text-gray-500'>Shown on the profile and on the Technician Report. Leave empty for none.</p>
 				</div>
 				<div className='space-y-1'>
 					<Label htmlFor='joiningDate'>Joining Date</Label>

@@ -327,4 +327,5 @@ export function sumAed(values: number[]): number {
 	return fils / 100;
 }
 
-export const JOB_TITLE_FALLBACK = "Technician";
+/** Printed when the HR profile has no job title */
+export const JOB_TITLE_FALLBACK = "—";

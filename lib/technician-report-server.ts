@@ -37,12 +37,14 @@ import {
 export interface TechnicianInfo {
 	id: number;
 	fullName: string;
+	/** From the HR profile; null = none */
+	jobTitle?: string | null;
 }
 
 /** The technician (an EMPLOYEE account), or null when the id is not one. */
 export async function loadTechnician(id: number): Promise<TechnicianInfo | null> {
-	const user = await prismaClient.user.findFirst({ where: { id, role: "EMPLOYEE" }, select: { id: true, fullName: true } });
-	return user;
+	const user = await prismaClient.user.findFirst({ where: { id, role: "EMPLOYEE" }, select: { id: true, fullName: true, employeeProfile: { select: { jobTitle: true } } } });
+	return user ? { id: user.id, fullName: user.fullName, jobTitle: user.employeeProfile?.jobTitle ?? null } : null;
 }
 
 /** Technicians for the picker. */
@@ -56,8 +58,7 @@ function header(tech: TechnicianInfo, period: ReportPeriod, generatedBy: string,
 	return {
 		technicianId: tech.id,
 		employeeName: tech.fullName,
-		// The HR profile has no job-title field; every account in this report is a technician (role EMPLOYEE).
-		jobTitle: JOB_TITLE_FALLBACK,
+		jobTitle: tech.jobTitle?.trim() || JOB_TITLE_FALLBACK,
 		mode: period.mode,
 		periodLabel: period.label,
 		from: period.from,

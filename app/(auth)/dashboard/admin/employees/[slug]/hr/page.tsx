@@ -30,6 +30,7 @@ async function page({ params }: { params: Promise<{ slug: string }> }) {
 
 	const initial = {
 		nationality: profile?.nationality ?? "",
+		jobTitle: profile?.jobTitle ?? "",
 		joiningDate: profile?.joiningDate ? profile.joiningDate.toISOString().slice(0, 10) : "",
 		basicSalary: profile?.basicSalary ?? 0,
 		allowances: profile?.allowances ?? 0,

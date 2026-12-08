@@ -137,7 +137,7 @@ components/ui/              # shadcn/ui components
 - **Buildings** — list of buildings with emirate; complaints and inventory requests point to them by `buildingId` (show the CURRENT name
   with `lib/building-link.ts`, filter with `lib/building-link-server.ts` — never by the stored `buildingName` text alone)
 - **Inventory / InventoryTransaction / InventoryRequest / EmployeeInventory / ComplaintInventoryUsage** — stock, restocks, requests, technicians' own stock, usage per complaint
-- **HR:** EmployeeProfile, AttendanceRecord, EmployeeDocument, AirlineTicket, Penalty, Bonus,
+- **HR:** EmployeeProfile, AttendanceRecord, EmployeeDocument, AirlineTicket, Penalty, Bonus (`kind` BONUS/INCENTIVE/OVERTIME), EmployeeAllowance,
   PassportHandover, LeaveRequest, LeaveSalaryPayment, JointLetter, ActivityLog — see docs/ARCHITECTURE.md
 - Complaint **status is computed** from WorkTimes, never stored
 
@@ -168,6 +168,8 @@ components/ui/              # shadcn/ui components
 - Quantities and units: never print or validate a quantity with a bare `item.unit` — a custom unit is `unit = CUSTOM` + `customUnitId`.
   Select `...UNIT_SELECT` (or `include: WITH_UNIT`) wherever an item's unit is read and pass the row (or `unitRef(row)`) to
   `formatQty` / `isValidQtyForUnit` / `qtyStep` (`lib/inventory-units.ts`; the types reject the bare enum on purpose)
+- Allowances: never read `EmployeeProfile.allowances` alone as "the allowances" — it is only the older lump sum. Money on a payslip comes from `computePayslip`
+  (`lib/hr-payroll.ts`) fed with `allowanceItems` from `getAllowanceItemsForMonth` / the summary builder, never from a hand-rolled sum
 - Stock changes must be atomic: conditional `updateMany` / transactions, compare with `QTY_EPSILON`
 - ESLint errors are ignored during `next build` — fix them separately with `pnpm lint`
 - Parallel sessions share the one production DB: give temporary test data a name no other session uses (not just `ZZ-TEMP…`) and delete only rows you created by id — another session's cleanup by name pattern deleted a colleague's items once

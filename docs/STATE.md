@@ -15,7 +15,7 @@ _Last updated: 2026-12-08_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261208020100_fix_ticket_period_check`.
+  `20261208030000_add_itemised_allowances`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 37
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
@@ -24,6 +24,17 @@ _Last updated: 2026-12-08_
 
 ## Recently shipped (newest first)
 
+- 2026-12-08 — **Itemised allowances** (branch `claude/hr-tickets-allowances-607000`; client request #6: clear allowance options with details and amounts —
+  housing, transportation, bonuses, incentives, phone, overtime). Before: one lump-sum number `EmployeeProfile.allowances` (every month, retroactive)
+  plus `Bonus` rows (month + amount + note). Now (migration `20261208030000_add_itemised_allowances`, additive, applied to production): new table
+  `EmployeeAllowance` for **recurring** allowances (housing / transportation / phone / other with a custom name; amount in whole fils, details, first month,
+  optional last month; counts only in months it covers, so past months never change; one per type for overlapping months), and `Bonus.kind`
+  (BONUS / INCENTIVE / OVERTIME, default BONUS) so the existing per-month payments table also carries **incentives and overtime**. The old lump sum is
+  untouched and still counted, shown as "General allowance (not itemised)" (set it to 0 once itemised ones replace it; a warning shows if both exist). New
+  **Allowances** tab on the employee profile (admin + HR manager). Payslip lines, the Salary Summary (screen / PDF / Excel: Housing, Transport, Phone,
+  Other & general, Bonuses, Incentives, Overtime) and the clearance form use them; gross = basic + all allowances + bonus + incentive + overtime. Existing
+  figures do not change: summaries of the last 6 months for all 26 staff were identical before/after (1,308 values), and 20,000 random payslips match the old
+  formula. Checked: tsc, lint (37, none new), build, scratch script (86 checks, temp employee, deleted). Not checked: the pages in a signed-in browser.
 - 2026-12-08 — **Ticket period on airline tickets** (branch `claude/hr-tickets-allowances-607000`; client request #5: specify the payment year, e.g.
   2026–2027). `AirlineTicket` got two nullable columns `periodStartYear` / `periodEndYear` (migrations `20261208020000_add_ticket_period` +
   `20261208020100_fix_ticket_period_check`, additive, applied to production; the second tightens the CHECK, whose first version let a half-filled

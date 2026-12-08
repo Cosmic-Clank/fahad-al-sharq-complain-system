@@ -236,6 +236,8 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 					</Button>
 				</div>
 
+				<p className='text-xs text-gray-500 -mt-2'>Incentives and overtime are recorded in the Allowances tab.</p>
+
 				{bonuses.length === 0 ? (
 					<Card className='p-8 text-center text-gray-500 text-sm'>No bonuses recorded.</Card>
 				) : (

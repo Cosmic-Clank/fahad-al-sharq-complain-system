@@ -41,6 +41,7 @@ model User {
   airlineTickets AirlineTicket[]
   penalties Penalty[]
   bonuses Bonus[]
+  employeeAllowances EmployeeAllowance[]
   passportHandovers PassportHandover[]
   leaveRequests LeaveRequest[]
   leaveSalaryPayments LeaveSalaryPayment[]
@@ -624,6 +625,20 @@ enum PenaltyType {
   TICKET_REMOVAL
 }
 
+enum AllowanceType {
+  HOUSING
+  TRANSPORTATION
+  PHONE
+  OTHER
+}
+
+// What kind of per-month payment a Bonus row is (the table kept its name; rows from before this existed are BONUS).
+enum BonusKind {
+  BONUS
+  INCENTIVE
+  OVERTIME
+}
+
 enum PassportHandoverStatus {
   REQUESTED
   APPROVED
@@ -731,6 +746,7 @@ model Penalty {
 model Bonus {
   id        Int      @id @default(autoincrement())
   userId    Int
+  kind      BonusKind @default(BONUS) // BONUS / INCENTIVE / OVERTIME: all are one-off or monthly-variable payments on that month's payslip
   amount    Float
   note      String?
   month     String // "YYYY-MM" payslip it applies to
@@ -740,6 +756,27 @@ model Bonus {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, month])
+}
+
+// A RECURRING monthly allowance that is part of the employee's package (housing, transportation, phone, or a named OTHER).
+// It counts in every payslip month from effectiveFrom through endMonth (null = still running); it never touches earlier months.
+// The pre-existing lump sum EmployeeProfile.allowances is kept as is and counted next to these rows ("general allowance").
+// Money is AED, whole fils (DB CHECK). One-off / month-by-month payments (bonus, incentive, overtime) are Bonus rows.
+model EmployeeAllowance {
+  id            Int           @id @default(autoincrement())
+  userId        Int
+  type          AllowanceType
+  customName    String? // required exactly when type = OTHER
+  amount        Float
+  details       String?
+  effectiveFrom String // "YYYY-MM" first payslip month it applies to
+  endMonth      String? // "YYYY-MM" last month it applies to; null = until changed
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model PassportHandover {

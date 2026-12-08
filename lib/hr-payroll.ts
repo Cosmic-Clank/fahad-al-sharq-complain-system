@@ -1,5 +1,7 @@
 // Payroll math for the HR system. All money values are AED floats — always
-// pass results through round2() before storing or displaying.
+// pass results through round2() before storing or displaying. computePayslip sums in whole fils (exact).
+import { allowanceName, PAY_KIND_LABELS, type AllowanceTypeValue, type PayKind } from "./hr-allowances";
+import { fromFils, toFils } from "./hr-leave-salary";
 
 export function round2(n: number): number {
 	return Math.round(n * 100) / 100;
@@ -49,10 +51,33 @@ export interface PayslipLine {
 	kind: "earning" | "deduction";
 }
 
+/** Recurring allowance already filtered to the payslip month (see allowanceAppliesInMonth). */
+export interface PayslipAllowance {
+	type: AllowanceTypeValue;
+	customName: string | null;
+	amount: number;
+	details: string | null;
+}
+
+export interface PayslipAllowanceBreakdown {
+	housing: number;
+	transportation: number;
+	phone: number;
+	/** itemised allowances of type OTHER */
+	other: number;
+	/** the older single lump sum EmployeeProfile.allowances, not itemised */
+	general: number;
+}
+
 export interface PayslipResult {
 	basic: number;
+	/** all recurring allowances: housing + transportation + phone + other + general */
 	allowances: number;
+	allowanceBreakdown: PayslipAllowanceBreakdown;
+	/** payments of kind BONUS / INCENTIVE / OVERTIME recorded for the month */
 	totalBonuses: number;
+	totalIncentives: number;
+	totalOvertime: number;
 	gross: number;
 	totalDeductions: number;
 	net: number;
@@ -62,6 +87,8 @@ export interface PayslipResult {
 export interface PayslipBonus {
 	amount: number;
 	note: string | null;
+	/** missing = BONUS (rows from before incentives and overtime existed) */
+	kind?: PayKind;
 }
 
 export interface PayslipPenalty {
@@ -72,35 +99,68 @@ export interface PayslipPenalty {
 }
 
 /**
- * Monthly payslip: basic + allowances + bonuses − SALARY_DEDUCTION penalties.
+ * Monthly payslip: basic + allowances + bonuses/incentives/overtime − SALARY_DEDUCTION penalties.
  * LEAVE_SALARY_DEDUCTION affects the leave balance (not the payslip);
  * TICKET_REMOVAL is informational only.
+ *
+ * Allowances = the older lump sum (`allowances`, shown as "general") + the itemised recurring allowances that apply to this month
+ * (`allowanceItems`). Sums are exact in whole fils. With no itemised allowances the payslip is line-for-line what it always was
+ * ("Allowances" as one line), so months recorded before itemising existed do not change.
  */
-export function computePayslip(input: { basicSalary: number; allowances: number; bonuses: PayslipBonus[]; penalties: PayslipPenalty[] }): PayslipResult {
-	const basic = round2(input.basicSalary);
-	const allowances = round2(input.allowances);
+export function computePayslip(input: { basicSalary: number; allowances: number; allowanceItems?: PayslipAllowance[]; bonuses: PayslipBonus[]; penalties: PayslipPenalty[] }): PayslipResult {
+	const basicF = toFils(input.basicSalary);
+	const generalF = toFils(input.allowances);
+	const items = input.allowanceItems ?? [];
 
-	const lines: PayslipLine[] = [
-		{ label: "Basic salary", amount: basic, kind: "earning" },
-		{ label: "Allowances", amount: allowances, kind: "earning" },
-	];
+	const lines: PayslipLine[] = [{ label: "Basic salary", amount: fromFils(basicF), kind: "earning" }];
 
-	let totalBonuses = 0;
-	for (const b of input.bonuses) {
-		totalBonuses += b.amount;
-		lines.push({ label: b.note ? `Bonus — ${b.note}` : "Bonus", amount: round2(b.amount), kind: "earning" });
+	const byType = { HOUSING: 0, TRANSPORTATION: 0, PHONE: 0, OTHER: 0 } as Record<AllowanceTypeValue, number>;
+	if (items.length === 0) {
+		lines.push({ label: "Allowances", amount: fromFils(generalF), kind: "earning" });
+	} else {
+		for (const a of items) {
+			const f = toFils(a.amount);
+			byType[a.type] += f;
+			lines.push({ label: a.details ? `${allowanceName(a)} — ${a.details}` : allowanceName(a), amount: fromFils(f), kind: "earning" });
+		}
+		if (generalF !== 0) lines.push({ label: "General allowance (not itemised)", amount: fromFils(generalF), kind: "earning" });
 	}
-	totalBonuses = round2(totalBonuses);
+	const allowancesF = generalF + byType.HOUSING + byType.TRANSPORTATION + byType.PHONE + byType.OTHER;
 
-	let totalDeductions = 0;
+	const payF = { BONUS: 0, INCENTIVE: 0, OVERTIME: 0 } as Record<PayKind, number>;
+	for (const b of input.bonuses) {
+		const kind: PayKind = b.kind ?? "BONUS";
+		const f = toFils(b.amount);
+		payF[kind] += f;
+		const base = PAY_KIND_LABELS[kind];
+		lines.push({ label: b.note ? `${base} — ${b.note}` : base, amount: fromFils(f), kind: "earning" });
+	}
+
+	let deductionsF = 0;
 	for (const p of input.penalties) {
 		if (p.type !== "SALARY_DEDUCTION" || p.amount === null) continue;
-		totalDeductions += p.amount;
+		deductionsF += toFils(p.amount);
 		const label = p.isAutomatic ? "Deduction (automatic) — 3× 'Other' early leave" : p.details ? `Deduction — ${p.details}` : "Salary deduction";
-		lines.push({ label, amount: round2(p.amount), kind: "deduction" });
+		lines.push({ label, amount: fromFils(toFils(p.amount)), kind: "deduction" });
 	}
-	totalDeductions = round2(totalDeductions);
 
-	const gross = round2(basic + allowances + totalBonuses);
-	return { basic, allowances, totalBonuses, gross, totalDeductions, net: round2(gross - totalDeductions), lines };
+	const grossF = basicF + allowancesF + payF.BONUS + payF.INCENTIVE + payF.OVERTIME;
+	return {
+		basic: fromFils(basicF),
+		allowances: fromFils(allowancesF),
+		allowanceBreakdown: {
+			housing: fromFils(byType.HOUSING),
+			transportation: fromFils(byType.TRANSPORTATION),
+			phone: fromFils(byType.PHONE),
+			other: fromFils(byType.OTHER),
+			general: fromFils(generalF),
+		},
+		totalBonuses: fromFils(payF.BONUS),
+		totalIncentives: fromFils(payF.INCENTIVE),
+		totalOvertime: fromFils(payF.OVERTIME),
+		gross: fromFils(grossF),
+		totalDeductions: fromFils(deductionsF),
+		net: fromFils(grossF - deductionsF),
+		lines,
+	};
 }

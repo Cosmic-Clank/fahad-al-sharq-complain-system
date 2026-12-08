@@ -84,8 +84,9 @@ export default function HrProfileForm({ userId, initial }: HrProfileFormProps) {
 					<Input id='basicSalary' type='number' min='0' step='0.01' value={form.basicSalary} onChange={set("basicSalary")} disabled={isSaving} />
 				</div>
 				<div className='space-y-1'>
-					<Label htmlFor='allowances'>Allowances (AED)</Label>
+					<Label htmlFor='allowances'>General allowance, not itemised (AED)</Label>
 					<Input id='allowances' type='number' min='0' step='0.01' value={form.allowances} onChange={set("allowances")} disabled={isSaving} />
+					<p className='text-xs text-gray-500'>The single allowance amount, counted every month. Housing, transportation, phone and other allowances are added one by one in the Allowances tab; set this to 0 once they replace it.</p>
 				</div>
 				<div className='space-y-1'>
 					<Label htmlFor='workStartTime'>Work Start Time</Label>

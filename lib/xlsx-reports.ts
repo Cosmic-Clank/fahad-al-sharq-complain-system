@@ -184,14 +184,14 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 	wb.creator = "Fahad Al Sharq AC Systems LLC";
 	const ws = wb.addWorksheet(`Salaries ${summary.month}`, { views: [{ state: "frozen", xSplit: 1, ySplit: 4 }] });
 
-	const headers = ["Employee", "Basic", "Allowances", "Bonuses", "Gross", "Deductions", "Net Pay", "Present", "Late", "Absent", "Leave salary paid"];
+	const headers = ["Employee", "Basic", "Housing allowance", "Transportation allowance", "Phone allowance", "Other & general allowances", "Total allowances", "Bonuses", "Incentives", "Overtime", "Gross", "Deductions", "Net Pay", "Present", "Late", "Absent", "Leave salary paid"];
 	const money = "#,##0.00";
 
 	ws.mergeCells(1, 1, 1, headers.length);
 	ws.getCell(1, 1).value = `Fahad Al Sharq AC Systems LLC — Monthly Salary Summary — ${monthLabel(summary.month)}`;
 	ws.getCell(1, 1).font = { bold: true, size: 13 };
 	ws.mergeCells(2, 1, 2, headers.length);
-	ws.getCell(2, 1).value = "Amounts in AED. Net = basic + allowances + bonuses − salary deductions. Attendance = days recorded this month. Leave salary paid = leave salary paid with a payment date in this month (not part of Net Pay).";
+	ws.getCell(2, 1).value = "Amounts in AED. Net = basic + allowances (housing, transportation, phone, other & general) + bonuses + incentives + overtime − salary deductions. Other & general = itemised 'Other' allowances plus the older general (not itemised) allowance. Attendance = days recorded this month. Leave salary paid = leave salary paid with a payment date in this month (not part of Net Pay).";
 	ws.getCell(2, 1).font = { size: 9, color: { argb: "FF6B7280" } };
 
 	const header = ws.getRow(4);
@@ -206,22 +206,22 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 	const writeRow = (r: number, name: string, v: SalarySummary["totals"]) => {
 		const row = ws.getRow(r);
 		row.getCell(1).value = name;
-		[v.basic, v.allowances, v.bonuses, v.gross, v.deductions, v.net].forEach((n, i) => {
+		[v.basic, v.housing, v.transportation, v.phone, v.otherAllowances, v.allowances, v.bonuses, v.incentives, v.overtime, v.gross, v.deductions, v.net].forEach((n, i) => {
 			row.getCell(2 + i).value = n;
 			row.getCell(2 + i).numFmt = money;
 		});
 		[v.present, v.late, v.absent].forEach((n, i) => {
-			row.getCell(8 + i).value = n;
-			row.getCell(8 + i).alignment = { horizontal: "center" };
+			row.getCell(14 + i).value = n;
+			row.getCell(14 + i).alignment = { horizontal: "center" };
 		});
-		row.getCell(11).value = v.leaveSalaryPaid;
-		row.getCell(11).numFmt = money;
+		row.getCell(17).value = v.leaveSalaryPaid;
+		row.getCell(17).numFmt = money;
 		return row;
 	};
 
 	summary.rows.forEach((row, i) => {
 		const wsRow = writeRow(5 + i, row.hasProfile ? row.fullName : `${row.fullName} (no HR profile)`, row);
-		wsRow.getCell(7).font = { bold: true };
+		wsRow.getCell(13).font = { bold: true };
 	});
 	const totalRow = writeRow(5 + summary.rows.length, "TOTAL", summary.totals);
 	totalRow.eachCell((cell) => {
@@ -230,9 +230,11 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 	});
 
 	ws.getColumn(1).width = 30;
-	for (let i = 2; i <= 7; i++) ws.getColumn(i).width = 13;
-	for (let i = 8; i <= 10; i++) ws.getColumn(i).width = 9;
-	ws.getColumn(11).width = 17;
+	for (let i = 2; i <= 13; i++) ws.getColumn(i).width = 14;
+	for (let i = 14; i <= 16; i++) ws.getColumn(i).width = 9;
+	ws.getColumn(17).width = 17;
+	header.height = 32;
+	for (let i = 1; i <= headers.length; i++) header.getCell(i).alignment = { horizontal: i === 1 ? "left" : "center", vertical: "middle", wrapText: true };
 
 	return wb;
 }

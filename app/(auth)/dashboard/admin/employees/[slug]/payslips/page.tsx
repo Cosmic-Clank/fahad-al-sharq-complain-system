@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ChevronLeft, ChevronRight, Receipt, AlertTriangle } from "lucide-react";
 import { computePayslip } from "@/lib/hr-payroll";
+import { getAllowanceItemsForMonth } from "@/lib/hr-allowances-server";
 import { currentMonthDubai, shiftMonth, monthLabel } from "@/lib/hr-dates";
 import DownloadPdfButton from "@/app/(auth)/dashboard/admin/hr/components/DownloadPdfButton";
 import { exportPayslipPdf } from "@/app/(auth)/dashboard/admin/hr/hrReportActions";
@@ -17,9 +18,10 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 	const userId = Number(slug);
 	const month = sp.month && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : currentMonthDubai();
 
-	const [profile, bonuses, penalties] = await Promise.all([
+	const [profile, allowanceItems, bonuses, penalties] = await Promise.all([
 		prismaClient.employeeProfile.findUnique({ where: { userId } }),
-		prismaClient.bonus.findMany({ where: { userId, month }, select: { amount: true, note: true } }),
+		getAllowanceItemsForMonth(userId, month),
+		prismaClient.bonus.findMany({ where: { userId, month }, select: { amount: true, note: true, kind: true }, orderBy: { id: "asc" } }),
 		prismaClient.penalty.findMany({
 			where: { userId, effectiveMonth: month },
 			select: { type: true, amount: true, details: true, isAutomatic: true },
@@ -29,6 +31,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 	const payslip = computePayslip({
 		basicSalary: profile?.basicSalary ?? 0,
 		allowances: profile?.allowances ?? 0,
+		allowanceItems,
 		bonuses,
 		penalties,
 	});
@@ -59,7 +62,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 			{!profile && (
 				<div className='flex items-start gap-2 text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-md p-3'>
 					<AlertTriangle className='w-4 h-4 mt-0.5 shrink-0' />
-					<span>No HR profile — salary fields are 0. Set basic salary and allowances in the HR Profile tab.</span>
+					<span>No HR profile — salary fields are 0. Set basic salary in the HR Profile tab and allowances in the Allowances tab.</span>
 				</div>
 			)}
 
@@ -82,7 +85,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 							</TableRow>
 						))}
 						<TableRow className='border-t-2'>
-							<TableCell className='font-semibold'>Gross (basic + allowances + bonuses)</TableCell>
+							<TableCell className='font-semibold'>Gross (basic + allowances + bonuses, incentives and overtime)</TableCell>
 							<TableCell className='text-right font-semibold'>{payslip.gross.toFixed(2)}</TableCell>
 						</TableRow>
 						<TableRow>

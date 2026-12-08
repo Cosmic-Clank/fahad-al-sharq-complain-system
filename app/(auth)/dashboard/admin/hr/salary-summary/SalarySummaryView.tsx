@@ -25,7 +25,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 					<Wallet className='h-6 w-6 text-primary' />
 					<h1 className='text-3xl font-bold'>Salary Summary</h1>
 				</div>
-				<p className='text-gray-600 mt-1'>Every employee&apos;s salary for the month: basic + allowances + bonuses − salary deductions, with attendance days. Figures match each employee&apos;s Payslips tab. &quot;Leave salary paid&quot; is leave salary paid in this month (by payment date); it is shown for information and is not part of Net Pay.</p>
+				<p className='text-gray-600 mt-1'>Every employee&apos;s salary for the month: basic + allowances (housing, transportation, phone, other) + bonuses + incentives + overtime − salary deductions, with attendance days. &quot;Other &amp; general&quot; = itemised &quot;Other&quot; allowances plus the older general (not itemised) allowance. Figures match each employee&apos;s Payslips tab. &quot;Leave salary paid&quot; is leave salary paid in this month (by payment date); it is shown for information and is not part of Net Pay.</p>
 			</div>
 
 			<div className='flex items-center justify-between flex-wrap gap-3'>
@@ -49,13 +49,13 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 			</div>
 
 			{isCurrentMonth && (
-				<p className='text-xs text-gray-500'>This month is still in progress — totals will change as bonuses, deductions and attendance are recorded.</p>
+				<p className='text-xs text-gray-500'>This month is still in progress — totals will change as bonuses, overtime, deductions and attendance are recorded.</p>
 			)}
 
 			{profileless.length > 0 && (
 				<div className='flex items-start gap-2 text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-md p-3'>
 					<AlertTriangle className='w-4 h-4 mt-0.5 shrink-0' />
-					<span>No HR profile (salary shown as 0): {profileless.map((r) => r.fullName).join(", ")}. Set basic salary and allowances in the employee&apos;s HR Profile tab.</span>
+					<span>No HR profile (salary shown as 0): {profileless.map((r) => r.fullName).join(", ")}. Set basic salary in the employee&apos;s HR Profile tab and allowances in the Allowances tab.</span>
 				</div>
 			)}
 
@@ -65,8 +65,13 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 						<TableRow>
 							<TableHead>Employee</TableHead>
 							<TableHead className='text-right'>Basic</TableHead>
-							<TableHead className='text-right'>Allowances</TableHead>
+							<TableHead className='text-right'>Housing</TableHead>
+							<TableHead className='text-right'>Transport</TableHead>
+							<TableHead className='text-right'>Phone</TableHead>
+							<TableHead className='text-right'>Other &amp; general</TableHead>
 							<TableHead className='text-right'>Bonuses</TableHead>
+							<TableHead className='text-right'>Incentives</TableHead>
+							<TableHead className='text-right'>Overtime</TableHead>
 							<TableHead className='text-right'>Gross</TableHead>
 							<TableHead className='text-right'>Deductions</TableHead>
 							<TableHead className='text-right'>Net Pay (AED)</TableHead>
@@ -81,7 +86,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 					<TableBody>
 						{rows.length === 0 && (
 							<TableRow>
-								<TableCell colSpan={11} className='text-center text-sm text-gray-500 py-6'>
+								<TableCell colSpan={16} className='text-center text-sm text-gray-500 py-6'>
 									No employees found.
 								</TableCell>
 							</TableRow>
@@ -95,8 +100,13 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 									<div className='text-xs text-gray-500'>@{row.username}</div>
 								</TableCell>
 								<TableCell className='text-right'>{aed(row.basic)}</TableCell>
-								<TableCell className='text-right'>{aed(row.allowances)}</TableCell>
+								<TableCell className='text-right'>{aed(row.housing)}</TableCell>
+								<TableCell className='text-right'>{aed(row.transportation)}</TableCell>
+								<TableCell className='text-right'>{aed(row.phone)}</TableCell>
+								<TableCell className='text-right'>{aed(row.otherAllowances)}</TableCell>
 								<TableCell className='text-right'>{aed(row.bonuses)}</TableCell>
+								<TableCell className='text-right'>{aed(row.incentives)}</TableCell>
+								<TableCell className='text-right'>{aed(row.overtime)}</TableCell>
 								<TableCell className='text-right'>{aed(row.gross)}</TableCell>
 								<TableCell className={`text-right ${row.deductions ? "text-red-700" : ""}`}>{row.deductions ? `−${aed(row.deductions)}` : aed(0)}</TableCell>
 								<TableCell className='text-right font-semibold text-green-700'>{aed(row.net)}</TableCell>
@@ -112,8 +122,13 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 							<TableRow className='font-bold'>
 								<TableCell>Total ({rows.length} employees)</TableCell>
 								<TableCell className='text-right'>{aed(totals.basic)}</TableCell>
-								<TableCell className='text-right'>{aed(totals.allowances)}</TableCell>
+								<TableCell className='text-right'>{aed(totals.housing)}</TableCell>
+								<TableCell className='text-right'>{aed(totals.transportation)}</TableCell>
+								<TableCell className='text-right'>{aed(totals.phone)}</TableCell>
+								<TableCell className='text-right'>{aed(totals.otherAllowances)}</TableCell>
 								<TableCell className='text-right'>{aed(totals.bonuses)}</TableCell>
+								<TableCell className='text-right'>{aed(totals.incentives)}</TableCell>
+								<TableCell className='text-right'>{aed(totals.overtime)}</TableCell>
 								<TableCell className='text-right'>{aed(totals.gross)}</TableCell>
 								<TableCell className='text-right text-red-700'>{totals.deductions ? `−${aed(totals.deductions)}` : aed(0)}</TableCell>
 								<TableCell className='text-right text-green-700'>{aed(totals.net)}</TableCell>

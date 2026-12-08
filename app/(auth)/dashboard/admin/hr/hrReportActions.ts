@@ -4,13 +4,15 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { HR_STAFF_ROLES } from "@/lib/hr-roles";
 import { Buffer } from "node:buffer";
 import prismaClient from "@/lib/prisma";
-import { daysInMonth, monthLabel, todayYmdDubai } from "@/lib/hr-dates";
+import { currentMonthDubai, daysInMonth, monthLabel, todayYmdDubai } from "@/lib/hr-dates";
+import { allowanceName, PAY_KIND_LABELS } from "@/lib/hr-allowances";
 import { computeLeaveSalary, computePayslip } from "@/lib/hr-payroll";
 import { formatLeaveDate, LEAVE_STATUS_LABELS, LEAVE_TYPE_LABELS } from "@/lib/hr-leave";
 import { buildAttendanceWorkbook, buildLeaveSalaryWorkbook, buildSalarySummaryWorkbook, workbookToBase64, XLSX_MIME } from "@/lib/xlsx-reports";
 import { LEAVE_SALARY_STATUSES, LEAVE_SALARY_STATUS_LABELS, totalsOf, type LeaveSalaryRow } from "@/lib/hr-leave-salary";
 import { getLeaveSalaryRows } from "@/lib/hr-leave-salary-server";
 import { getSalarySummary } from "@/lib/hr-salary-summary";
+import { getAllowanceItemsForMonth } from "@/lib/hr-allowances-server";
 import { getApprovedLeaveDays } from "@/lib/hr-leave-server";
 import { describePenalty, JOINT_LETTER_TYPE_LABELS } from "@/lib/joint-letters";
 import { isValidSignature } from "@/lib/signature-server";
@@ -165,15 +167,16 @@ export async function exportPayslipPdf(userId: number, month: string): Promise<P
 	if (!admin) return { success: false, message: "Only admins can export reports." };
 	if (!/^\d{4}-\d{2}$/.test(month)) return { success: false, message: "Invalid month." };
 
-	const [user, profile, bonuses, penalties] = await Promise.all([
+	const [user, profile, allowanceItems, bonuses, penalties] = await Promise.all([
 		prismaClient.user.findUnique({ where: { id: userId }, select: { fullName: true, username: true } }),
 		prismaClient.employeeProfile.findUnique({ where: { userId } }),
-		prismaClient.bonus.findMany({ where: { userId, month }, select: { amount: true, note: true } }),
+		getAllowanceItemsForMonth(userId, month),
+		prismaClient.bonus.findMany({ where: { userId, month }, select: { amount: true, note: true, kind: true }, orderBy: { id: "asc" } }),
 		prismaClient.penalty.findMany({ where: { userId, effectiveMonth: month }, select: { type: true, amount: true, details: true, isAutomatic: true } }),
 	]);
 	if (!user) return { success: false, message: "Employee not found." };
 
-	const payslip = computePayslip({ basicSalary: profile?.basicSalary ?? 0, allowances: profile?.allowances ?? 0, bonuses, penalties });
+	const payslip = computePayslip({ basicSalary: profile?.basicSalary ?? 0, allowances: profile?.allowances ?? 0, allowanceItems, bonuses, penalties });
 
 	const doc = await PDFDocument.create();
 	const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -200,7 +203,7 @@ export async function exportPayslipPdf(userId: number, month: string): Promise<P
 	y -= 12;
 	page.drawLine({ start: { x: M, y }, end: { x: A4W - M, y }, thickness: 1, color: line });
 	y -= 20;
-	page.drawText("Gross (basic + allowances + bonuses)", { x: M, y, size: 10, font: fontBold, color: ink });
+	page.drawText("Gross (basic + allowances + bonuses, incentives, overtime)", { x: M, y, size: 10, font: fontBold, color: ink });
 	page.drawText(payslip.gross.toFixed(2), { x: amountX, y, size: 10, font: fontBold, color: ink });
 	y -= 20;
 	page.drawText("Total deductions", { x: M, y, size: 10, font: fontBold, color: red });
@@ -243,19 +246,25 @@ export async function exportSalarySummaryPdf(month: string): Promise<PdfResult> 
 	const font = await doc.embedFont(StandardFonts.Helvetica);
 	const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
 
-	// Column layout: name, 6 money columns, 3 attendance columns (all right-aligned except name)
+	// Column layout: name, money columns (allowance breakdown, then bonus / incentive / overtime), attendance, leave salary
+	// (all right-aligned except the name). 8 pt so the whole breakdown fits one landscape page.
 	const cols = [
-		{ label: "Employee", w: 150 },
-		{ label: "Basic", w: 70 },
-		{ label: "Allowances", w: 70 },
-		{ label: "Bonuses", w: 70 },
-		{ label: "Gross", w: 70 },
-		{ label: "Deductions", w: 70 },
-		{ label: "Net Pay", w: 70 },
-		{ label: "Present", w: 40 },
-		{ label: "Late", w: 40 },
-		{ label: "Absent", w: 40 },
-		{ label: "Leave sal. paid", w: 74 },
+		{ label: "Employee", w: 100 },
+		{ label: "Basic", w: 48 },
+		{ label: "Housing", w: 48 },
+		{ label: "Transport", w: 48 },
+		{ label: "Phone", w: 48 },
+		{ label: "Other/gen.", w: 48 },
+		{ label: "Bonuses", w: 48 },
+		{ label: "Incentives", w: 48 },
+		{ label: "Overtime", w: 48 },
+		{ label: "Gross", w: 50 },
+		{ label: "Deductions", w: 50 },
+		{ label: "Net Pay", w: 50 },
+		{ label: "Pres.", w: 28 },
+		{ label: "Late", w: 24 },
+		{ label: "Abs.", w: 28 },
+		{ label: "Leave paid", w: 54 },
 	];
 	const colRight = cols.map((_, i) => M + cols.slice(0, i + 1).reduce((s, c) => s + c.w, 0) - 4);
 	const rowH = 18;
@@ -265,13 +274,13 @@ export async function exportSalarySummaryPdf(month: string): Promise<PdfResult> 
 		cells.forEach((text, i) => {
 			const f = bold ? fontBold : font;
 			const t = toWinAnsi(text);
-			const x = i === 0 ? M + 4 : colRight[i] - f.widthOfTextAtSize(t, 9);
-			page.drawText(t, { x, y, size: 9, font: f, color: colors[i] ?? ink });
+			const x = i === 0 ? M + 4 : colRight[i] - f.widthOfTextAtSize(t, 8);
+			page.drawText(t, { x, y, size: 8, font: f, color: colors[i] ?? ink });
 		});
 	};
 	const cellsFor = (name: string, v: typeof summary.totals) => [
 		name,
-		...[v.basic, v.allowances, v.bonuses, v.gross].map((n) => n.toFixed(2)),
+		...[v.basic, v.housing, v.transportation, v.phone, v.otherAllowances, v.bonuses, v.incentives, v.overtime, v.gross].map((n) => n.toFixed(2)),
 		v.deductions ? `-${v.deductions.toFixed(2)}` : "0.00",
 		v.net.toFixed(2),
 		String(v.present),
@@ -280,7 +289,7 @@ export async function exportSalarySummaryPdf(month: string): Promise<PdfResult> 
 		v.leaveSalaryPaid ? v.leaveSalaryPaid.toFixed(2) : "0.00",
 	];
 	// Deductions / late / absent only stand out when non-zero
-	const colorsFor = (v: typeof summary.totals) => [ink, ink, ink, ink, ink, v.deductions ? red : ink, green, ink, v.late ? amber : ink, v.absent ? red : ink, ink];
+	const colorsFor = (v: typeof summary.totals) => [ink, ink, ink, ink, ink, ink, ink, ink, ink, ink, v.deductions ? red : ink, green, ink, v.late ? amber : ink, v.absent ? red : ink, ink];
 
 	const pageCount = Math.max(1, Math.ceil(summary.rows.length / perPage));
 	for (let p = 0; p < pageCount; p++) {
@@ -294,18 +303,19 @@ export async function exportSalarySummaryPdf(month: string): Promise<PdfResult> 
 
 		for (const row of summary.rows.slice(p * perPage, (p + 1) * perPage)) {
 			y -= rowH;
-			drawRow(page, y, cellsFor((row.hasProfile ? row.fullName : `${row.fullName} *`).slice(0, 34), row), false, colorsFor(row));
+			drawRow(page, y, cellsFor((row.hasProfile ? row.fullName : `${row.fullName} *`).slice(0, 20), row), false, colorsFor(row));
 			page.drawLine({ start: { x: M, y: y - 6 }, end: { x: W - M, y: y - 6 }, thickness: 0.5, color: line });
 		}
 
 		if (p === pageCount - 1) {
 			y -= rowH + 4;
 			page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: rowH, color: rgb(0.95, 0.96, 0.97) });
-			drawRow(page, y, cellsFor(`TOTAL (${summary.rows.length} employees)`, summary.totals), true, colorsFor(summary.totals));
+			drawRow(page, y, cellsFor(`TOTAL (${summary.rows.length})`, summary.totals), true, colorsFor(summary.totals));
 			if (summary.rows.some((r) => !r.hasProfile)) {
 				page.drawText("* No HR profile — salary fields are 0.", { x: M, y: y - 28, size: 8, font, color: subt });
 			}
-			page.drawText("Leave sal. paid = leave salary paid with a payment date in this month; it is not part of Net Pay.", { x: M, y: y - 40, size: 8, font, color: subt });
+			page.drawText("Other/gen. = itemised 'Other' allowances plus the older general (not itemised) allowance. Gross = basic + allowances (housing, transport, phone, other/gen.) + bonuses + incentives + overtime.", { x: M, y: y - 40, size: 8, font, color: subt });
+			page.drawText("Leave paid = leave salary paid with a payment date in this month; it is not part of Net Pay.", { x: M, y: y - 52, size: 8, font, color: subt });
 		}
 	}
 
@@ -318,9 +328,11 @@ export async function exportClearancePdf(userId: number): Promise<PdfResult> {
 	const admin = await requireHrAccess();
 	if (!admin) return { success: false, message: "Only admins can export reports." };
 
-	const [user, profile, penalties, bonuses] = await Promise.all([
+	const clearanceMonth = currentMonthDubai();
+	const [user, profile, allowanceItems, penalties, bonuses] = await Promise.all([
 		prismaClient.user.findUnique({ where: { id: userId }, select: { fullName: true, username: true } }),
 		prismaClient.employeeProfile.findUnique({ where: { userId } }),
+		getAllowanceItemsForMonth(userId, clearanceMonth),
 		prismaClient.penalty.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
 		prismaClient.bonus.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
 	]);
@@ -353,8 +365,15 @@ export async function exportClearancePdf(userId: number): Promise<PdfResult> {
 
 	section("Current Salary");
 	row("Basic salary", `AED ${(profile?.basicSalary ?? 0).toFixed(2)}`);
-	row("Allowances", `AED ${(profile?.allowances ?? 0).toFixed(2)}`);
-	row("Monthly total", `AED ${((profile?.basicSalary ?? 0) + (profile?.allowances ?? 0)).toFixed(2)}`);
+	// Same figures as this month's payslip, so the form shows the itemised allowances too (not only the older lump sum).
+	const current = computePayslip({ basicSalary: profile?.basicSalary ?? 0, allowances: profile?.allowances ?? 0, allowanceItems, bonuses: [], penalties: [] });
+	if (allowanceItems.length === 0) {
+		row("Allowances", `AED ${current.allowances.toFixed(2)}`);
+	} else {
+		for (const a of allowanceItems) row(allowanceName(a), `AED ${a.amount.toFixed(2)}`);
+		if (current.allowanceBreakdown.general > 0) row("General allowance (not itemised)", `AED ${current.allowanceBreakdown.general.toFixed(2)}`);
+	}
+	row("Monthly total (basic + allowances)", `AED ${(current.basic + current.allowances).toFixed(2)}`);
 
 	section("Leave Salary");
 	row(leave.isOverridden ? "Accrued (admin override)" : `Accrued (${leave.completedYears} completed years x basic)`, `AED ${leave.accrued.toFixed(2)}`);
@@ -368,10 +387,10 @@ export async function exportClearancePdf(userId: number): Promise<PdfResult> {
 	}
 	if (penalties.length > 12) row(`… and ${penalties.length - 12} more`, "");
 
-	section(`Bonuses (${bonuses.length})`);
+	section(`Bonuses, incentives and overtime (${bonuses.length})`);
 	if (bonuses.length === 0) row("None recorded", "-");
 	for (const b of bonuses.slice(0, 8)) {
-		row(`${b.month}${b.note ? ` · ${b.note}` : ""}`, `+ AED ${b.amount.toFixed(2)}`, green);
+		row(`${b.month} · ${PAY_KIND_LABELS[b.kind]}${b.note ? ` · ${b.note}` : ""}`, `+ AED ${b.amount.toFixed(2)}`, green);
 	}
 	if (bonuses.length > 8) row(`… and ${bonuses.length - 8} more`, "");
 

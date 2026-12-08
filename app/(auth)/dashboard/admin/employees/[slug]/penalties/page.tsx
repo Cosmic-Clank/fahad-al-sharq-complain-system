@@ -15,7 +15,7 @@ async function page({ params }: { params: Promise<{ slug: string }> }) {
 			include: { jointLetters: { select: { id: true, signedAt: true } } },
 		}),
 		prismaClient.bonus.findMany({
-			where: { userId },
+			where: { userId, kind: "BONUS" }, // incentives and overtime are managed in the Allowances tab
 			orderBy: { createdAt: "desc" },
 		}),
 	]);

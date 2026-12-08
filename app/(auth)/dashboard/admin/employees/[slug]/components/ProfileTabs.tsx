@@ -11,6 +11,7 @@ const TABS = [
 	{ label: "Documents", segment: "documents" },
 	{ label: "Attendance", segment: "attendance" },
 	{ label: "Tickets", segment: "tickets" },
+	{ label: "Allowances", segment: "allowances" },
 	{ label: "Penalties & Bonuses", segment: "penalties" },
 	{ label: "Handovers", segment: "handovers" },
 	{ label: "Leave", segment: "leave" },

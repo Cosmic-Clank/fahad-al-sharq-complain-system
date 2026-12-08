@@ -444,7 +444,7 @@ One shared path for "this list as a file" (`Download PDF` / `Download Excel` nex
 ## HR
 
 Models: `EmployeeProfile` (1:1 User), `AttendanceRecord`, `EmployeeDocument`,
-`AirlineTicket`, `Penalty`, `Bonus`, `PassportHandover`, `LeaveRequest`,
+`AirlineTicket`, `Penalty`, `Bonus`, `EmployeeAllowance`, `PassportHandover`, `LeaveRequest`,
 `LeaveSalaryPayment`, `JointLetter`, `ActivityLog`. Staff for HR purposes = `HR_STAFF_ROLES`
 (EMPLOYEE, INVENTORY_MANAGER, HR_MANAGER) in `lib/hr-roles.ts`. Account
 create/delete/credential edits stay admin-only.
@@ -454,12 +454,23 @@ create/delete/credential edits stay admin-only.
 - **Employee profile** = route-segment tabs under `admin/employees/[slug]/`
   (`layout.tsx` + `ProfileTabs.tsx`; there is no Radix Tabs component): Overview,
   HR, Documents, Attendance, Tickets, Penalties, Handovers, Payslips, Leave,
-  Leave Salary, Activity, Letters. HR_MANAGER has the same tabs under `hr_manager/employees/`.
-- **Payroll** (`lib/hr-payroll.ts`, always `round2`): payslip = basic + allowances
-  + bonuses(month) − SALARY_DEDUCTION penalties(effectiveMonth); TICKET_REMOVAL is
+  Leave Salary, Allowances, Activity, Letters. HR_MANAGER has the same tabs under `hr_manager/employees/`.
+- **Payroll** (`lib/hr-payroll.ts`, sums in whole fils): payslip = basic + allowances (general lump + itemised ones covering the month)
+  + bonuses/incentives/overtime(month) − SALARY_DEDUCTION penalties(effectiveMonth); TICKET_REMOVAL is
   informational. Leave salary = override ?? basic × completed years −
   LEAVE_SALARY_DEDUCTION penalties. Salary Summary (`lib/hr-salary-summary.ts`) is
   computed on demand (no month-end close — client declined).
+- **Allowances and monthly payments** (Allowances tab; `lib/hr-allowances.ts` client-safe types/validation/overlap/log text,
+  `lib/hr-allowances-server.ts` reads, actions in `admin/employees/[slug]/allowances/actions.ts`; hr_manager re-exports the page). Two kinds of money
+  sit on top of basic: **recurring allowances** = `EmployeeAllowance` rows (`type` HOUSING / TRANSPORTATION / PHONE / OTHER with `customName`, `amount`,
+  `details`, `effectiveFrom` "YYYY-MM", optional `endMonth`; `allowanceAppliesInMonth` decides if a payslip month includes it, so adding or ending one
+  never changes other months; the same type/name may not overlap in months; DB CHECK on amount/month format/name) and **monthly payments** = the
+  existing `Bonus` table with `kind` BONUS / INCENTIVE / OVERTIME (one month each, `note` = details; the old Bonuses card on Penalties & Bonuses still
+  lists/adds BONUS only). The older lump sum `EmployeeProfile.allowances` was **not** migrated or rewritten: `computePayslip` takes it as `allowances`
+  ("General allowance (not itemised)", counted every month, editable in the HR Profile tab) next to `allowanceItems`; with no itemised rows the payslip is
+  exactly as before. Amounts: ≤ 2 decimals refused not rounded. Payslip, Salary Summary (`allowances` = total, plus `housing`, `transportation`,
+  `phone`, `otherAllowances` = itemised OTHER + general, `bonuses`, `incentives`, `overtime`), the clearance PDF and the Excel all read the same maths.
+  Log actions `ALLOWANCE_*` / `PAYMENT_*` with old → new.
 - **Airline tickets** (`AirlineTicket`, Tickets tab): `year` + `destination` + `value` + notes, plus the **entitlement period** `periodStartYear`/
   `periodEndYear` shown "2026–2027" (`lib/hr-ticket-period.ts`: format, default end = start + 1, `validateTicketPeriod`: whole years, 2000–2100,
   end ≥ start, ≤ 5 years apart). The pair is required whenever a ticket is saved; pre-existing rows keep NULL/NULL and render "—" (never backfilled).

@@ -15,7 +15,7 @@ _Last updated: 2026-12-08_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261208050000_add_employee_job_title`.
+  `20261208060000_add_leave_salary_instalments`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 37
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
@@ -24,6 +24,23 @@ _Last updated: 2026-12-08_
 
 ## Recently shipped (newest first)
 
+- 2026-12-08 — **QA round 3 fixes** (branch `claude/qa3-fixes-bf73c9`; the independent QA of the HR / buildings / inventory work, 14 findings; **not deployed, not pushed**).
+  **Leave salary payments are now instalments** (migration `20261208060000_add_leave_salary_instalments`, additive, applied to production: new table `LeaveSalaryInstalment`; the
+  leave-salary table was empty, so nothing was migrated). Every payment is its own row with its own date: "paid so far" and status derive from the rows, the Salary Summary's
+  "Leave salary paid" = instalments dated in the month (a later payment never changes an earlier month; a backdated one only moves its own month); the old `paidAmount` / `paymentDate`
+  columns stay as a cache the server keeps equal to the instalments. The employee tab has an **Add a payment** dialog (amount defaults to the whole rest = "mark as paid"; date, note), a
+  **Payments** list with delete (logged) and the edit form no longer edits payments. A save from a stale edit form is refused (the form carries the row's `updatedAt`). Total paid can't
+  exceed due. **Clearance PDF**: new "Leave Salary - HR records" section (due / paid / outstanding per year + totals), the automatic accrual kept and labelled as an estimate, and the
+  form now paginates. **Buildings**: legacy inventory requests (text in `reason` only) are mapped to their building by id in Usage by Building, also after renames (former names read from the
+  rename log; none exist in production today), and counted in the rename dialog; `createBuilding` writes `BUILDING_CREATE`; name checks and the allowance-overlap check run under advisory locks;
+  `getEmirates` / `getBuildingsByEmirate` give the public only active buildings. **Technician report**: the Year total merges overlaps across the year (months now add up to it); `?year=abc` no
+  longer puts NaN in the list; the Excel failure toast says Excel. **Other**: the Salary Summary Excel lost its "Total allowances" column (rows now add up to Gross; the screen and PDF never had
+  it), editing a ticket with no period leaves it empty with a "Use suggestion" button, and a PDF report says so when photos were left out. **Not done on purpose:** no unique index on the building
+  name (the existing duplicate pair would block it; the advisory lock covers the app's own writes). Checked: tsc, lint (37, none new), build; 111 checks with the login stubbed against the real actions
+  on temporary data (all deleted by id, counts 0): the stale-form repro, Oct 1,000 → Nov 2,500 (Oct stays 1,000), backdated payment, over-pay / future / 3-decimal / role refusals, 4-way races for
+  paying the rest, same-year creates, stale edits, overlapping allowances and same-name buildings (exactly one winner each), clearance PDF text + 3-page overflow, legacy requests through two
+  renames, year-total merge (300 random years), `?year=` variants, the skipped-photos note. Real Salary Summary for Oct–Dec 2026 identical to the old code (byte for byte). **Not checked:** the
+  dialogs in a signed-in browser (only the real component rendered to HTML with fixture rows), the PDFs as images, Arabic display, the Excel/PDF buttons' click path, any Vercel timing.
 - 2026-12-08 — **Job title on the HR profile** (same branch as the technician report; the client approved adding it). New nullable `EmployeeProfile.jobTitle`
   (migration `20261208050000_add_employee_job_title`, additive, applied to production, no row touched or backfilled; DB CHECK: trimmed, 1–100 characters when set).
   HR Profile tab has a **Job Title** field (admin + HR manager via `upsertEmployeeProfile`: `requireHrAccess`, Zod `jobTitleSchema` in `lib/hr-job-title.ts` — whitespace
@@ -415,7 +432,7 @@ _Last updated: 2026-12-08_
   carry the canonical name chosen in the plan (naming styles are inconsistent, e.g. "HAFEET TOWER 6" vs "HAFEET TOWER -7"): rename them on the
   Buildings page if wanted — linked records follow.
 - One duplicate-name pair of buildings exists (one inactive); `createBuilding` can no longer add another. There is no unique index (the pair
-  would block it), so two admins adding the same name at the same instant could still both succeed.
+  would block it); creates and renames of a name run under an advisory lock instead, so the app can't race itself (a direct database write still could).
 
 - Lint errors above (`any` casts on the session user — `lib/authz` is the typed
   replacement).

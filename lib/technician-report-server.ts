@@ -297,9 +297,16 @@ export function assembleYearReport(input: YearInputs): YearReport {
 	const { year, visits, records, leave, penalties, bonuses } = input;
 	const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
 	const attendanceByDate = new Map(records.map((r) => [r.date, r.status]));
+	// Overlapping visits are merged across the WHOLE year first (as a custom range does), and each merged block belongs to the month
+	// its first visit started in. Merging per month would count a stretch twice when two overlapping visits start in different
+	// months (one just before midnight on the last day, one just after), and the months would add up to more than the year.
+	const minutesMsByMonth = new Map<string, number>();
+	for (const c of mergeCountedVisits(visits)) {
+		const month = dubaiYmd(new Date(c.startMs)).slice(0, 7);
+		minutesMsByMonth.set(month, (minutesMsByMonth.get(month) ?? 0) + c.ms);
+	}
 	const rows: YearMonthRow[] = months.map((month) => {
 		const vs = visits.filter((v) => dubaiYmd(v.start).startsWith(month));
-		const clusters = mergeCountedVisits(vs);
 		const pen = penalties.filter((p) => p.effectiveMonth === month);
 		let daysPresent = 0;
 		for (const [d, s] of attendanceByDate) if (d.startsWith(month) && s !== "ABSENT") daysPresent++;
@@ -309,7 +316,7 @@ export function assembleYearReport(input: YearInputs): YearReport {
 			month,
 			jobs: new Set(vs.map((v) => v.complaintId)).size,
 			visits: vs.length,
-			minutes: toMinutes(clusters.reduce((s, c) => s + c.ms, 0)),
+			minutes: toMinutes(minutesMsByMonth.get(month) ?? 0),
 			daysPresent,
 			leaveDays,
 			penaltyCount: pen.length,

@@ -2,7 +2,7 @@
 "use server";
 
 import prisma from "@/lib/prisma";
-import { PDFDocument, StandardFonts, rgb, type PDFImage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from "pdf-lib";
 import { Buffer } from "node:buffer";
 import { UNIT_SELECT, type CustomUnitData } from "@/lib/inventory-units";
 import { requireRole } from "@/lib/authz";
@@ -150,7 +150,23 @@ async function embedPrepared(doc: PDFDocument, bytes: Uint8Array, url: string): 
 type PhotoLoader = {
 	/** The photo as an embedded image in `doc`; null when it is left out or can't be used. Same call order as before. */
 	embed(doc: PDFDocument, url: string): Promise<PDFImage | null>;
+	/** How many of the report's photos were NOT loaded (the time budget ran out, or the file could not be fetched), and how many it needed */
+	skipped: number;
+	total: number;
 };
+
+/**
+ * When photos were left out, a short note at the foot of the first and the last page says so: a report must not look complete when
+ * it is not. Call once the pages are drawn, before saving.
+ */
+function addSkippedPhotosNote(doc: PDFDocument, font: PDFFont, photos: PhotoLoader): void {
+	if (photos.skipped <= 0) return;
+	const text = toWinAnsi(`Note: ${photos.skipped} of ${photos.total} photo${photos.total === 1 ? "" : "s"} could not be included in this report (loading took too long, or a file could not be read).`);
+	const pages = doc.getPages();
+	for (const page of pages.length > 1 ? [pages[0], pages[pages.length - 1]] : pages) {
+		page.drawText(text, { x: 28, y: 22, size: 8, font, color: rgb(0.78, 0.16, 0.16) });
+	}
+}
 
 /**
  * Download and downscale every photo a report needs up front, PHOTO_CONCURRENCY at a time (they used to be fetched one by one while
@@ -158,7 +174,7 @@ type PhotoLoader = {
  * `include = false` is the "no photos" report: nothing is fetched and every embed returns null.
  */
 async function prefetchPhotos(urls: Iterable<string>, include = true): Promise<PhotoLoader> {
-	if (!include) return { embed: async () => null };
+	if (!include) return { embed: async () => null, skipped: 0, total: 0 };
 	const unique = Array.from(new Set(urls));
 	const prepared = new Map<string, Uint8Array | null>();
 	const startedAt = Date.now();
@@ -178,6 +194,8 @@ async function prefetchPhotos(urls: Iterable<string>, include = true): Promise<P
 	await Promise.all(Array.from({ length: Math.min(PHOTO_CONCURRENCY, unique.length) }, worker));
 	if (overBudget > 0) console.warn(`Report photo budget (${PHOTO_BUDGET_MS / 1000}s) used up: ${overBudget} of ${unique.length} photos left out`);
 	return {
+		skipped: unique.filter((u) => prepared.get(u) === null).length,
+		total: unique.length,
 		async embed(doc, url) {
 			// Not prefetched (shouldn't happen): fetch it now, as before
 			const bytes = prepared.has(url) ? prepared.get(url)! : await preparePhoto(url);
@@ -1077,6 +1095,7 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 		await drawResponsesPage(complaints[i], i);
 	}
 
+	addSkippedPhotosNote(doc, font, photos);
 	const bytes = await doc.save();
 	const base64 = Buffer.from(bytes).toString("base64");
 	// A building filter's value is a key ("b:12"): name the file after the building instead
@@ -1737,6 +1756,7 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 	text2(`Complaint #${complaint.id} - Responses`, M, 40, 9, false, subt);
 	text2(`Page 2 of 2`, W - M - font.widthOfTextAtSize("Page 2 of 2", 9), 40, 9, false, subt);
 
+	addSkippedPhotosNote(doc, font, photos);
 	const bytes = await doc.save();
 	const base64 = Buffer.from(bytes).toString("base64");
 	return { fileName: `complaint_${complaint.id}.pdf`, base64 };

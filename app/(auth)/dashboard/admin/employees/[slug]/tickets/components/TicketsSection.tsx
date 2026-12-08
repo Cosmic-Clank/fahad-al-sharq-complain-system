@@ -37,19 +37,29 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 	const [editingId, setEditingId] = useState<number | null>(null);
 	const [form, setForm] = useState(blankForm);
 	const [isSaving, setIsSaving] = useState(false);
+	// Set while editing a ticket that has no period yet: the year the suggestion is built from
+	const [suggestFromYear, setSuggestFromYear] = useState<number | null>(null);
 
 	const openCreate = () => {
 		setEditingId(null);
+		setSuggestFromYear(null);
 		setForm(blankForm());
 		setDialogOpen(true);
 	};
 
 	const openEdit = (t: TicketRow) => {
 		setEditingId(t.id);
-		// A ticket recorded before periods existed starts from its own year as a suggestion; saving confirms it.
-		const start = t.periodStartYear ?? t.year;
-		const end = t.periodEndYear ?? defaultPeriodEnd(start);
-		setForm({ year: String(t.year), periodStart: String(start), periodEnd: String(end), destination: t.destination, value: t.value === null ? "" : String(t.value), notes: t.notes ?? "" });
+		// A ticket recorded before periods existed has none: the fields stay EMPTY and the user must choose the period (nothing is
+		// guessed and saved silently). A suggestion from the ticket's own year is shown beside the fields with a button to use it.
+		setForm({
+			year: String(t.year),
+			periodStart: t.periodStartYear === null ? "" : String(t.periodStartYear),
+			periodEnd: t.periodEndYear === null ? "" : String(t.periodEndYear),
+			destination: t.destination,
+			value: t.value === null ? "" : String(t.value),
+			notes: t.notes ?? "",
+		});
+		setSuggestFromYear(t.periodStartYear === null || t.periodEndYear === null ? t.year : null);
 		setDialogOpen(true);
 	};
 
@@ -57,7 +67,8 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 	const setPeriodStart = (value: string) => {
 		setForm((f) => {
 			const start = Number(f.periodStart);
-			const endIsDefault = Number.isInteger(start) && f.periodEnd === String(defaultPeriodEnd(start));
+			// The end year follows while it is empty or still the default (start + 1)
+			const endIsDefault = f.periodEnd === "" || (Number.isInteger(start) && f.periodEnd === String(defaultPeriodEnd(start)));
 			const next = Number(value);
 			return { ...f, periodStart: value, periodEnd: endIsDefault && Number.isInteger(next) && value !== "" ? String(defaultPeriodEnd(next)) : f.periodEnd };
 		});
@@ -195,6 +206,17 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 								<span className='text-gray-500'>–</span>
 								<Input aria-label='Period end year' type='number' min='2000' max='2105' value={form.periodEnd} onChange={(e) => setForm({ ...form, periodEnd: e.target.value })} disabled={isSaving} />
 							</div>
+							{suggestFromYear !== null && (
+								<div className='flex items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900'>
+									<span>
+										This ticket was recorded before periods existed, so it has none yet. Choose the period before saving
+										<span translate='no'> (suggestion from its year: {formatTicketPeriod(suggestFromYear, defaultPeriodEnd(suggestFromYear))})</span>.
+									</span>
+									<Button type='button' size='sm' variant='outline' disabled={isSaving} onClick={() => setForm((f) => ({ ...f, periodStart: String(suggestFromYear), periodEnd: String(defaultPeriodEnd(suggestFromYear)) }))}>
+										Use suggestion
+									</Button>
+								</div>
+							)}
 							<p className='text-xs text-gray-500'>The years the ticket entitlement covers, e.g. 2026–2027. The end year follows the start year (start + 1) until you change it.</p>
 						</div>
 						<div className='grid grid-cols-2 gap-3'>

@@ -253,7 +253,11 @@ export async function TechnicianReportBody({ searchParams, employeesBase, compla
 		year: searchParams.year ?? String(thisYear),
 	};
 	const years = Array.from({ length: thisYear - 2025 + 1 }, (_, i) => thisYear - i);
-	if (!years.includes(Number(initial.year))) years.push(Number(initial.year));
+	// A year typed into the URL joins the list only when it is a real year (?year=abc used to add "NaN"); the report itself refuses the rest
+	const typedYear = /^\d{4}$/.test(initial.year) ? Number(initial.year) : null;
+	if (typedYear !== null && typedYear >= 2000 && typedYear <= 2100 && !years.includes(typedYear)) years.push(typedYear);
+	// The year box starts on this year when the URL's year is not one it can show
+	if (!years.includes(Number(initial.year))) initial.year = String(thisYear);
 
 	const input = { technicianId: searchParams.tech, mode, date: searchParams.date, month: searchParams.month, from: searchParams.from, to: searchParams.to, year: searchParams.year };
 	const compiled = searchParams.tech && viewerName ? await compileTechnicianReport(input, viewerName) : null;

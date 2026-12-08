@@ -22,7 +22,7 @@ async function exportReport(input: unknown, format: "pdf" | "xlsx"): Promise<Pdf
 		return { success: true, fileName: file.fileName, base64: file.base64, mime: format === "xlsx" ? XLSX : undefined };
 	} catch (error) {
 		console.error("Technician report export failed:", error);
-		return { success: false, message: "Failed to generate the PDF. Please try again." };
+		return { success: false, message: format === "xlsx" ? "Failed to generate the Excel file. Please try again." : "Failed to generate the PDF. Please try again." };
 	}
 }
 

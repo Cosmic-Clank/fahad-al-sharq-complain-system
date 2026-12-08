@@ -170,6 +170,8 @@ components/ui/              # shadcn/ui components
   `formatQty` / `isValidQtyForUnit` / `qtyStep` (`lib/inventory-units.ts`; the types reject the bare enum on purpose)
 - Allowances: never read `EmployeeProfile.allowances` alone as "the allowances" — it is only the older lump sum. Money on a payslip comes from `computePayslip`
   (`lib/hr-payroll.ts`) fed with `allowanceItems` from `getAllowanceItemsForMonth` / the summary builder, never from a hand-rolled sum
+- Leave-salary payments are **instalments** (`LeaveSalaryInstalment`): never read `LeaveSalaryPayment.paidAmount` / `paymentDate` as the truth (a cache kept equal to the instalments in the same transaction) — use `getLeaveSalaryRows` / `summariseInstalments`. A form that edits a financial row must send the row's `updatedAt` and the action must compare it with the row it reads under the lock (never against a value it read itself)
+- Check-then-write that must not race (name uniqueness, overlapping months, caps on totals): one `$transaction` + `pg_advisory_xact_lock(hashtext('<topic>'), <id>)`; works through Accelerate
 - Stock changes must be atomic: conditional `updateMany` / transactions, compare with `QTY_EPSILON`
 - ESLint errors are ignored during `next build` — fix them separately with `pnpm lint`
 - Parallel sessions share the one production DB: give temporary test data a name no other session uses (not just `ZZ-TEMP…`) and delete only rows you created by id — another session's cleanup by name pattern deleted a colleague's items once

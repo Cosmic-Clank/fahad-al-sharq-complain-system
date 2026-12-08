@@ -161,6 +161,17 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
   `scripts/backfill-output/` (gitignored) after each batch; `--undo <file> [--apply]` nulls exactly those (skipping rows relinked since).
   `--verify` is read-only. Idempotent: re-run it after each deploy of a version that changes how buildings are written.
   Legacy inventory requests with `buildingName` null (building only in `reason`) are never touched.
+- **Legacy requests (text in `reason` only) follow renames, by id, in code.** `legacyBuildingId` (`lib/inventory-request-building.ts`) maps the name the
+  `reason` text resolves to onto a building id: the one building whose CURRENT name it is (a current name wins), else the one still-existing building that
+  USED to have that name — former names come from the `BUILDING_RENAME` activity entries (`loadFormerBuildingNames`, parsed from `renamed building "old" to "new"`).
+  Usage by Building groups/filters them under `b:<id>` (new name), and `countLegacyRequestsByBuilding` adds them to the rename dialog's "stored only by name" count
+  (with a note that they still follow the building). No row is written. If neither a current nor a former name identifies exactly one building the request stays
+  under its own text. (Production had 0 such requests on 2026-12-08, so this is a guard for rows that may appear from old data, not something visible today.)
+- **Building names are not unique in the DB** (one existing pair shares a name, so a unique index on `lower(btrim(name))` cannot be added); `createBuilding` /
+  `renameBuilding` run the name check + write in one transaction under `pg_advisory_xact_lock(hashtext('building-name'), 0)`, so simultaneous requests queue up.
+  `createBuilding` writes a `BUILDING_CREATE` activity entry. `getEmirates` / `getBuildingsByEmirate` (`dashboard/components/buildingActions.ts`) return only ACTIVE
+  buildings to anyone not signed in to the dashboard; a signed-in dashboard role also gets inactive ones (the complaint tables' emirate filter must still reach
+  complaints filed for a deactivated building).
 - **Plan mode (`--plan <file>`)** handles what the automatic matching leaves alone (buildings dropped from the list long ago, spelling
   variants, one request whose name two buildings share). The plan is reviewed JSON: `buildings` (key, name, emirate) to make sure exist and
   `links` (stored text, tables, target = a plan key or an existing `buildingId`). A plan building is **created inactive** only if no building
@@ -470,7 +481,7 @@ create/delete/credential edits stay admin-only.
   ("General allowance (not itemised)", counted every month, editable in the HR Profile tab) next to `allowanceItems`; with no itemised rows the payslip is
   exactly as before. Amounts: ≤ 2 decimals refused not rounded. Payslip, Salary Summary (`allowances` = total, plus `housing`, `transportation`,
   `phone`, `otherAllowances` = itemised OTHER + general, `bonuses`, `incentives`, `overtime`), the clearance PDF and the Excel all read the same maths.
-  Log actions `ALLOWANCE_*` / `PAYMENT_*` with old → new.
+  Log actions `ALLOWANCE_*` / `PAYMENT_*` with old → new. `saveEmployeeAllowance` does the overlap check and the write in one transaction under `pg_advisory_xact_lock(hashtext('employee-allowance'), userId)` (a unique index cannot express "no overlapping months"), so two simultaneous saves cannot both pass.
 - **Airline tickets** (`AirlineTicket`, Tickets tab): `year` + `destination` + `value` + notes, plus the **entitlement period** `periodStartYear`/
   `periodEndYear` shown "2026–2027" (`lib/hr-ticket-period.ts`: format, default end = start + 1, `validateTicketPeriod`: whole years, 2000–2100,
   end ≥ start, ≤ 5 years apart). The pair is required whenever a ticket is saved; pre-existing rows keep NULL/NULL and render "—" (never backfilled).
@@ -478,8 +489,15 @@ create/delete/credential edits stay admin-only.
 - **Leave salary records** (`LeaveSalaryPayment`; `lib/hr-leave-salary.ts` client-safe maths/validation,
   `lib/hr-leave-salary-server.ts` reads, actions in `admin/employees/[slug]/leave-salary/actions.ts`, tab component beside it, HR-wide page
   `admin/hr/leave-salary` + `hr_manager/leave-salary`, exports `exportLeaveSalaryXlsx/Pdf` in `hrReportActions.ts` + `buildLeaveSalaryWorkbook`).
-  One row per employee per `entitlementYear` (unique); a second payment for the same year is a **partial payment** on that row, not a new row
-  (only the latest payment date is kept; each change is in the activity log as old → new). Formula (UAE: leave pay on the **basic** wage only,
+  One row per employee per `entitlementYear` (unique); **every payment is its own row** in `LeaveSalaryInstalment` (migration `20261208060000_add_leave_salary_instalments`:
+  `paymentId` FK cascade, `amount` > 0 ≤ 2 decimals, `paidOn` Dubai "YYYY-MM-DD", `note`, `createdById` + `createdByName` snapshot). "Paid so far", the status and the
+  Salary Summary's "Leave salary paid" (sum of instalments whose `paidOn` is in the month) are derived from the instalments, so a later payment never changes an earlier
+  month and a backdated one only moves its own month. `LeaveSalaryPayment.paidAmount` / `paymentDate` are kept (never dropped) as a **cache** = sum / latest date of the instalments,
+  rewritten in the same transaction as every instalment change (`syncPaidCache`) so their DB CHECK still holds; nothing should read them as the truth (`getLeaveSalaryRows` derives
+  paid from the instalments). Actions: `addLeaveSalaryInstalment(id, amount, paidOn, note)` ("mark as paid" = the whole rest; ≤ what is still unpaid, any real date not in the future),
+  `deleteLeaveSalaryInstalment` (a mistaken payment; logged `LEAVE_SALARY_PAYMENT_DELETE`), `saveLeaveSalaryPayment` (create may carry a first payment = first instalment; an edit never
+  touches payments). Every change to one record runs under `pg_advisory_xact_lock(hashtext('leave-salary'), id)`. An edit form carries the row's `updatedAt` and is **refused if the row changed
+  since it was opened** (also when a payment was added/removed); lowering the amount below what is paid is refused. Each change is in the activity log as old → new. Formula (UAE: leave pay on the **basic** wage only,
   month = 30 days): daily rate = `EmployeeProfile.basicSalary` ÷ 30; suggested amount = basic ÷ 30 × days, in whole fils, half-up — the
   amount is HR-typed and editable, `basicSalary` is snapshotted on the row. Days go in steps of 0.5. `arrearsDays/arrearsAmount` = leave
   salary owed from earlier years and settled with this row (enter it here **or** as its own older-year row, not both); total due = amount +
@@ -487,7 +505,8 @@ create/delete/credential edits stay admin-only.
   JS. `paymentDate` is required exactly when `paidAmount` > 0, a real Dubai date and never in the future; paid ≤ due; amounts ≤ 2 decimals
   (refused, not rounded); the DB has a matching CHECK. All writes: `requireHrAccess()`, Zod, optimistic `updatedAt` guard, `logActivity`
   (`LEAVE_SALARY_CREATE/UPDATE/PAID/DELETE`); delete only while nothing is paid. The Salary Summary has a "Leave salary paid" column
-  (payments dated in that month) that is **not** part of gross/net. The older automatic accrual on the HR Profile tab
+  (instalments dated in that month) that is **not** part of gross/net. The **clearance PDF** has a separate "Leave Salary - HR records" section (per year due / paid / unpaid + totals);
+  the older "automatic accrual" section is labelled as an estimate and is not reduced by the records; the PDF paginates (a heading is never left alone at a page foot; page numbers). The older automatic accrual on the HR Profile tab
   (`computeLeaveSalary`) is independent of these records.
 - **Technician activity report** (`admin/hr/technician-report` + `hr_manager/technician-report`, one shared `TechnicianReportView`; sidebar "Technician Report" in both HR
   nav lists; read-only, no model of its own). Files: `lib/technician-report.ts` (client-safe: periods, Zod input `reportInputSchema`, visit classification, merge maths, report types),
@@ -500,7 +519,7 @@ create/delete/credential edits stay admin-only.
     Open and long visits are still visits and the job still counts, but they add **no hours**; the report always states how many there were.
   - *Hours* = counted visits of the technician merged where they overlap (`mergeCountedVisits`), each merged block attributed to the day/month of its first visit, rounded to whole
     minutes. A job row shows its own counted time, so rows can sum to slightly more than the total (overlapping visits of different jobs are counted once in the total). In a year
-    report the year total is the sum of the months; **jobs** in the year total are distinct, so a job worked in two months is in both month rows and once in the total.
+    report overlapping visits are merged across the WHOLE year first and each merged block goes to the month its first visit started in, so the months add up to the year total (merging per month double-counted overlaps that straddle midnight at a month end); **jobs** in the year total are distinct, so a job worked in two months is in both month rows and once in the total.
   - *Job status* is the current computed one (latest `WorkTimes` by date/id has an end → Completed, else In Progress), the same rule as the complaint lists.
   - *Materials* = `ComplaintInventoryUsage` rows of this technician on the listed jobs **logged** (`createdAt`) inside the period, with `formatQty` + unit; *notes* = this technician's
     `ComplaintResponse` rows on the listed jobs created inside the period (trimmed to 300 chars, joined with " | "). Responses/materials on a job the technician never visited are not listed.

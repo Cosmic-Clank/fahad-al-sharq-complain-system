@@ -17,7 +17,7 @@ import { formatLeaveDate } from "@/lib/hr-leave";
 import { dailyRateOf, LEAVE_SALARY_STATUS_LABELS, LEAVE_SALARY_STATUS_STYLES, outstandingOf, suggestLeaveSalary, toFils, fromFils, totalsOf, type LeaveSalaryRow } from "@/lib/hr-leave-salary";
 import DownloadPdfButton from "@/app/(auth)/dashboard/admin/hr/components/DownloadPdfButton";
 import { exportLeaveSalaryPdf, exportLeaveSalaryXlsx } from "@/app/(auth)/dashboard/admin/hr/hrReportActions";
-import { deleteLeaveSalaryPayment, markLeaveSalaryPaid, saveLeaveSalaryPayment } from "../actions";
+import { addLeaveSalaryInstalment, deleteLeaveSalaryInstalment, deleteLeaveSalaryPayment, saveLeaveSalaryPayment } from "../actions";
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = (s: string) => (s.trim() === "" ? 0 : Number(s));
@@ -56,9 +56,16 @@ export default function LeaveSalarySection({
 }) {
 	const router = useRouter();
 	const totals = totalsOf(rows);
+	// Every payment of every record, newest date first
+	const payments = rows
+		.flatMap((r) => r.instalments.map((i) => ({ ...i, year: r.entitlementYear })))
+		.sort((a, b) => (a.paidOn < b.paidOn ? 1 : a.paidOn > b.paidOn ? -1 : b.id - a.id));
 
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editingId, setEditingId] = useState<number | null>(null);
+	// The version of the record the open edit form was filled from: sent back so a save is refused if the record changed meanwhile
+	const [editingVersion, setEditingVersion] = useState("");
+	const [editingRow, setEditingRow] = useState<LeaveSalaryRow | null>(null);
 	const [form, setForm] = useState<FormState>(emptyForm(thisYear, profileBasic));
 	const [amountTouched, setAmountTouched] = useState(false);
 	const [arrearsTouched, setArrearsTouched] = useState(false);
@@ -66,6 +73,8 @@ export default function LeaveSalarySection({
 
 	const [payRow, setPayRow] = useState<LeaveSalaryRow | null>(null);
 	const [payDate, setPayDate] = useState(today);
+	const [payAmount, setPayAmount] = useState("");
+	const [payNote, setPayNote] = useState("");
 	const [isPaying, setIsPaying] = useState(false);
 
 	function emptyForm(year: number, basic: number): FormState {
@@ -85,6 +94,8 @@ export default function LeaveSalarySection({
 
 	const openCreate = () => {
 		setEditingId(null);
+		setEditingVersion("");
+		setEditingRow(null);
 		setForm(emptyForm(thisYear, profileBasic));
 		setAmountTouched(false);
 		setArrearsTouched(false);
@@ -93,6 +104,8 @@ export default function LeaveSalarySection({
 
 	const openEdit = (r: LeaveSalaryRow) => {
 		setEditingId(r.id);
+		setEditingVersion(r.updatedAt);
+		setEditingRow(r);
 		setForm({
 			entitlementYear: String(r.entitlementYear),
 			basicSalary: fixed(r.basicSalary),
@@ -100,8 +113,8 @@ export default function LeaveSalarySection({
 			amount: fixed(r.amount),
 			arrearsDays: String(r.arrearsDays),
 			arrearsAmount: fixed(r.arrearsAmount),
-			paidAmount: r.paidAmount > 0 ? fixed(r.paidAmount) : "",
-			paymentDate: r.paymentDate ?? "",
+			paidAmount: "",
+			paymentDate: "",
 			notes: r.notes ?? "",
 		});
 		setAmountTouched(true);
@@ -130,13 +143,17 @@ export default function LeaveSalarySection({
 	const basicNum = num(form.basicSalary);
 	const liveRate = Number.isFinite(basicNum) && basicNum >= 0 ? dailyRateOf(basicNum) : 0;
 	const liveDue = Number.isFinite(num(form.amount) + num(form.arrearsAmount)) ? fromFils(toFils(num(form.amount)) + toFils(num(form.arrearsAmount))) : 0;
-	const livePaid = Number.isFinite(num(form.paidAmount)) ? num(form.paidAmount) : 0;
+	// An edit shows what has really been paid (the payments list); a new record can carry a first payment
+	const livePaid = editingRow ? editingRow.paidAmount : Number.isFinite(num(form.paidAmount)) ? num(form.paidAmount) : 0;
 
 	const handleSave = async () => {
 		setIsSaving(true);
 		try {
 			const fd = new FormData();
-			if (editingId) fd.append("id", String(editingId));
+			if (editingId) {
+				fd.append("id", String(editingId));
+				fd.append("updatedAt", editingVersion);
+			}
 			fd.append("userId", String(userId));
 			for (const [k, v] of Object.entries(form)) fd.append(k, v);
 			const result = await saveLeaveSalaryPayment(fd);
@@ -152,11 +169,18 @@ export default function LeaveSalarySection({
 		}
 	};
 
-	const handleMarkPaid = async () => {
+	const openPay = (r: LeaveSalaryRow) => {
+		setPayRow(r);
+		setPayDate(today);
+		setPayAmount(fixed(r.outstanding)); // "mark as paid" = the whole rest; type less for a partial payment
+		setPayNote("");
+	};
+
+	const handleAddPayment = async () => {
 		if (!payRow) return;
 		setIsPaying(true);
 		try {
-			const result = await markLeaveSalaryPaid(payRow.id, payDate);
+			const result = await addLeaveSalaryInstalment(payRow.id, num(payAmount), payDate, payNote);
 			if (result.success) {
 				toast.success(result.message);
 				setPayRow(null);
@@ -166,6 +190,16 @@ export default function LeaveSalarySection({
 			}
 		} finally {
 			setIsPaying(false);
+		}
+	};
+
+	const handleDeletePayment = async (instalmentId: number) => {
+		const result = await deleteLeaveSalaryInstalment(instalmentId);
+		if (result.success) {
+			toast.success(result.message);
+			router.refresh();
+		} else {
+			toast.error(result.message);
 		}
 	};
 
@@ -235,7 +269,7 @@ export default function LeaveSalarySection({
 								<TableHead className='text-right'>Total due</TableHead>
 								<TableHead className='text-right'>Paid</TableHead>
 								<TableHead className='text-right'>Unpaid</TableHead>
-								<TableHead>Payment date</TableHead>
+								<TableHead>Last payment</TableHead>
 								<TableHead>Status</TableHead>
 								<TableHead></TableHead>
 							</TableRow>
@@ -270,18 +304,15 @@ export default function LeaveSalarySection({
 											<Button
 												variant='ghost'
 												size='sm'
-												title='Mark as paid'
-												onClick={() => {
-													setPayRow(r);
-													setPayDate(today);
-												}}>
+												title='Add a payment (mark as paid)'
+												onClick={() => openPay(r)}>
 												<CheckCircle2 className='w-3.5 h-3.5 text-green-700' />
 											</Button>
 										)}
 										<Button variant='ghost' size='sm' title='Edit' onClick={() => openEdit(r)}>
 											<Pencil className='w-3.5 h-3.5' />
 										</Button>
-										{r.paidAmount === 0 && (
+										{r.instalments.length === 0 && (
 											<AlertDialog>
 												<AlertDialogTrigger asChild>
 													<Button variant='ghost' size='sm' className='text-red-600' title='Delete'>
@@ -322,6 +353,60 @@ export default function LeaveSalarySection({
 							</TableRow>
 						</TableFooter>
 					</Table>
+				</div>
+			)}
+
+			{payments.length > 0 && (
+				<div className='space-y-2'>
+					<h3 className='text-sm font-semibold'>Payments</h3>
+					<div className='rounded-md border bg-white overflow-x-auto'>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Date</TableHead>
+									<TableHead>For year</TableHead>
+									<TableHead className='text-right'>Amount</TableHead>
+									<TableHead>Note</TableHead>
+									<TableHead>Recorded by</TableHead>
+									<TableHead></TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{payments.map((p) => (
+									<TableRow key={p.id}>
+										<TableCell className='whitespace-nowrap'>{formatLeaveDate(p.paidOn)}</TableCell>
+										<TableCell>{p.year}</TableCell>
+										<TableCell className='text-right font-medium text-green-700'>{aed(p.amount)}</TableCell>
+										<TableCell className='max-w-56 truncate' title={p.note ?? ""}>{p.note ?? "—"}</TableCell>
+										<TableCell className='text-xs text-gray-500'>{p.createdByName ?? "—"}</TableCell>
+										<TableCell className='text-right'>
+											<AlertDialog>
+												<AlertDialogTrigger asChild>
+													<Button variant='ghost' size='sm' className='text-red-600' title='Delete this payment'>
+														<Trash2 className='w-3.5 h-3.5' />
+													</Button>
+												</AlertDialogTrigger>
+												<AlertDialogContent>
+													<AlertDialogHeader>
+														<AlertDialogTitle>Delete this payment?</AlertDialogTitle>
+														<AlertDialogDescription>
+															AED {aed(p.amount)} dated {formatLeaveDate(p.paidOn)} (leave salary {p.year}). Use this only for a payment recorded by mistake: the record shows that amount as unpaid again, and the Salary Summary of {p.paidOn.slice(0, 7)} no longer includes it. The deletion is written to the activity log.
+														</AlertDialogDescription>
+													</AlertDialogHeader>
+													<AlertDialogFooter>
+														<AlertDialogCancel>Cancel</AlertDialogCancel>
+														<AlertDialogAction onClick={() => handleDeletePayment(p.id)} className='bg-red-600 hover:bg-red-700'>
+															Delete payment
+														</AlertDialogAction>
+													</AlertDialogFooter>
+												</AlertDialogContent>
+											</AlertDialog>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					</div>
 				</div>
 			)}
 
@@ -415,6 +500,11 @@ export default function LeaveSalarySection({
 							</Button>
 						</div>
 
+						{editingRow ? (
+							<p className='rounded-md border bg-gray-50 px-3 py-2 text-xs text-gray-600'>
+								Paid so far: <strong>AED {aed(editingRow.paidAmount)}</strong> in {editingRow.instalments.length} payment{editingRow.instalments.length === 1 ? "" : "s"}. Payments are added and removed one by one in the Payments list below, not here.
+							</p>
+						) : (
 						<div className='grid grid-cols-2 gap-3'>
 							<div className='space-y-1'>
 								<Label htmlFor='ls-paid'>Paid so far (AED)</Label>
@@ -423,9 +513,10 @@ export default function LeaveSalarySection({
 							<div className='space-y-1'>
 								<Label htmlFor='ls-date'>Payment date</Label>
 								<Input id='ls-date' type='date' max={today} value={form.paymentDate} onChange={(e) => setForm({ ...form, paymentDate: e.target.value })} disabled={isSaving} />
-								<p className='text-xs text-gray-500'>Date of the latest payment. Leave empty while unpaid.</p>
+								<p className='text-xs text-gray-500'>Date of this first payment. Leave both empty while unpaid; further payments are added from the table.</p>
 							</div>
 						</div>
+						)}
 
 						<div className='space-y-1'>
 							<Label htmlFor='ls-notes'>Notes</Label>
@@ -453,31 +544,41 @@ export default function LeaveSalarySection({
 				</DialogContent>
 			</Dialog>
 
-			{/* Mark paid */}
+			{/* Add a payment (an instalment); with the whole rest typed in this is "mark as paid" */}
 			<Dialog open={payRow !== null} onOpenChange={(open) => !open && setPayRow(null)}>
 				<DialogContent className='max-w-sm'>
 					<DialogHeader>
-						<DialogTitle>Mark as paid</DialogTitle>
+						<DialogTitle>Add a payment</DialogTitle>
 						<DialogDescription>
-							{payRow ? `Leave salary ${payRow.entitlementYear}: the rest, AED ${aed(payRow.outstanding)}, is paid in full (total AED ${aed(payRow.due)}).` : ""}
+							{payRow ? `Leave salary ${payRow.entitlementYear}: AED ${aed(payRow.outstanding)} is still unpaid (total due AED ${aed(payRow.due)}). The amount is the whole rest; type less for a partial payment. Each payment keeps its own date.` : ""}
 						</DialogDescription>
 					</DialogHeader>
-					<div className='space-y-1 py-2'>
-						<Label htmlFor='ls-pay-date'>Payment date</Label>
-						<Input id='ls-pay-date' type='date' max={today} value={payDate} onChange={(e) => setPayDate(e.target.value)} disabled={isPaying} />
+					<div className='space-y-3 py-2'>
+						<div className='space-y-1'>
+							<Label htmlFor='ls-pay-amount'>Amount (AED)</Label>
+							<Input id='ls-pay-amount' type='number' min='0' step='0.01' value={payAmount} onChange={(e) => setPayAmount(e.target.value)} disabled={isPaying} />
+						</div>
+						<div className='space-y-1'>
+							<Label htmlFor='ls-pay-date'>Payment date</Label>
+							<Input id='ls-pay-date' type='date' max={today} value={payDate} onChange={(e) => setPayDate(e.target.value)} disabled={isPaying} />
+						</div>
+						<div className='space-y-1'>
+							<Label htmlFor='ls-pay-note'>Note (optional)</Label>
+							<Input id='ls-pay-note' value={payNote} onChange={(e) => setPayNote(e.target.value)} maxLength={200} disabled={isPaying} />
+						</div>
 					</div>
 					<DialogFooter>
 						<Button variant='outline' onClick={() => setPayRow(null)} disabled={isPaying}>
 							Cancel
 						</Button>
-						<Button onClick={handleMarkPaid} disabled={isPaying || !payDate}>
+						<Button onClick={handleAddPayment} disabled={isPaying || !payDate || !payAmount}>
 							{isPaying ? (
 								<>
 									<Loading />
 									Saving...
 								</>
 							) : (
-								"Mark as paid"
+								"Add payment"
 							)}
 						</Button>
 					</DialogFooter>

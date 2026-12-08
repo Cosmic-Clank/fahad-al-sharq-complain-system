@@ -10,6 +10,11 @@
 // All money maths is done in whole fils (1/100 AED) as integers, so there is no floating-point drift; the suggestion is
 // rounded half-up to the fils. Days are in steps of 0.5 (internally "half days").
 //
+// PAYMENTS ARE INSTALMENTS. Every payment is its own row (LeaveSalaryInstalment: amount + Dubai date + note), so paying the rest of a
+// record in a later month never moves what was paid in an earlier one. "Paid so far" = the sum of the instalments;
+// LeaveSalaryPayment.paidAmount / paymentDate are only a cache of it (sum / latest date) that the server keeps in step in the same
+// transaction as every instalment change. The Salary Summary's "Leave salary paid" is the sum of the instalments dated in the month.
+//
 // Status is never stored; it is derived from what has been paid:
 //   paid = 0            -> ACCRUED     (owed, nothing paid yet)
 //   0 < paid < due      -> PARTLY_PAID
@@ -52,7 +57,14 @@ export const LEAVE_SALARY_MESSAGES = {
 	dateFuture: "The payment date cannot be in the future.",
 	dateTooOld: "The payment date is too far in the past.",
 	notes: "Notes are too long (500 characters at most).",
+	instalmentAmount: "The payment must be more than 0 and at most 10,000,000 AED, with at most 2 decimals.",
+	instalmentNote: "The note is too long (200 characters at most).",
+	instalmentNotFound: "Payment not found.",
+	nothingToPay: "This record is already paid in full.",
+	changedByOthers: "This record was changed by someone else. Reload the page and try again.",
 } as const;
+
+export const MAX_INSTALMENT_NOTE = 200;
 
 export const toFils = (aed: number): number => Math.round(aed * 100);
 export const fromFils = (fils: number): number => fils / 100;
@@ -164,6 +176,47 @@ export function validatePaymentDate(date: string, today: string): string | null 
 	return null;
 }
 
+/** "The payment is more than what is still unpaid (AED 2,500.00)." (its Arabic pattern is in lib/messages-ar.ts) */
+export function instalmentOverMessage(outstandingFils: number): string {
+	return `The payment is more than what is still unpaid (AED ${(outstandingFils / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).`;
+}
+
+/**
+ * Checks one payment against what is still unpaid on its record (`outstandingFils` = due - already paid, whole fils).
+ * Any date is fine as long as it is a real Dubai date that is not in the future: instalments are independent of each other.
+ */
+export function validateInstalment(amount: number, paidOn: string, today: string, outstandingFils: number): string | null {
+	if (!Number.isFinite(amount) || !hasAtMostTwoDecimals(amount) || amount <= 0 || amount > MAX_LEAVE_SALARY_AMOUNT) return LEAVE_SALARY_MESSAGES.instalmentAmount;
+	const dateProblem = validatePaymentDate(paidOn, today);
+	if (dateProblem) return dateProblem;
+	if (outstandingFils <= 0) return LEAVE_SALARY_MESSAGES.nothingToPay;
+	if (toFils(amount) > outstandingFils) return instalmentOverMessage(outstandingFils);
+	return null;
+}
+
+/** One payment of a record, as the pages read it. */
+export interface LeaveSalaryInstalmentRow {
+	id: number;
+	amount: number;
+	/** "YYYY-MM-DD" (Dubai) */
+	paidOn: string;
+	note: string | null;
+	createdByName: string | null;
+	/** ISO timestamp */
+	createdAt: string;
+}
+
+/** Sum of instalments (exact, in fils) and the latest payment date (null when there are none). */
+export function summariseInstalments(list: { amount: number; paidOn: string }[]): { paidFils: number; lastDate: string | null } {
+	let paidFils = 0;
+	let lastDate: string | null = null;
+	for (const i of list) {
+		paidFils += toFils(i.amount);
+		if (lastDate === null || i.paidOn > lastDate) lastDate = i.paidOn;
+	}
+	return { paidFils, lastDate };
+}
+
 export interface LeaveSalaryValues {
 	entitlementYear: number;
 	leaveDays: number;
@@ -210,12 +263,18 @@ export interface LeaveSalaryRow {
 	amount: number;
 	arrearsDays: number;
 	arrearsAmount: number;
+	/** Sum of the instalments */
 	paidAmount: number;
+	/** Date of the latest instalment; null while nothing is paid */
 	paymentDate: string | null;
 	notes: string | null;
 	due: number;
 	outstanding: number;
 	status: LeaveSalaryStatus;
+	/** The row's version (ISO timestamp): the edit form sends it back, and the save is refused if the row changed meanwhile */
+	updatedAt: string;
+	/** Every payment, oldest date first */
+	instalments: LeaveSalaryInstalmentRow[];
 }
 
 /** Plain-text "old -> new" for the activity log: only the fields that changed. */

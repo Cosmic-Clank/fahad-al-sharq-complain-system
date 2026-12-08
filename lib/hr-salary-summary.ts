@@ -48,6 +48,7 @@ export interface SalarySummaryInput {
 	bonuses: (PayslipBonus & { userId: number })[];
 	penalties: (PayslipPenalty & { userId: number })[];
 	attendance: { userId: number; status: string }[];
+	/** Leave-salary INSTALMENTS dated in the month: one entry per payment, `paidAmount` = that payment's amount */
 	leavePayments?: { userId: number; paidAmount: number }[];
 }
 
@@ -138,7 +139,8 @@ export async function getSalarySummary(month: string): Promise<SalarySummary> {
 		prismaClient.bonus.findMany({ where: { month }, select: { userId: true, amount: true, note: true, kind: true }, orderBy: { id: "asc" } }),
 		prismaClient.penalty.findMany({ where: { effectiveMonth: month }, select: { userId: true, type: true, amount: true, details: true, isAutomatic: true } }),
 		prismaClient.attendanceRecord.findMany({ where: { date: { startsWith: month } }, select: { userId: true, status: true } }),
-		prismaClient.leaveSalaryPayment.findMany({ where: { paymentDate: { startsWith: month }, paidAmount: { gt: 0 } }, select: { userId: true, paidAmount: true } }),
+		// Each payment is its own row with its own date, so a payment made later never changes an earlier month
+		prismaClient.leaveSalaryInstalment.findMany({ where: { paidOn: { startsWith: month } }, select: { amount: true, payment: { select: { userId: true } } } }),
 	]);
 
 	return buildSalarySummary(month, {
@@ -147,6 +149,6 @@ export async function getSalarySummary(month: string): Promise<SalarySummary> {
 		bonuses,
 		penalties,
 		attendance,
-		leavePayments,
+		leavePayments: leavePayments.map((p) => ({ userId: p.payment.userId, paidAmount: p.amount })),
 	});
 }

@@ -329,12 +329,13 @@ export async function exportClearancePdf(userId: number): Promise<PdfResult> {
 	if (!admin) return { success: false, message: "Only admins can export reports." };
 
 	const clearanceMonth = currentMonthDubai();
-	const [user, profile, allowanceItems, penalties, bonuses] = await Promise.all([
+	const [user, profile, allowanceItems, penalties, bonuses, leaveRecords] = await Promise.all([
 		prismaClient.user.findUnique({ where: { id: userId }, select: { fullName: true, username: true } }),
 		prismaClient.employeeProfile.findUnique({ where: { userId } }),
 		getAllowanceItemsForMonth(userId, clearanceMonth),
 		prismaClient.penalty.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
 		prismaClient.bonus.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }),
+		getLeaveSalaryRows({ userId }),
 	]);
 	if (!user) return { success: false, message: "Employee not found." };
 
@@ -342,64 +343,104 @@ export async function exportClearancePdf(userId: number): Promise<PdfResult> {
 		{ basicSalary: profile?.basicSalary ?? 0, joiningDate: profile?.joiningDate ?? null, leaveSalaryOverride: profile?.leaveSalaryOverride ?? null },
 		penalties.filter((p) => p.type === "LEAVE_SALARY_DEDUCTION" && p.amount !== null).map((p) => p.amount!)
 	);
+	// What HR has recorded as owed and paid (the Leave Salary tab), kept apart from the automatic accrual above
+	const leaveTotals = totalsOf(leaveRecords);
 
 	const doc = await PDFDocument.create();
 	const font = await doc.embedFont(StandardFonts.Helvetica);
 	const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-	const page = doc.addPage([A4W, A4H]);
+	const subtitle = `Employee: ${user.fullName} (@${user.username}) · Generated ${todayYmdDubai()} by ${admin.name}`;
 
-	drawHeader(page, fontBold, font, "Accounting Clearance Form", `Employee: ${user.fullName} (@${user.username}) · Generated ${todayYmdDubai()} by ${admin.name}`, A4W);
-
+	// The form can run past one page (many itemised allowances, penalties, bonuses, leave-salary records): `ensure` starts a new page
+	// (with the header again) whenever the next block would run into the bottom margin.
+	let page = doc.addPage([A4W, A4H]);
+	drawHeader(page, fontBold, font, "Accounting Clearance Form", subtitle, A4W);
 	let y = A4H - M - 90;
+	const BOTTOM = M + 24;
+	const ensure = (space: number) => {
+		if (y - space >= BOTTOM) return;
+		page = doc.addPage([A4W, A4H]);
+		drawHeader(page, fontBold, font, "Accounting Clearance Form (continued)", subtitle, A4W);
+		y = A4H - M - 90;
+	};
 	const section = (title: string) => {
+		ensure(26 + 6 + 18 * 2); // the heading plus at least two rows, so a heading never sits alone at the bottom
 		y -= 26;
 		page.drawText(title, { x: M, y, size: 11, font: fontBold, color: ink });
 		y -= 6;
 		page.drawLine({ start: { x: M, y }, end: { x: A4W - M, y }, thickness: 0.75, color: line });
 	};
 	const row = (label: string, value: string, color = ink) => {
+		ensure(18);
 		y -= 18;
 		page.drawText(toWinAnsi(label).slice(0, 70), { x: M + 6, y, size: 9.5, font, color: subt });
 		page.drawText(toWinAnsi(value), { x: A4W - M - 130, y, size: 9.5, font: fontBold, color });
 	};
+	const note = (text: string) => {
+		ensure(14);
+		y -= 14;
+		page.drawText(toWinAnsi(text), { x: M + 6, y, size: 8, font, color: subt });
+	};
+	const money = (n: number) => `AED ${n.toFixed(2)}`;
 
 	section("Current Salary");
-	row("Basic salary", `AED ${(profile?.basicSalary ?? 0).toFixed(2)}`);
+	row("Basic salary", money(profile?.basicSalary ?? 0));
 	// Same figures as this month's payslip, so the form shows the itemised allowances too (not only the older lump sum).
 	const current = computePayslip({ basicSalary: profile?.basicSalary ?? 0, allowances: profile?.allowances ?? 0, allowanceItems, bonuses: [], penalties: [] });
 	if (allowanceItems.length === 0) {
-		row("Allowances", `AED ${current.allowances.toFixed(2)}`);
+		row("Allowances", money(current.allowances));
 	} else {
-		for (const a of allowanceItems) row(allowanceName(a), `AED ${a.amount.toFixed(2)}`);
-		if (current.allowanceBreakdown.general > 0) row("General allowance (not itemised)", `AED ${current.allowanceBreakdown.general.toFixed(2)}`);
+		for (const a of allowanceItems) row(allowanceName(a), money(a.amount));
+		if (current.allowanceBreakdown.general > 0) row("General allowance (not itemised)", money(current.allowanceBreakdown.general));
 	}
-	row("Monthly total (basic + allowances)", `AED ${(current.basic + current.allowances).toFixed(2)}`);
+	row("Monthly total (basic + allowances)", money(current.basic + current.allowances));
 
-	section("Leave Salary");
-	row(leave.isOverridden ? "Accrued (admin override)" : `Accrued (${leave.completedYears} completed years x basic)`, `AED ${leave.accrued.toFixed(2)}`);
-	row("Leave-salary deductions", `- AED ${leave.deducted.toFixed(2)}`, red);
-	row("Balance", `AED ${leave.balance.toFixed(2)}`, green);
+	section("Leave Salary - automatic accrual (by service)");
+	row(leave.isOverridden ? "Accrued (admin override)" : `Accrued (${leave.completedYears} completed years x basic)`, money(leave.accrued));
+	row("Leave-salary deductions", `- ${money(leave.deducted)}`, red);
+	row("Balance", money(leave.balance), green);
+	note("An estimate from the joining date. It is not reduced by the records below.");
+
+	section(`Leave Salary - HR records (${leaveRecords.length})`);
+	if (leaveRecords.length === 0) row("None recorded", "-");
+	for (const r of leaveRecords) {
+		row(`${r.entitlementYear}: due ${money(r.due)}, paid ${money(r.paidAmount)}`, r.outstanding > 0 ? `Unpaid ${money(r.outstanding)}` : "Paid in full", r.outstanding > 0 ? red : green);
+	}
+	if (leaveRecords.length > 0) {
+		row("Leave salary due (all records, incl. arrears)", money(leaveTotals.due));
+		row("Leave salary paid", money(leaveTotals.paid), green);
+		row("Leave salary outstanding", money(leaveTotals.outstanding), leaveTotals.outstanding > 0 ? red : green);
+	}
 
 	section(`Penalties (${penalties.length})`);
 	if (penalties.length === 0) row("None recorded", "-");
 	for (const p of penalties.slice(0, 12)) {
-		row(`${p.effectiveMonth} · ${p.type.replace(/_/g, " ").toLowerCase()} · by ${p.decidedBy}${p.isAutomatic ? " (auto)" : ""}`, p.amount !== null ? `- AED ${p.amount.toFixed(2)}` : "-", red);
+		row(`${p.effectiveMonth} · ${p.type.replace(/_/g, " ").toLowerCase()} · by ${p.decidedBy}${p.isAutomatic ? " (auto)" : ""}`, p.amount !== null ? `- ${money(p.amount)}` : "-", red);
 	}
 	if (penalties.length > 12) row(`… and ${penalties.length - 12} more`, "");
 
 	section(`Bonuses, incentives and overtime (${bonuses.length})`);
 	if (bonuses.length === 0) row("None recorded", "-");
 	for (const b of bonuses.slice(0, 8)) {
-		row(`${b.month} · ${PAY_KIND_LABELS[b.kind]}${b.note ? ` · ${b.note}` : ""}`, `+ AED ${b.amount.toFixed(2)}`, green);
+		row(`${b.month} · ${PAY_KIND_LABELS[b.kind]}${b.note ? ` · ${b.note}` : ""}`, `+ ${money(b.amount)}`, green);
 	}
 	if (bonuses.length > 8) row(`… and ${bonuses.length - 8} more`, "");
 
+	// The signature block stays together on one page
+	ensure(60 + 24 + 10);
 	y -= 60;
 	page.drawText("Employee signature: ____________________", { x: M, y, size: 9, font, color: subt });
 	page.drawText("Accountant signature: ____________________", { x: A4W / 2 + 10, y, size: 9, font, color: subt });
 	y -= 24;
 	page.drawText("Manager signature: ____________________", { x: M, y, size: 9, font, color: subt });
 	page.drawText(`Date: ${todayYmdDubai()}`, { x: A4W / 2 + 10, y, size: 9, font, color: subt });
+
+	// Page numbers once the page count is known
+	const pages = doc.getPages();
+	pages.forEach((pg, i) => {
+		const label = `Page ${i + 1} of ${pages.length}`;
+		pg.drawText(label, { x: A4W - M - font.widthOfTextAtSize(label, 8), y: M - 14, size: 8, font, color: subt });
+	});
 
 	return finish(doc, `clearance-${user.username}.pdf`);
 }
@@ -729,7 +770,7 @@ export async function exportLeaveSalaryPdf(filter: LeaveSalaryExportFilter): Pro
 		{ label: "Total due", w: 68 },
 		{ label: "Paid", w: 62 },
 		{ label: "Unpaid", w: 62 },
-		{ label: "Paid on", w: 62 },
+		{ label: "Last paid", w: 62 },
 		{ label: "Status", w: 80 },
 	];
 	const colRight = cols.map((_, i) => M + cols.slice(0, i + 1).reduce((s, c) => s + c.w, 0) - 4);

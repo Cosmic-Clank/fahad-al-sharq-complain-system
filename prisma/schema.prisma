@@ -45,6 +45,7 @@ model User {
   passportHandovers PassportHandover[]
   leaveRequests LeaveRequest[]
   leaveSalaryPayments LeaveSalaryPayment[]
+  leaveSalaryInstalmentsCreated LeaveSalaryInstalment[] @relation("LeaveSalaryInstalmentCreator")
   jointLetters JointLetter[]
   activityLogsAuthored ActivityLog[] @relation("ActivityLogsAuthored")
   activityLogsAbout ActivityLog[] @relation("ActivityLogsAbout")
@@ -921,14 +922,34 @@ model LeaveSalaryPayment {
   amount          Float    @default(0) // leave salary for this year (suggested as basic / 30 x days, editable)
   arrearsDays     Float    @default(0) // days owed from earlier years, settled with this record
   arrearsAmount   Float    @default(0) // AED owed from earlier years, settled with this record
-  paidAmount      Float    @default(0) // paid so far
-  paymentDate     String? // "YYYY-MM-DD" (Dubai local) of the (latest) payment; null while unpaid
+  paidAmount      Float    @default(0) // paid so far = sum of the instalments (a cache the application keeps equal to it; the instalments are the source of truth)
+  paymentDate     String? // "YYYY-MM-DD" (Dubai local) of the latest instalment (same cache); null while unpaid
   notes           String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instalments LeaveSalaryInstalment[]
 
   @@unique([userId, entitlementYear])
   @@index([entitlementYear])
+}
+
+// One payment of a leave-salary record, on its own (Dubai) date. "Paid so far" and the Salary Summary's "Leave salary paid" are derived
+// from these rows, so a later payment never changes an earlier month.
+model LeaveSalaryInstalment {
+  id            Int      @id @default(autoincrement())
+  paymentId     Int
+  amount        Float // AED, > 0, at most 2 decimals
+  paidOn        String // "YYYY-MM-DD" (Dubai local), never in the future when recorded
+  note          String?
+  createdById   Int?
+  createdByName String? // snapshot, survives user deletion
+  createdAt     DateTime @default(now())
+
+  payment   LeaveSalaryPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  createdBy User?              @relation("LeaveSalaryInstalmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([paymentId])
+  @@index([paidOn])
 }

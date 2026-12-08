@@ -184,14 +184,14 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 	wb.creator = "Fahad Al Sharq AC Systems LLC";
 	const ws = wb.addWorksheet(`Salaries ${summary.month}`, { views: [{ state: "frozen", xSplit: 1, ySplit: 4 }] });
 
-	const headers = ["Employee", "Basic", "Housing allowance", "Transportation allowance", "Phone allowance", "Other & general allowances", "Total allowances", "Bonuses", "Incentives", "Overtime", "Gross", "Deductions", "Net Pay", "Present", "Late", "Absent", "Leave salary paid"];
+	const headers = ["Employee", "Basic", "Housing allowance", "Transportation allowance", "Phone allowance", "Other & general allowances", "Bonuses", "Incentives", "Overtime", "Gross", "Deductions", "Net Pay", "Present", "Late", "Absent", "Leave salary paid"];
 	const money = "#,##0.00";
 
 	ws.mergeCells(1, 1, 1, headers.length);
 	ws.getCell(1, 1).value = `Fahad Al Sharq AC Systems LLC — Monthly Salary Summary — ${monthLabel(summary.month)}`;
 	ws.getCell(1, 1).font = { bold: true, size: 13 };
 	ws.mergeCells(2, 1, 2, headers.length);
-	ws.getCell(2, 1).value = "Amounts in AED. Net = basic + allowances (housing, transportation, phone, other & general) + bonuses + incentives + overtime − salary deductions. Other & general = itemised 'Other' allowances plus the older general (not itemised) allowance. Attendance = days recorded this month. Leave salary paid = leave salary paid with a payment date in this month (not part of Net Pay).";
+	ws.getCell(2, 1).value = "Amounts in AED. Net = basic + allowances (housing, transportation, phone, other & general) + bonuses + incentives + overtime − salary deductions. Other & general = itemised 'Other' allowances plus the older general (not itemised) allowance. Gross = Basic + Housing + Transportation + Phone + Other & general + Bonuses + Incentives + Overtime (there is no separate total-allowances column, so the row adds up exactly). Attendance = days recorded this month. Leave salary paid = leave salary paid with a payment date in this month (not part of Net Pay).";
 	ws.getCell(2, 1).font = { size: 9, color: { argb: "FF6B7280" } };
 
 	const header = ws.getRow(4);
@@ -206,22 +206,22 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 	const writeRow = (r: number, name: string, v: SalarySummary["totals"]) => {
 		const row = ws.getRow(r);
 		row.getCell(1).value = name;
-		[v.basic, v.housing, v.transportation, v.phone, v.otherAllowances, v.allowances, v.bonuses, v.incentives, v.overtime, v.gross, v.deductions, v.net].forEach((n, i) => {
+		[v.basic, v.housing, v.transportation, v.phone, v.otherAllowances, v.bonuses, v.incentives, v.overtime, v.gross, v.deductions, v.net].forEach((n, i) => {
 			row.getCell(2 + i).value = n;
 			row.getCell(2 + i).numFmt = money;
 		});
 		[v.present, v.late, v.absent].forEach((n, i) => {
-			row.getCell(14 + i).value = n;
-			row.getCell(14 + i).alignment = { horizontal: "center" };
+			row.getCell(13 + i).value = n;
+			row.getCell(13 + i).alignment = { horizontal: "center" };
 		});
-		row.getCell(17).value = v.leaveSalaryPaid;
-		row.getCell(17).numFmt = money;
+		row.getCell(16).value = v.leaveSalaryPaid;
+		row.getCell(16).numFmt = money;
 		return row;
 	};
 
 	summary.rows.forEach((row, i) => {
 		const wsRow = writeRow(5 + i, row.hasProfile ? row.fullName : `${row.fullName} (no HR profile)`, row);
-		wsRow.getCell(13).font = { bold: true };
+		wsRow.getCell(12).font = { bold: true };
 	});
 	const totalRow = writeRow(5 + summary.rows.length, "TOTAL", summary.totals);
 	totalRow.eachCell((cell) => {
@@ -230,9 +230,9 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 	});
 
 	ws.getColumn(1).width = 30;
-	for (let i = 2; i <= 13; i++) ws.getColumn(i).width = 14;
-	for (let i = 14; i <= 16; i++) ws.getColumn(i).width = 9;
-	ws.getColumn(17).width = 17;
+	for (let i = 2; i <= 12; i++) ws.getColumn(i).width = 14;
+	for (let i = 13; i <= 15; i++) ws.getColumn(i).width = 9;
+	ws.getColumn(16).width = 17;
 	header.height = 32;
 	for (let i = 1; i <= headers.length; i++) header.getCell(i).alignment = { horizontal: i === 1 ? "left" : "center", vertical: "middle", wrapText: true };
 
@@ -489,7 +489,7 @@ export function buildLeaveSalaryWorkbook(rows: LeaveSalaryRow[], filterLabel: st
 	wb.creator = "Fahad Al Sharq AC Systems LLC";
 	const ws = wb.addWorksheet("Leave salary", { views: [{ state: "frozen", xSplit: 2, ySplit: 4 }] });
 	const money = "#,##0.00";
-	const headers = ["Employee", "Year", "Leave days", "Basic salary", "Daily rate", "Leave salary", "Arrears days", "Arrears amount", "Total due", "Paid", "Unpaid", "Payment date", "Status", "Notes"];
+	const headers = ["Employee", "Year", "Leave days", "Basic salary", "Daily rate", "Leave salary", "Arrears days", "Arrears amount", "Total due", "Paid", "Unpaid", "Last payment date", "Status", "Notes", "Payments (amount on date)"];
 
 	ws.mergeCells(1, 1, 1, headers.length);
 	ws.getCell(1, 1).value = "Fahad Al Sharq AC Systems LLC — Leave Salary";
@@ -504,7 +504,7 @@ export function buildLeaveSalaryWorkbook(rows: LeaveSalaryRow[], filterLabel: st
 		cell.value = label;
 		cell.font = { bold: true, size: 10 };
 		cell.fill = FILL.header;
-		cell.alignment = { horizontal: i === 0 || i === 13 ? "left" : "center" };
+		cell.alignment = { horizontal: i === 0 || i === 13 || i === 14 ? "left" : "center" };
 	});
 
 	rows.forEach((r, i) => {
@@ -524,6 +524,8 @@ export function buildLeaveSalaryWorkbook(rows: LeaveSalaryRow[], filterLabel: st
 		row.getCell(12).value = r.paymentDate ?? "";
 		row.getCell(13).value = LEAVE_SALARY_STATUS_LABELS[r.status];
 		row.getCell(14).value = r.notes ?? "";
+		// Every payment with its own date (the "last payment date" column is only the latest of them)
+		row.getCell(15).value = r.instalments.map((i) => `${i.amount.toFixed(2)} on ${i.paidOn}`).join("; ");
 		row.getCell(11).font = { bold: true };
 		row.getCell(2).alignment = { horizontal: "center" };
 	});
@@ -548,6 +550,7 @@ export function buildLeaveSalaryWorkbook(rows: LeaveSalaryRow[], filterLabel: st
 	ws.getColumn(12).width = 14;
 	ws.getColumn(13).width = 18;
 	ws.getColumn(14).width = 36;
+	ws.getColumn(15).width = 44;
 
 	return wb;
 }

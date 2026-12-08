@@ -7,7 +7,9 @@ import prismaClient from "@/lib/prisma";
 import { daysInMonth, monthLabel, todayYmdDubai } from "@/lib/hr-dates";
 import { computeLeaveSalary, computePayslip } from "@/lib/hr-payroll";
 import { formatLeaveDate, LEAVE_STATUS_LABELS, LEAVE_TYPE_LABELS } from "@/lib/hr-leave";
-import { buildAttendanceWorkbook, buildSalarySummaryWorkbook, workbookToBase64, XLSX_MIME } from "@/lib/xlsx-reports";
+import { buildAttendanceWorkbook, buildLeaveSalaryWorkbook, buildSalarySummaryWorkbook, workbookToBase64, XLSX_MIME } from "@/lib/xlsx-reports";
+import { LEAVE_SALARY_STATUSES, LEAVE_SALARY_STATUS_LABELS, totalsOf, type LeaveSalaryRow } from "@/lib/hr-leave-salary";
+import { getLeaveSalaryRows } from "@/lib/hr-leave-salary-server";
 import { getSalarySummary } from "@/lib/hr-salary-summary";
 import { getApprovedLeaveDays } from "@/lib/hr-leave-server";
 import { describePenalty, JOINT_LETTER_TYPE_LABELS } from "@/lib/joint-letters";
@@ -243,16 +245,17 @@ export async function exportSalarySummaryPdf(month: string): Promise<PdfResult> 
 
 	// Column layout: name, 6 money columns, 3 attendance columns (all right-aligned except name)
 	const cols = [
-		{ label: "Employee", w: 180 },
-		{ label: "Basic", w: 75 },
-		{ label: "Allowances", w: 75 },
-		{ label: "Bonuses", w: 75 },
-		{ label: "Gross", w: 75 },
-		{ label: "Deductions", w: 75 },
-		{ label: "Net Pay", w: 75 },
-		{ label: "Present", w: 46 },
-		{ label: "Late", w: 46 },
-		{ label: "Absent", w: 46 },
+		{ label: "Employee", w: 150 },
+		{ label: "Basic", w: 70 },
+		{ label: "Allowances", w: 70 },
+		{ label: "Bonuses", w: 70 },
+		{ label: "Gross", w: 70 },
+		{ label: "Deductions", w: 70 },
+		{ label: "Net Pay", w: 70 },
+		{ label: "Present", w: 40 },
+		{ label: "Late", w: 40 },
+		{ label: "Absent", w: 40 },
+		{ label: "Leave sal. paid", w: 74 },
 	];
 	const colRight = cols.map((_, i) => M + cols.slice(0, i + 1).reduce((s, c) => s + c.w, 0) - 4);
 	const rowH = 18;
@@ -274,9 +277,10 @@ export async function exportSalarySummaryPdf(month: string): Promise<PdfResult> 
 		String(v.present),
 		String(v.late),
 		String(v.absent),
+		v.leaveSalaryPaid ? v.leaveSalaryPaid.toFixed(2) : "0.00",
 	];
 	// Deductions / late / absent only stand out when non-zero
-	const colorsFor = (v: typeof summary.totals) => [ink, ink, ink, ink, ink, v.deductions ? red : ink, green, ink, v.late ? amber : ink, v.absent ? red : ink];
+	const colorsFor = (v: typeof summary.totals) => [ink, ink, ink, ink, ink, v.deductions ? red : ink, green, ink, v.late ? amber : ink, v.absent ? red : ink, ink];
 
 	const pageCount = Math.max(1, Math.ceil(summary.rows.length / perPage));
 	for (let p = 0; p < pageCount; p++) {
@@ -301,6 +305,7 @@ export async function exportSalarySummaryPdf(month: string): Promise<PdfResult> 
 			if (summary.rows.some((r) => !r.hasProfile)) {
 				page.drawText("* No HR profile — salary fields are 0.", { x: M, y: y - 28, size: 8, font, color: subt });
 			}
+			page.drawText("Leave sal. paid = leave salary paid with a payment date in this month; it is not part of Net Pay.", { x: M, y: y - 40, size: 8, font, color: subt });
 		}
 	}
 
@@ -648,4 +653,112 @@ export async function exportJointLetterPdf(letterId: number): Promise<PdfResult>
 	await drawSignature(`For the company — ${toWinAnsi(letter.signedByAdminName ?? letter.createdByName).slice(0, 22)}`, letter.adminSignatureBase64, M + boxW + 20);
 
 	return finish(doc, `joint-letter-${letter.id}-${letter.user.username}.pdf`);
+}
+
+// ─────────────────────────── Leave salary (list / statement) ───────────────────────────
+
+export interface LeaveSalaryExportFilter {
+	userId?: number;
+	year?: number;
+	status?: string;
+}
+
+/** Checks the filter sent by the browser and loads the matching records (everything is re-validated here). */
+async function loadLeaveSalaryExport(filter: LeaveSalaryExportFilter): Promise<{ rows: LeaveSalaryRow[]; label: string } | { error: string }> {
+	const f = filter ?? {};
+	if (f.userId !== undefined && !(Number.isInteger(f.userId) && f.userId > 0)) return { error: "Invalid employee." };
+	if (f.year !== undefined && !(Number.isInteger(f.year) && f.year >= 2000 && f.year <= 2100)) return { error: "Invalid year." };
+	const status = f.status ? LEAVE_SALARY_STATUSES.find((s) => s === f.status) : undefined;
+	if (f.status && !status) return { error: "Invalid status." };
+
+	const rows = await getLeaveSalaryRows({ userId: f.userId, year: f.year, status });
+	const parts = [f.userId !== undefined ? (rows[0]?.fullName ?? `Employee #${f.userId}`) : "All employees", f.year !== undefined ? `Year ${f.year}` : "All years", status ? LEAVE_SALARY_STATUS_LABELS[status] : "All statuses"];
+	return { rows, label: parts.join(" · ") };
+}
+
+export async function exportLeaveSalaryXlsx(filter: LeaveSalaryExportFilter): Promise<PdfResult> {
+	const actor = await requireHrAccess();
+	if (!actor) return { success: false, message: "Not authorized to export reports." };
+	const data = await loadLeaveSalaryExport(filter);
+	if ("error" in data) return { success: false, message: data.error };
+
+	const wb = buildLeaveSalaryWorkbook(data.rows, data.label);
+	return { success: true, fileName: `leave-salary${filter?.userId ? `-employee-${filter.userId}` : ""}${filter?.year ? `-${filter.year}` : ""}.xlsx`, base64: await workbookToBase64(wb), mime: XLSX_MIME };
+}
+
+export async function exportLeaveSalaryPdf(filter: LeaveSalaryExportFilter): Promise<PdfResult> {
+	const actor = await requireHrAccess();
+	if (!actor) return { success: false, message: "Not authorized to export reports." };
+	const data = await loadLeaveSalaryExport(filter);
+	if ("error" in data) return { success: false, message: data.error };
+	const { rows } = data;
+
+	// Landscape A4
+	const W = A4H;
+	const H = A4W;
+	const doc = await PDFDocument.create();
+	const font = await doc.embedFont(StandardFonts.Helvetica);
+	const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+	const cols = [
+		{ label: "Employee", w: 150 },
+		{ label: "Year", w: 34 },
+		{ label: "Days", w: 36 },
+		{ label: "Daily rate", w: 56 },
+		{ label: "Leave salary", w: 66 },
+		{ label: "Arrears", w: 62 },
+		{ label: "Total due", w: 68 },
+		{ label: "Paid", w: 62 },
+		{ label: "Unpaid", w: 62 },
+		{ label: "Paid on", w: 62 },
+		{ label: "Status", w: 80 },
+	];
+	const colRight = cols.map((_, i) => M + cols.slice(0, i + 1).reduce((s, c) => s + c.w, 0) - 4);
+	const rowH = 18;
+	const perPage = 22;
+	const m2 = (n: number) => n.toFixed(2);
+
+	const drawRow = (page: PDFPage, y: number, cells: string[], bold: boolean, colors: ReturnType<typeof rgb>[] = []) => {
+		cells.forEach((text, i) => {
+			const f = bold ? fontBold : font;
+			const t = toWinAnsi(text);
+			const x = i === 0 ? M + 4 : colRight[i] - f.widthOfTextAtSize(t, 9);
+			page.drawText(t, { x, y, size: 9, font: f, color: colors[i] ?? ink });
+		});
+	};
+
+	const totals = totalsOf(rows);
+	const pageCount = Math.max(1, Math.ceil(rows.length / perPage));
+	for (let p = 0; p < pageCount; p++) {
+		const page = doc.addPage([W, H]);
+		drawHeader(page, fontBold, font, "Leave Salary", `${data.label} · Generated ${todayYmdDubai()} by ${actor.name} · Amounts in AED · Page ${p + 1} of ${pageCount}`, W);
+
+		let y = H - M - 80;
+		drawRow(page, y, cols.map((c) => c.label), true, cols.map(() => subt));
+		y -= 6;
+		page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: line });
+
+		for (const r of rows.slice(p * perPage, (p + 1) * perPage)) {
+			y -= rowH;
+			drawRow(
+				page,
+				y,
+				[r.fullName.slice(0, 30), String(r.entitlementYear), String(r.leaveDays), m2(r.dailyRate), m2(r.amount), r.arrearsAmount > 0 ? m2(r.arrearsAmount) : "-", m2(r.due), m2(r.paidAmount), m2(r.outstanding), r.paymentDate ?? "-", LEAVE_SALARY_STATUS_LABELS[r.status]],
+				false,
+				[ink, ink, ink, ink, ink, ink, ink, green, r.outstanding > 0 ? amber : ink, ink, r.status === "PAID" ? green : amber]
+			);
+			page.drawLine({ start: { x: M, y: y - 6 }, end: { x: W - M, y: y - 6 }, thickness: 0.5, color: line });
+		}
+
+		if (rows.length === 0) page.drawText("No leave salary records match.", { x: M + 4, y: y - 24, size: 10, font, color: subt });
+
+		if (p === pageCount - 1 && rows.length > 0) {
+			y -= rowH + 4;
+			page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: rowH, color: rgb(0.95, 0.96, 0.97) });
+			drawRow(page, y, [`TOTAL (${rows.length} record${rows.length === 1 ? "" : "s"})`, "", String(totals.days), "", m2(totals.amount), m2(totals.arrearsAmount), m2(totals.due), m2(totals.paid), m2(totals.outstanding), "", ""], true, [ink, ink, ink, ink, ink, ink, ink, green, totals.outstanding > 0 ? amber : ink, ink, ink]);
+			page.drawText("Leave salary = basic salary / 30 x leave days (amount can be edited). Total due = leave salary + arrears. Unpaid = total due - paid.", { x: M, y: y - 28, size: 8, font, color: subt });
+		}
+	}
+
+	return finish(doc, `leave-salary${filter?.userId ? `-employee-${filter.userId}` : ""}${filter?.year ? `-${filter.year}` : ""}.pdf`);
 }

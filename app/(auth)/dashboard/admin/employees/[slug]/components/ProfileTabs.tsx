@@ -14,6 +14,7 @@ const TABS = [
 	{ label: "Penalties & Bonuses", segment: "penalties" },
 	{ label: "Handovers", segment: "handovers" },
 	{ label: "Leave", segment: "leave" },
+	{ label: "Leave Salary", segment: "leave-salary" },
 	{ label: "Payslips", segment: "payslips" },
 	{ label: "Activity", segment: "activity" },
 	{ label: "Joint Letters", segment: "letters" },
@@ -28,7 +29,7 @@ export default function ProfileTabs({ employeeId, basePath = "/dashboard/admin/e
 			<div className='flex gap-1 border-b border-gray-200 min-w-max'>
 				{TABS.map((tab) => {
 					const href = tab.segment ? `${base}/${tab.segment}` : base;
-					const isActive = tab.segment ? pathname.startsWith(href) : pathname === base;
+					const isActive = tab.segment ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base; // "/leave" must not also light up "/leave-salary"
 					return (
 						<Link
 							key={tab.label}

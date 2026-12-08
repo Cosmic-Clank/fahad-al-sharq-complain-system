@@ -445,7 +445,7 @@ One shared path for "this list as a file" (`Download PDF` / `Download Excel` nex
 
 Models: `EmployeeProfile` (1:1 User), `AttendanceRecord`, `EmployeeDocument`,
 `AirlineTicket`, `Penalty`, `Bonus`, `PassportHandover`, `LeaveRequest`,
-`JointLetter`, `ActivityLog`. Staff for HR purposes = `HR_STAFF_ROLES`
+`LeaveSalaryPayment`, `JointLetter`, `ActivityLog`. Staff for HR purposes = `HR_STAFF_ROLES`
 (EMPLOYEE, INVENTORY_MANAGER, HR_MANAGER) in `lib/hr-roles.ts`. Account
 create/delete/credential edits stay admin-only.
 
@@ -454,12 +454,26 @@ create/delete/credential edits stay admin-only.
 - **Employee profile** = route-segment tabs under `admin/employees/[slug]/`
   (`layout.tsx` + `ProfileTabs.tsx`; there is no Radix Tabs component): Overview,
   HR, Documents, Attendance, Tickets, Penalties, Handovers, Payslips, Leave,
-  Activity, Letters. HR_MANAGER has the same tabs under `hr_manager/employees/`.
+  Leave Salary, Activity, Letters. HR_MANAGER has the same tabs under `hr_manager/employees/`.
 - **Payroll** (`lib/hr-payroll.ts`, always `round2`): payslip = basic + allowances
   + bonuses(month) − SALARY_DEDUCTION penalties(effectiveMonth); TICKET_REMOVAL is
   informational. Leave salary = override ?? basic × completed years −
   LEAVE_SALARY_DEDUCTION penalties. Salary Summary (`lib/hr-salary-summary.ts`) is
   computed on demand (no month-end close — client declined).
+- **Leave salary records** (`LeaveSalaryPayment`; `lib/hr-leave-salary.ts` client-safe maths/validation,
+  `lib/hr-leave-salary-server.ts` reads, actions in `admin/employees/[slug]/leave-salary/actions.ts`, tab component beside it, HR-wide page
+  `admin/hr/leave-salary` + `hr_manager/leave-salary`, exports `exportLeaveSalaryXlsx/Pdf` in `hrReportActions.ts` + `buildLeaveSalaryWorkbook`).
+  One row per employee per `entitlementYear` (unique); a second payment for the same year is a **partial payment** on that row, not a new row
+  (only the latest payment date is kept; each change is in the activity log as old → new). Formula (UAE: leave pay on the **basic** wage only,
+  month = 30 days): daily rate = `EmployeeProfile.basicSalary` ÷ 30; suggested amount = basic ÷ 30 × days, in whole fils, half-up — the
+  amount is HR-typed and editable, `basicSalary` is snapshotted on the row. Days go in steps of 0.5. `arrearsDays/arrearsAmount` = leave
+  salary owed from earlier years and settled with this row (enter it here **or** as its own older-year row, not both); total due = amount +
+  arrears; **status is derived** (`leaveSalaryStatusOf`: paid 0 = ACCRUED, < due = PARTLY_PAID, ≥ due = PAID), so list filters by status run in
+  JS. `paymentDate` is required exactly when `paidAmount` > 0, a real Dubai date and never in the future; paid ≤ due; amounts ≤ 2 decimals
+  (refused, not rounded); the DB has a matching CHECK. All writes: `requireHrAccess()`, Zod, optimistic `updatedAt` guard, `logActivity`
+  (`LEAVE_SALARY_CREATE/UPDATE/PAID/DELETE`); delete only while nothing is paid. The Salary Summary has a "Leave salary paid" column
+  (payments dated in that month) that is **not** part of gross/net. The older automatic accrual on the HR Profile tab
+  (`computeLeaveSalary`) is independent of these records.
 - **OTHER×3 rule:** every 3rd "Other" early leave in a month auto-creates a
   penalty of `round2(basic/30*2)` with `autoKey` `OTHER3-{userId}-{month}-{n}`;
   `syncOtherDeductions` (attendance actions) recomputes and removes extras on edit.

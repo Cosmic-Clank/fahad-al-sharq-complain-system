@@ -43,6 +43,7 @@ model User {
   bonuses Bonus[]
   passportHandovers PassportHandover[]
   leaveRequests LeaveRequest[]
+  leaveSalaryPayments LeaveSalaryPayment[]
   jointLetters JointLetter[]
   activityLogsAuthored ActivityLog[] @relation("ActivityLogsAuthored")
   activityLogsAbout ActivityLog[] @relation("ActivityLogsAbout")
@@ -862,4 +863,29 @@ model JointLetter {
 
   @@index([userId])
   @@index([penaltyId])
+}
+
+// One record per employee per entitlement year: the leave salary (money in lieu of annual leave) for that year,
+// any arrears carried from earlier years, and what has been paid so far. Status is NOT stored: it is derived
+// from paidAmount vs amount + arrearsAmount (lib/hr-leave-salary.ts). Money is AED, whole fils (2 decimals).
+model LeaveSalaryPayment {
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  entitlementYear Int // the year of leave the money is for
+  leaveDays       Float    @default(0) // calendar days covered (steps of 0.5)
+  basicSalary     Float    @default(0) // snapshot of the basic salary the amount was worked out from
+  dailyRate       Float    @default(0) // basicSalary / 30, rounded to the fils (informational)
+  amount          Float    @default(0) // leave salary for this year (suggested as basic / 30 x days, editable)
+  arrearsDays     Float    @default(0) // days owed from earlier years, settled with this record
+  arrearsAmount   Float    @default(0) // AED owed from earlier years, settled with this record
+  paidAmount      Float    @default(0) // paid so far
+  paymentDate     String? // "YYYY-MM-DD" (Dubai local) of the (latest) payment; null while unpaid
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, entitlementYear])
+  @@index([entitlementYear])
 }

@@ -3,6 +3,7 @@
 import prismaClient from "./prisma";
 import { HR_STAFF_ROLES } from "./hr-roles";
 import { computePayslip, round2, type PayslipBonus, type PayslipPenalty } from "./hr-payroll";
+import { fromFils, toFils } from "./hr-leave-salary";
 
 export interface SalarySummaryRow {
 	userId: number;
@@ -15,6 +16,8 @@ export interface SalarySummaryRow {
 	gross: number;
 	deductions: number;
 	net: number;
+	/** Leave salary actually paid with a payment date in this month. Shown next to the payslip figures but NOT part of gross / net. */
+	leaveSalaryPaid: number;
 	present: number;
 	late: number;
 	absent: number;
@@ -33,6 +36,7 @@ export interface SalarySummaryInput {
 	bonuses: (PayslipBonus & { userId: number })[];
 	penalties: (PayslipPenalty & { userId: number })[];
 	attendance: { userId: number; status: string }[];
+	leavePayments?: { userId: number; paidAmount: number }[];
 }
 
 /** Pure: builds the summary from already-fetched data (node-testable). */
@@ -45,6 +49,8 @@ export function buildSalarySummary(month: string, input: SalarySummaryInput): Sa
 	const bonusesByUser = group(input.bonuses);
 	const penaltiesByUser = group(input.penalties);
 	const attendanceByUser = group(input.attendance);
+	const leavePaidByUser = new Map<number, number>(); // fils
+	for (const p of input.leavePayments ?? []) leavePaidByUser.set(p.userId, (leavePaidByUser.get(p.userId) ?? 0) + toFils(p.paidAmount));
 
 	const rows: SalarySummaryRow[] = input.users.map((u) => {
 		const payslip = computePayslip({
@@ -65,6 +71,7 @@ export function buildSalarySummary(month: string, input: SalarySummaryInput): Sa
 			gross: payslip.gross,
 			deductions: payslip.totalDeductions,
 			net: payslip.net,
+			leaveSalaryPaid: fromFils(leavePaidByUser.get(u.id) ?? 0),
 			present: days.filter((d) => d.status === "PRESENT").length,
 			late: days.filter((d) => d.status === "LATE").length,
 			absent: days.filter((d) => d.status === "ABSENT").length,
@@ -79,6 +86,7 @@ export function buildSalarySummary(month: string, input: SalarySummaryInput): Sa
 		gross: round2(sum("gross")),
 		deductions: round2(sum("deductions")),
 		net: round2(sum("net")),
+		leaveSalaryPaid: round2(sum("leaveSalaryPaid")),
 		present: sum("present"),
 		late: sum("late"),
 		absent: sum("absent"),
@@ -89,7 +97,7 @@ export function buildSalarySummary(month: string, input: SalarySummaryInput): Sa
 
 /** Fetches and builds the summary for a "YYYY-MM" month. Callers must check HR access. */
 export async function getSalarySummary(month: string): Promise<SalarySummary> {
-	const [users, bonuses, penalties, attendance] = await Promise.all([
+	const [users, bonuses, penalties, attendance, leavePayments] = await Promise.all([
 		prismaClient.user.findMany({
 			where: { role: { in: HR_STAFF_ROLES } },
 			select: { id: true, fullName: true, username: true, employeeProfile: { select: { basicSalary: true, allowances: true } } },
@@ -98,6 +106,7 @@ export async function getSalarySummary(month: string): Promise<SalarySummary> {
 		prismaClient.bonus.findMany({ where: { month }, select: { userId: true, amount: true, note: true } }),
 		prismaClient.penalty.findMany({ where: { effectiveMonth: month }, select: { userId: true, type: true, amount: true, details: true, isAutomatic: true } }),
 		prismaClient.attendanceRecord.findMany({ where: { date: { startsWith: month } }, select: { userId: true, status: true } }),
+		prismaClient.leaveSalaryPayment.findMany({ where: { paymentDate: { startsWith: month }, paidAmount: { gt: 0 } }, select: { userId: true, paidAmount: true } }),
 	]);
 
 	return buildSalarySummary(month, {
@@ -105,5 +114,6 @@ export async function getSalarySummary(month: string): Promise<SalarySummary> {
 		bonuses,
 		penalties,
 		attendance,
+		leavePayments,
 	});
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { Users, CalendarCheck, BellRing, Wallet, CalendarHeart } from "lucide-react";
+import { Users, CalendarCheck, BellRing, Wallet, CalendarHeart, BadgeDollarSign } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -29,6 +29,11 @@ const hrItems = [
 		title: "Leave Requests",
 		url: "/dashboard/hr_manager/leave",
 		icon: CalendarHeart,
+	},
+	{
+		title: "Leave Salary",
+		url: "/dashboard/hr_manager/leave-salary",
+		icon: BadgeDollarSign,
 	},
 ];
 

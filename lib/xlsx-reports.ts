@@ -6,6 +6,7 @@ import { unitLabel , type UnitRef } from "./inventory-units";
 import { summarizeRestockRows, type RestockSummary } from "./vat";
 import { chargeTotals } from "./private-charge";
 import type { SalarySummary } from "./hr-salary-summary";
+import { LEAVE_SALARY_STATUS_LABELS, totalsOf, type LeaveSalaryRow } from "./hr-leave-salary";
 
 const FILL = {
 	present: { type: "pattern", pattern: "solid", fgColor: { argb: "FFD9F2E1" } } as ExcelJS.Fill,
@@ -183,14 +184,14 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 	wb.creator = "Fahad Al Sharq AC Systems LLC";
 	const ws = wb.addWorksheet(`Salaries ${summary.month}`, { views: [{ state: "frozen", xSplit: 1, ySplit: 4 }] });
 
-	const headers = ["Employee", "Basic", "Allowances", "Bonuses", "Gross", "Deductions", "Net Pay", "Present", "Late", "Absent"];
+	const headers = ["Employee", "Basic", "Allowances", "Bonuses", "Gross", "Deductions", "Net Pay", "Present", "Late", "Absent", "Leave salary paid"];
 	const money = "#,##0.00";
 
 	ws.mergeCells(1, 1, 1, headers.length);
 	ws.getCell(1, 1).value = `Fahad Al Sharq AC Systems LLC — Monthly Salary Summary — ${monthLabel(summary.month)}`;
 	ws.getCell(1, 1).font = { bold: true, size: 13 };
 	ws.mergeCells(2, 1, 2, headers.length);
-	ws.getCell(2, 1).value = "Amounts in AED. Net = basic + allowances + bonuses − salary deductions. Attendance = days recorded this month.";
+	ws.getCell(2, 1).value = "Amounts in AED. Net = basic + allowances + bonuses − salary deductions. Attendance = days recorded this month. Leave salary paid = leave salary paid with a payment date in this month (not part of Net Pay).";
 	ws.getCell(2, 1).font = { size: 9, color: { argb: "FF6B7280" } };
 
 	const header = ws.getRow(4);
@@ -213,6 +214,8 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 			row.getCell(8 + i).value = n;
 			row.getCell(8 + i).alignment = { horizontal: "center" };
 		});
+		row.getCell(11).value = v.leaveSalaryPaid;
+		row.getCell(11).numFmt = money;
 		return row;
 	};
 
@@ -229,6 +232,7 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 	ws.getColumn(1).width = 30;
 	for (let i = 2; i <= 7; i++) ws.getColumn(i).width = 13;
 	for (let i = 8; i <= 10; i++) ws.getColumn(i).width = 9;
+	ws.getColumn(11).width = 17;
 
 	return wb;
 }
@@ -474,3 +478,74 @@ export async function workbookToBase64(wb: ExcelJS.Workbook): Promise<string> {
 }
 
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+// ─────────────────────── Leave salary ───────────────────────
+
+/** One sheet of leave-salary records (all employees or one), with a totals row. `filterLabel` says what was filtered. */
+export function buildLeaveSalaryWorkbook(rows: LeaveSalaryRow[], filterLabel: string): ExcelJS.Workbook {
+	const wb = new ExcelJS.Workbook();
+	wb.creator = "Fahad Al Sharq AC Systems LLC";
+	const ws = wb.addWorksheet("Leave salary", { views: [{ state: "frozen", xSplit: 2, ySplit: 4 }] });
+	const money = "#,##0.00";
+	const headers = ["Employee", "Year", "Leave days", "Basic salary", "Daily rate", "Leave salary", "Arrears days", "Arrears amount", "Total due", "Paid", "Unpaid", "Payment date", "Status", "Notes"];
+
+	ws.mergeCells(1, 1, 1, headers.length);
+	ws.getCell(1, 1).value = "Fahad Al Sharq AC Systems LLC — Leave Salary";
+	ws.getCell(1, 1).font = { bold: true, size: 13 };
+	ws.mergeCells(2, 1, 2, headers.length);
+	ws.getCell(2, 1).value = `${filterLabel}. Amounts in AED. Leave salary = basic / 30 x days (editable); total due = leave salary + arrears; unpaid = total due - paid.`;
+	ws.getCell(2, 1).font = { size: 9, color: { argb: "FF6B7280" } };
+
+	const header = ws.getRow(4);
+	headers.forEach((label, i) => {
+		const cell = header.getCell(1 + i);
+		cell.value = label;
+		cell.font = { bold: true, size: 10 };
+		cell.fill = FILL.header;
+		cell.alignment = { horizontal: i === 0 || i === 13 ? "left" : "center" };
+	});
+
+	rows.forEach((r, i) => {
+		const row = ws.getRow(5 + i);
+		row.getCell(1).value = r.fullName;
+		row.getCell(2).value = r.entitlementYear;
+		row.getCell(3).value = r.leaveDays;
+		[r.basicSalary, r.dailyRate, r.amount].forEach((n, k) => {
+			row.getCell(4 + k).value = n;
+			row.getCell(4 + k).numFmt = money;
+		});
+		row.getCell(7).value = r.arrearsDays;
+		[r.arrearsAmount, r.due, r.paidAmount, r.outstanding].forEach((n, k) => {
+			row.getCell(8 + k).value = n;
+			row.getCell(8 + k).numFmt = money;
+		});
+		row.getCell(12).value = r.paymentDate ?? "";
+		row.getCell(13).value = LEAVE_SALARY_STATUS_LABELS[r.status];
+		row.getCell(14).value = r.notes ?? "";
+		row.getCell(11).font = { bold: true };
+		row.getCell(2).alignment = { horizontal: "center" };
+	});
+
+	const t = totalsOf(rows);
+	const total = ws.getRow(5 + rows.length);
+	total.getCell(1).value = `TOTAL (${rows.length} record${rows.length === 1 ? "" : "s"})`;
+	total.getCell(3).value = t.days;
+	total.getCell(6).value = t.amount;
+	total.getCell(7).value = t.arrearsDays;
+	[t.arrearsAmount, t.due, t.paid, t.outstanding].forEach((n, k) => (total.getCell(8 + k).value = n));
+	[6, 8, 9, 10, 11].forEach((c) => (total.getCell(c).numFmt = money));
+	total.eachCell({ includeEmpty: true }, (cell) => {
+		cell.font = { bold: true };
+		cell.fill = FILL.header;
+	});
+
+	ws.getColumn(1).width = 30;
+	ws.getColumn(2).width = 8;
+	[3, 7].forEach((c) => (ws.getColumn(c).width = 11));
+	[4, 5, 6, 8, 9, 10, 11].forEach((c) => (ws.getColumn(c).width = 14));
+	ws.getColumn(12).width = 14;
+	ws.getColumn(13).width = 18;
+	ws.getColumn(14).width = 36;
+
+	return wb;
+}

@@ -138,7 +138,7 @@ components/ui/              # shadcn/ui components
   with `lib/building-link.ts`, filter with `lib/building-link-server.ts` — never by the stored `buildingName` text alone)
 - **Inventory / InventoryTransaction / InventoryRequest / EmployeeInventory / ComplaintInventoryUsage** — stock, restocks, requests, technicians' own stock, usage per complaint
 - **HR:** EmployeeProfile, AttendanceRecord, EmployeeDocument, AirlineTicket, Penalty, Bonus,
-  PassportHandover, LeaveRequest, JointLetter, ActivityLog — see docs/ARCHITECTURE.md
+  PassportHandover, LeaveRequest, LeaveSalaryPayment, JointLetter, ActivityLog — see docs/ARCHITECTURE.md
 - Complaint **status is computed** from WorkTimes, never stored
 
 ## Auth & Role Guarding

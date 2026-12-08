@@ -25,7 +25,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 					<Wallet className='h-6 w-6 text-primary' />
 					<h1 className='text-3xl font-bold'>Salary Summary</h1>
 				</div>
-				<p className='text-gray-600 mt-1'>Every employee&apos;s salary for the month: basic + allowances + bonuses − salary deductions, with attendance days. Figures match each employee&apos;s Payslips tab.</p>
+				<p className='text-gray-600 mt-1'>Every employee&apos;s salary for the month: basic + allowances + bonuses − salary deductions, with attendance days. Figures match each employee&apos;s Payslips tab. &quot;Leave salary paid&quot; is leave salary paid in this month (by payment date); it is shown for information and is not part of Net Pay.</p>
 			</div>
 
 			<div className='flex items-center justify-between flex-wrap gap-3'>
@@ -73,12 +73,15 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 							<TableHead className='text-center'>Present</TableHead>
 							<TableHead className='text-center'>Late</TableHead>
 							<TableHead className='text-center'>Absent</TableHead>
+							<TableHead className='text-right' title='Leave salary paid with a payment date in this month. Not part of Net Pay.'>
+								Leave salary paid
+							</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
 						{rows.length === 0 && (
 							<TableRow>
-								<TableCell colSpan={10} className='text-center text-sm text-gray-500 py-6'>
+								<TableCell colSpan={11} className='text-center text-sm text-gray-500 py-6'>
 									No employees found.
 								</TableCell>
 							</TableRow>
@@ -100,6 +103,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 								<TableCell className='text-center'>{row.present}</TableCell>
 								<TableCell className='text-center'>{row.late}</TableCell>
 								<TableCell className='text-center'>{row.absent}</TableCell>
+								<TableCell className='text-right'>{row.leaveSalaryPaid ? aed(row.leaveSalaryPaid) : "—"}</TableCell>
 							</TableRow>
 						))}
 					</TableBody>
@@ -116,6 +120,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 								<TableCell className='text-center'>{totals.present}</TableCell>
 								<TableCell className='text-center'>{totals.late}</TableCell>
 								<TableCell className='text-center'>{totals.absent}</TableCell>
+								<TableCell className='text-right'>{totals.leaveSalaryPaid ? aed(totals.leaveSalaryPaid) : "—"}</TableCell>
 							</TableRow>
 						</TableFooter>
 					)}

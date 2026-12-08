@@ -5,7 +5,7 @@ it at the end of any session that changed something** (see "Keeping the docs
 current" in `CLAUDE.md`). Keep it short: replace stale lines, don't append a diary.
 This repo is public — no credentials, customer data or staff names here.
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-08_
 
 ## Snapshot
 
@@ -15,7 +15,7 @@ _Last updated: 2026-12-07_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261207070000_add_building_links`.
+  `20261208010000_add_leave_salary_payment`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 37
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
@@ -23,6 +23,26 @@ _Last updated: 2026-12-07_
   throwaway scripts; record what was checked in the commit message.
 
 ## Recently shipped (newest first)
+
+- 2026-12-08 — **Leave salary records in HR** (branch `claude/hr-leave-salary-ae90fa`; client request: specify the leave salary, the year it
+  belongs to, arrears/accruals, and the payment date). New table `LeaveSalaryPayment` (migration `20261208010000_add_leave_salary_payment`,
+  additive, applied to production, table empty). One record per employee per **entitlement year**: leave days, basic-salary snapshot, daily rate
+  (basic ÷ 30), **leave salary amount** (suggested basic ÷ 30 × days, editable), **arrears** (days + AED owed from earlier years, settled with
+  that record), **paid so far** and **payment date** (Dubai date of the latest payment, empty while unpaid), notes. Status is derived, never
+  stored: nothing paid = Accrued, some = Partly paid, all = Paid. New **Leave Salary** tab on the employee profile (admin + HR manager: add / edit /
+  mark paid with a date / delete only while nothing is paid; cards for total due, paid, unpaid/arrears total; PDF + Excel statement) and an HR-wide
+  **Leave Salary** page (sidebar for both roles; filter by year and status, totals, PDF + Excel with the same filters). The **Salary Summary** screen,
+  PDF and Excel got a "Leave salary paid" column = leave salary paid with a payment date in that month; it is shown beside the payslip figures and is
+  **not** added to gross/net (those are unchanged). The older automatic "Leave Salary" card on the HR Profile tab (1 month basic per completed year,
+  override, leave-salary penalties) is untouched and shown on the new tab for reference only; the new records do not reduce it. No leave-balance
+  tracking exists in the system, so arrears are entered values (hint: basic ÷ 30 × arrears days). Checked: tsc, lint (37, none new), build, a
+  scratch script (login stubbed, temporary users/records, all deleted) with 129 checks against the real actions — formula vs exact BigInt maths on
+  5,000 random cases, accrued / arrears / paid-with-date / partial / pay-the-rest / edit amount, 27 refusals (future date, negatives, 3 decimals,
+  duplicate year incl. two simultaneous creates, paid > due, wrong role / no session / stale-role token), DB check constraints, activity-log
+  old → new text, filters, Excel read back cell by cell, PDFs via `pdftotext`, salary-summary column — plus the real HR-wide view rendered to HTML
+  and the real employee-tab component in the browser pane (fixture rows on a temporary route, since removed: live suggestion, "Use formula", mark-paid
+  dialog; the save was refused for lack of a session, as it should). **Not checked:** the real signed-in pages and a real save from the browser
+  (no password typed), the PDFs as images (text only), Arabic display (dictionary entries only), an HR_MANAGER login in a browser (role covered by the script).
 
 - 2026-12-07 — **Much faster multi-complaint PDFs + "Include photos" option** (branch `claude/report-speed-9f59cc`; client complaint that building
   reports were very slow). Cause: `reportActions.ts` fetched, downscaled and embedded every photo one at a time (~2 s each), so a building with

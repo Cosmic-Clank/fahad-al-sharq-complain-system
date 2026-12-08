@@ -15,7 +15,7 @@ inventory, and HR runs attendance/payroll paperwork. Live at `fahadalsharq.com`.
 | `ADMIN` | `/dashboard/admin` | Everything: complaints, employees, customers, buildings, reports, inventory, HR, private-job earnings |
 | `EMPLOYEE` (technician) | `/dashboard/employee` | Work complaints, reports, request stock, own stock, own leave, own passport request |
 | `INVENTORY_MANAGER` | `/dashboard/inventory_manager` | Items, restock (+costs), transactions, usage report, approve requests |
-| `HR_MANAGER` | `/dashboard/hr_manager` | HR only: employee profiles (read-only list), attendance, alerts, salary summary, leave |
+| `HR_MANAGER` | `/dashboard/hr_manager` | HR only: employee profiles (read-only list), attendance, alerts, salary summary, leave, technician report |
 
 `/dashboard` redirects by role. Each role has its own `layout.tsx` (sidebar +
 header) and `components/app-sidebar.tsx` (the nav map — the quickest way to see a
@@ -422,7 +422,7 @@ One shared path for "this list as a file" (`Download PDF` / `Download Excel` nex
   filter lines, generated-at (Dubai), frozen header, autofilter, real numbers for money columns (`#,##0.00`), Arabic as is. PDF
   (pdf-lib, Helvetica): wrapped cells (max 4 lines, then "..."), header row repeated on every page, "Page x of y", landscape for wide
   tables. Helvetica cannot draw Arabic: each run of undrawable characters becomes one "?" and the PDF footer says so — the Excel file
-  has the full text. Add a list by writing one builder in `lib/inventory-export-tables.ts` + one `kind` in `lib/inventory-export.ts`.
+  has the full text. Add a list by writing one builder in `lib/inventory-export-tables.ts` + one `kind` in `lib/inventory-export.ts`. An `ExportTable` may carry extra `sections` (heading + columns + rows): drawn under the main table in the PDF and as their own worksheets in Excel (used by the technician report's materials summary).
 - `lib/inventory-export.ts` (client-safe) — Zod schema of the request (`kind` + page filters + `format`), messages, caps.
   `lib/inventory-export-tables.ts` — one builder per list: filters → `ExportTable`. Pages that filter in the browser (All Items search /
   group, Requests / Returns status tab + date range) are filtered again on the server with the **same** helpers (`matchesItemSearch`,
@@ -489,6 +489,26 @@ create/delete/credential edits stay admin-only.
   (`LEAVE_SALARY_CREATE/UPDATE/PAID/DELETE`); delete only while nothing is paid. The Salary Summary has a "Leave salary paid" column
   (payments dated in that month) that is **not** part of gross/net. The older automatic accrual on the HR Profile tab
   (`computeLeaveSalary`) is independent of these records.
+- **Technician activity report** (`admin/hr/technician-report` + `hr_manager/technician-report`, one shared `TechnicianReportView`; sidebar "Technician Report" in both HR
+  nav lists; read-only, no model of its own). Files: `lib/technician-report.ts` (client-safe: periods, Zod input `reportInputSchema`, visit classification, merge maths, report types),
+  `lib/technician-report-server.ts` (queries + pure `assembleDetailedReport` / `assembleYearReport`, `compileTechnicianReport`), `lib/technician-report-files.ts` (report → `ExportTable`
+  → PDF / Excel via `lib/table-export.ts`), actions `exportTechnicianReportPdf/Xlsx(input)` (`requireHrAccess` first, then Zod; refusals are fixed English messages with Arabic in
+  `MESSAGES_AR`). The page is driven by the URL (`?tech=&mode=&date|month|from+to|year=`) so a report is a link. **Definitions** (all Dubai days; the server is UTC):
+  - *Worked in the period* = the technician has a `WorkTimes` row whose **start** falls on a Dubai day in the period. A visit belongs entirely to the day it started on; a job (complaint)
+    counts once per period. Complaints are **not** read from `assignedToId` (nobody uses it: 0 assigned in production), only from visits.
+  - *Visit kinds* (`classifyVisit`): counted = ended, end ≥ start, lasted ≤ 12 h (`MAX_COUNTED_VISIT_HOURS`); open = never ended; long = ended > 12 h after start (or before it).
+    Open and long visits are still visits and the job still counts, but they add **no hours**; the report always states how many there were.
+  - *Hours* = counted visits of the technician merged where they overlap (`mergeCountedVisits`), each merged block attributed to the day/month of its first visit, rounded to whole
+    minutes. A job row shows its own counted time, so rows can sum to slightly more than the total (overlapping visits of different jobs are counted once in the total). In a year
+    report the year total is the sum of the months; **jobs** in the year total are distinct, so a job worked in two months is in both month rows and once in the total.
+  - *Job status* is the current computed one (latest `WorkTimes` by date/id has an end → Completed, else In Progress), the same rule as the complaint lists.
+  - *Materials* = `ComplaintInventoryUsage` rows of this technician on the listed jobs **logged** (`createdAt`) inside the period, with `formatQty` + unit; *notes* = this technician's
+    `ComplaintResponse` rows on the listed jobs created inside the period (trimmed to 300 chars, joined with " | "). Responses/materials on a job the technician never visited are not listed.
+  - *Attendance* (`attendanceFigures`): present = PRESENT or LATE entries (late shown separately), absent = ABSENT entries, leave = approved leave days **without** an attendance entry
+    (an entry wins, as on the attendance sheet), no entry = days up to today with neither. Calendar days include Fridays; there is no working-day calendar. Year: days present, leave days,
+    penalties (count + AED; ticket removals have no amount) and bonuses (BONUS + INCENTIVE + OVERTIME, AED, by payslip month) per month, money summed in whole fils.
+  - *Job title*: the HR profile has no job-title field; the header prints "Technician" (`JOB_TITLE_FALLBACK`). Add a nullable `EmployeeProfile.jobTitle` + form field if the client wants it.
+  - Queries are batched, never per job: visits, then in parallel jobs (with all visits for the status), responses, usages, attendance, leave (7 for a month, 6 for a year, counting the technician lookup).
 - **OTHER×3 rule:** every 3rd "Other" early leave in a month auto-creates a
   penalty of `round2(basic/30*2)` with `autoKey` `OTHER3-{userId}-{month}-{n}`;
   `syncOtherDeductions` (attendance actions) recomputes and removes extras on edit.

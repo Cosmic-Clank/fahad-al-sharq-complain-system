@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { lowStockCount } from "@/lib/low-stock";
 import { pendingReturnCount } from "@/lib/inventory-return-count";
-import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, BadgeDollarSign, Receipt, Banknote, ClipboardList, Truck, PackageMinus, FolderTree, Undo2, PackageX, Ruler } from "lucide-react";
+import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, BadgeDollarSign, Receipt, Banknote, ClipboardList, Truck, PackageMinus, FolderTree, Undo2, PackageX, Ruler, FileBarChart } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
 import Image from "next/image";
 
@@ -177,6 +177,11 @@ const hrItems = [
 		title: "Leave Salary",
 		url: "/dashboard/admin/hr/leave-salary",
 		icon: BadgeDollarSign,
+	},
+	{
+		title: "Technician Report",
+		url: "/dashboard/admin/hr/technician-report",
+		icon: FileBarChart,
 	},
 ];
 

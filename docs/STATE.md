@@ -24,6 +24,27 @@ _Last updated: 2026-12-08_
 
 ## Recently shipped (newest first)
 
+- 2026-12-08 — **Technician activity report** (branch `claude/technician-report-fec69d`; client request HR #7: a daily / weekly / monthly / yearly employee report
+  with dates, employee name and job title). **No migration, nothing is typed in:** it is compiled from what is already recorded (visits, responses, materials,
+  attendance, leave, penalties, bonuses). New **Technician Report** page in the admin HR sidebar and the HR manager sidebar (`…/hr/technician-report`,
+  `hr_manager/technician-report`): pick a technician (EMPLOYEE accounts) and Day / Week (Mon–Sun) / Month / Custom range (≤ 366 days) / Year, in Dubai days.
+  Day-to-custom: header (employee, job title, period, generated-at), attendance figures, jobs / visits / hours / days with visits, one row per job worked (date(s),
+  building + apt, description, visits, time, current status, materials with units, the technician's own notes trimmed to 300 characters) and a materials summary.
+  Year: one row per month (jobs, visits, hours, days present, leave days, penalties count + AED, bonuses AED) + year totals. On screen, **Download PDF** (landscape
+  for the job list, page numbers) and **Download Excel** (second sheet = materials). See ARCHITECTURE → "Technician activity report" for the exact definitions.
+  **What the real data looks like (read this before trusting "hours"):** a "visit" is a Start/End tap pair; the median visit lasts about 3 minutes and about 1 in 7
+  (588 of 4,286 recorded) was never ended or ended days later (e.g. one technician's 2026: 160 of 399 visits not timed). Hours therefore only count visits that ended within 12 h, with overlaps
+  counted once, and the report says how many visits were not timed. **Also empty in production today:** attendance entries (6 rows for technicians), materials logged on
+  complaints (0 rows), penalties and bonuses (0 rows for technicians) — so those columns show zeros/"—" until the staff use them. **Job title:** the HR profile has no
+  such field, so the report prints "Technician" (the role); an editable title would need one nullable column (waiting on the client). Checked: tsc, lint (37, none new),
+  build; 224 cross-checks against independent SQL over 16 real technician/period cases (day, week, month, custom, year, midnight boundaries, leave spanning a year end,
+  attendance rows) incl. every job row; 53 checks of the report builders on made-up rows (materials, units, notes, attendance rules, penalties, bonuses, merges); the real
+  server actions with the login stubbed: PDF text read back, Excel read back, refusals (EMPLOYEE role, no session, bad ids/dates/ranges); timings below; the page rendered
+  in the browser pane through a temporary no-login route (since removed). Timings from a dev machine to the production database (not Vercel): month of the busiest technician
+  (181 jobs) 0.6 s compile + 0.14 s PDF (41 KB) / 0.05 s Excel (16 KB); a 366-day range of the busiest technician (~900 jobs) 1.4 s PDF (245 KB) / 1.0 s Excel (57 KB); year
+  summary 0.4–0.8 s. **Not checked:** the real signed-in pages and the download click (no password typed; the download button was clicked on the temporary route and
+  refused for lack of a session, as it should), the PDF as an image (no renderer; text + layout only), an `HR_MANAGER` login (role covered by the shared `requireHrAccess`),
+  Arabic display (dictionary entries only), materials / penalties / bonuses / attendance-heavy periods against real rows (none exist; covered by made-up-row checks).
 - 2026-12-08 — **Itemised allowances** (branch `claude/hr-tickets-allowances-607000`; client request #6: clear allowance options with details and amounts —
   housing, transportation, bonuses, incentives, phone, overtime). Before: one lump-sum number `EmployeeProfile.allowances` (every month, retroactive)
   plus `Bonus` rows (month + amount + note). Now (migration `20261208030000_add_itemised_allowances`, additive, applied to production): new table
@@ -408,6 +429,7 @@ _Last updated: 2026-12-08_
 
 ## Open questions / waiting on the client
 
+- Technician report: **job title** — the HR profile has no such field (the report prints "Technician"); ask whether to add an editable one. Ask whether the 12-hour cap on a counted visit is right, and whether technicians should be asked to end their visits (a third of one technician's 2026 visits were never ended or ran days).
 - "ppv" on airline tickets was never explained; tickets use generic value/notes.
 
 ## Next up
@@ -426,6 +448,7 @@ _Last updated: 2026-12-08_
 - Client fills in minimum levels (Low Stock → Set minimums).
 - Ask the client whether the 5% estimate for old restocks (before VAT was added) is wanted — today they show "—". Same question for private-job amounts entered before VAT (none existed on 2026-12-07).
 - Ask the client whether the individual private-complaint PDF should carry the amount at all (it now does, admin-only, page 2) and whether the amount typed is usually the labour value (EXCL) or the all-in price (INCL, the default).
+- Technician report ideas not built (not asked): a report for non-technician staff, a manual daily note, a combined all-technicians table.
 - Next inventory request from the client's list (the orchestrating session knows the numbering).
 - Decide which existing events should also notify (new inventory request,
   leave requests, request approved/rejected, …).

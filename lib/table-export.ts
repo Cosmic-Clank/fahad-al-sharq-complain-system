@@ -28,6 +28,15 @@ export interface ExportColumn {
 	money?: boolean;
 }
 
+/** A second (third, …) table under the main one: its own heading, columns and rows. Excel: its own worksheet. */
+export interface ExportSection {
+	heading: string;
+	columns: ExportColumn[];
+	rows: ExportCell[][];
+	/** Shown instead of the table when there are no rows */
+	emptyText?: string;
+}
+
 export interface ExportTable {
 	title: string;
 	/** File name without date and extension, e.g. "inventory-items" */
@@ -40,6 +49,8 @@ export interface ExportTable {
 	summary?: string[];
 	/** Wide tables print landscape */
 	landscape?: boolean;
+	/** More tables under the main one (e.g. a materials summary under a job list) */
+	sections?: ExportSection[];
 }
 
 export const PDF_MIME = "application/pdf";
@@ -63,6 +74,32 @@ function generatedLine(now: Date): string {
 
 // ───────────────────────────── Excel ─────────────────────────────
 
+/** Header row at `headerRow`, then the rows; widths, frozen header and (optionally) autofilter. */
+function writeGrid(ws: ExcelJS.Worksheet, headerRow: number, columns: ExportColumn[], rows: ExportCell[][], filter: boolean) {
+	columns.forEach((c, i) => {
+		const cell = ws.getCell(headerRow, i + 1);
+		cell.value = c.header;
+		cell.font = { bold: true, size: 10 };
+		cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
+		cell.alignment = { horizontal: c.align === "right" ? "right" : "left", vertical: "middle", wrapText: true };
+		cell.border = { bottom: { style: "thin", color: { argb: "FF9CA3AF" } } };
+	});
+	rows.forEach((row, ri) => {
+		columns.forEach((c, i) => {
+			const v = row[i] ?? null;
+			const cell = ws.getCell(headerRow + 1 + ri, i + 1);
+			cell.value = v === "" ? null : v;
+			if (c.money && typeof v === "number") cell.numFmt = "#,##0.00";
+			cell.alignment = { horizontal: c.align === "right" ? "right" : "left", vertical: "top", wrapText: true };
+		});
+	});
+	columns.forEach((c, i) => {
+		ws.getColumn(i + 1).width = Math.round(10 + (c.weight ?? 1) * 7);
+	});
+	ws.views = [{ state: "frozen", ySplit: headerRow }];
+	if (filter && rows.length > 0) ws.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow + rows.length, column: columns.length } };
+}
+
 export async function tableToXlsxBase64(table: ExportTable, now: Date = new Date()): Promise<string> {
 	const wb = new ExcelJS.Workbook();
 	wb.creator = COMPANY;
@@ -79,29 +116,21 @@ export async function tableToXlsxBase64(table: ExportTable, now: Date = new Date
 		r++;
 	}
 	r++; // blank line
-	const headerRow = r;
-	table.columns.forEach((c, i) => {
-		const cell = ws.getCell(headerRow, i + 1);
-		cell.value = c.header;
-		cell.font = { bold: true, size: 10 };
-		cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
-		cell.alignment = { horizontal: c.align === "right" ? "right" : "left", vertical: "middle", wrapText: true };
-		cell.border = { bottom: { style: "thin", color: { argb: "FF9CA3AF" } } };
-	});
-	table.rows.forEach((row, ri) => {
-		table.columns.forEach((c, i) => {
-			const v = row[i] ?? null;
-			const cell = ws.getCell(headerRow + 1 + ri, i + 1);
-			cell.value = v === "" ? null : v;
-			if (c.money && typeof v === "number") cell.numFmt = "#,##0.00";
-			cell.alignment = { horizontal: c.align === "right" ? "right" : "left", vertical: "top", wrapText: true };
-		});
-	});
-	table.columns.forEach((c, i) => {
-		ws.getColumn(i + 1).width = Math.round(10 + (c.weight ?? 1) * 7);
-	});
-	ws.views = [{ state: "frozen", ySplit: headerRow }];
-	if (table.rows.length > 0) ws.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow + table.rows.length, column: table.columns.length } };
+	writeGrid(ws, r, table.columns, table.rows, true);
+
+	// Extra tables go to their own worksheets (their columns differ from the main table's)
+	const used = new Set([ws.name]);
+	for (const section of table.sections ?? []) {
+		let name = section.heading.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Section";
+		for (let n = 2; used.has(name); n++) name = `${name.slice(0, 28)} ${n}`;
+		used.add(name);
+		const sw = wb.addWorksheet(name);
+		sw.getCell(1, 1).value = `${COMPANY} — ${section.heading}`;
+		sw.getCell(1, 1).font = { bold: true, size: 13 };
+		sw.getCell(2, 1).value = `Rows: ${section.rows.length}`;
+		sw.getCell(2, 1).font = { size: 9, color: { argb: "FF6B7280" } };
+		writeGrid(sw, 4, section.columns, section.rows, section.rows.length > 0);
+	}
 
 	return workbookToBase64(wb);
 }
@@ -221,17 +250,21 @@ export async function tableToPdfBase64(table: ExportTable, now: Date = new Date(
 	}
 	y -= 4;
 
+	// The table being drawn: a page break repeats its header row
+	let cols = table.columns;
+	let widths = colW;
+
 	const drawHeaderRow = () => {
-		const headerLines = table.columns.map((c, i) => clampLines(wrapText(safe(c.header), bold, FONT_SIZE, colW[i] - PAD * 2), bold, FONT_SIZE, colW[i] - PAD * 2));
+		const headerLines = cols.map((c, i) => clampLines(wrapText(safe(c.header), bold, FONT_SIZE, widths[i] - PAD * 2), bold, FONT_SIZE, widths[i] - PAD * 2));
 		const h = Math.max(...headerLines.map((l) => l.length)) * LEAD + PAD * 2;
 		page.drawRectangle({ x: MARGIN, y: y - h, width: usable, height: h, color: band });
 		let x = MARGIN;
 		headerLines.forEach((lines, i) => {
 			lines.forEach((l, li) => {
 				const w = bold.widthOfTextAtSize(l, FONT_SIZE);
-				page.drawText(l, { x: table.columns[i].align === "right" ? x + colW[i] - PAD - w : x + PAD, y: y - PAD - FONT_SIZE - li * LEAD + 1, size: FONT_SIZE, font: bold, color: ink });
+				page.drawText(l, { x: cols[i].align === "right" ? x + widths[i] - PAD - w : x + PAD, y: y - PAD - FONT_SIZE - li * LEAD + 1, size: FONT_SIZE, font: bold, color: ink });
 			});
-			x += colW[i];
+			x += widths[i];
 		});
 		y -= h;
 	};
@@ -243,31 +276,51 @@ export async function tableToPdfBase64(table: ExportTable, now: Date = new Date(
 		drawHeaderRow();
 	};
 
-	drawHeaderRow();
+	const drawTable = (columns: ExportColumn[], rows: ExportCell[][], emptyText: string) => {
+		cols = columns;
+		const total = columns.reduce((s, c) => s + (c.weight ?? 1), 0);
+		widths = columns.map((c) => (usable * (c.weight ?? 1)) / total);
+		drawHeaderRow();
 
-	if (table.rows.length === 0) {
-		y -= 14;
-		drawLine("No rows match these filters.", 9, font, subt, MARGIN + PAD);
-	}
+		if (rows.length === 0) {
+			y -= 14;
+			drawLine(emptyText, 9, font, subt, MARGIN + PAD);
+		}
 
-	for (const row of table.rows) {
-		const cells = table.columns.map((c, i) => {
-			const text = safe(cellText(row[i] ?? null, c));
-			return clampLines(wrapText(text, font, FONT_SIZE, colW[i] - PAD * 2), font, FONT_SIZE, colW[i] - PAD * 2);
-		});
-		const h = Math.max(1, ...cells.map((l) => l.length)) * LEAD + PAD * 2;
-		if (y - h < bottom) newPage();
-		let x = MARGIN;
-		cells.forEach((lines, i) => {
-			lines.forEach((l, li) => {
-				if (!l) return;
-				const w = font.widthOfTextAtSize(l, FONT_SIZE);
-				page.drawText(l, { x: table.columns[i].align === "right" ? x + colW[i] - PAD - w : x + PAD, y: y - PAD - FONT_SIZE - li * LEAD + 1, size: FONT_SIZE, font, color: ink });
+		for (const row of rows) {
+			const cells = columns.map((c, i) => {
+				const text = safe(cellText(row[i] ?? null, c));
+				return clampLines(wrapText(text, font, FONT_SIZE, widths[i] - PAD * 2), font, FONT_SIZE, widths[i] - PAD * 2);
 			});
-			x += colW[i];
-		});
-		y -= h;
-		page.drawLine({ start: { x: MARGIN, y }, end: { x: MARGIN + usable, y }, thickness: 0.4, color: lineColor });
+			const h = Math.max(1, ...cells.map((l) => l.length)) * LEAD + PAD * 2;
+			if (y - h < bottom) newPage();
+			let x = MARGIN;
+			cells.forEach((lines, i) => {
+				lines.forEach((l, li) => {
+					if (!l) return;
+					const w = font.widthOfTextAtSize(l, FONT_SIZE);
+					page.drawText(l, { x: columns[i].align === "right" ? x + widths[i] - PAD - w : x + PAD, y: y - PAD - FONT_SIZE - li * LEAD + 1, size: FONT_SIZE, font, color: ink });
+				});
+				x += widths[i];
+			});
+			y -= h;
+			page.drawLine({ start: { x: MARGIN, y }, end: { x: MARGIN + usable, y }, thickness: 0.4, color: lineColor });
+		}
+	};
+
+	drawTable(table.columns, table.rows, "No rows match these filters.");
+
+	for (const section of table.sections ?? []) {
+		// Heading + header row + one row must fit, else start a new page
+		if (y - 60 < bottom) {
+			page = doc.addPage([pageW, pageH]);
+			pages.push(page);
+			y = pageH - MARGIN;
+		} else y -= 14;
+		y -= 10;
+		drawLine(safe(section.heading), 10.5, bold);
+		y -= 6;
+		drawTable(section.columns, section.rows, section.emptyText ?? "None.");
 	}
 
 	// ── Footer on every page: note (if text was replaced), title and "Page x of y" ──

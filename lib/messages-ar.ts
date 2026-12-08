@@ -619,6 +619,14 @@ const MESSAGES_AR: Record<string, string> = {
 	"Item history": "سجل الصنف",
 	"Transactions": "الحركات",
 	"This request has no linked stock movement (it is not approved, or was approved before requests were linked to the history).": "لا توجد حركة مخزون مرتبطة بهذا الطلب (لم تتم الموافقة عليه بعد، أو تمت الموافقة عليه قبل ربط الطلبات بالسجل).",
+	// ── Technician activity report ──
+	"Choose a technician.": "اختر فنياً.",
+	"Choose a date.": "اختر تاريخاً.",
+	"Choose a month.": "اختر شهراً.",
+	"Choose a year.": "اختر سنة.",
+	"Choose both dates of the range.": "اختر تاريخي بداية ونهاية الفترة.",
+	"The range is longer than one year. Choose a shorter range, or use the Year report.": "الفترة أطول من سنة. اختر فترة أقصر، أو استخدم تقرير السنة.",
+	"This report has too many jobs for a PDF. Download the Excel file, or choose a shorter period.": "يحتوي هذا التقرير على عدد كبير جداً من المهام لملف PDF. نزّل ملف Excel، أو اختر فترة أقصر.",
 };
 
 const ATTENDANCE_STATUS_AR: Record<string, string> = { present: "حاضر", late: "متأخر", absent: "غائب" };

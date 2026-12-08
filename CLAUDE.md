@@ -83,7 +83,7 @@ app/
         *IsPrivate/         # "Private Complaints" nav pages (list all complaints, by design)
         private-earnings/   # Amounts charged on private jobs, per month
         inventory/          # Items, restock (+costs), requests, transactions, usage report
-        hr/                 # Attendance, alerts, leave, salary summary (+ hrReportActions PDFs)
+        hr/                 # Attendance, alerts, leave, salary summary, technician report (+ hrReportActions PDFs)
         employees/[slug]/   # HR profile tabs: hr, documents, penalties, handovers, letters, activity…
         components/         # Sidebar (= nav map), header, logout
       employee/             # EMPLOYEE role only (+ inventory, leave, passport)

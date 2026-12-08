@@ -84,21 +84,23 @@ export async function saveEmployeeAllowance(formData: FormData): Promise<Result>
 	if (!employee) return { success: false, message: "Employee not found." };
 
 	try {
-		const others = await prismaClient.employeeAllowance.findMany({ where: { userId: d.userId }, select: { id: true, type: true, customName: true, effectiveFrom: true, endMonth: true } });
-		const clash = findOverlap(values, others, d.id);
-		if (clash) return { success: false, message: values.type === "OTHER" ? ALLOWANCE_MESSAGES.overlapName : ALLOWANCE_MESSAGES.overlap };
-
-		let id: number;
-		let changes = "";
-		if (d.id) {
-			const existing = await prismaClient.employeeAllowance.findUnique({ where: { id: d.id } });
-			if (!existing || existing.userId !== d.userId) return { success: false, message: "Allowance not found." };
-			changes = describeAllowanceChange(existing, values);
-			await prismaClient.employeeAllowance.update({ where: { id: d.id }, data: values });
-			id = d.id;
-		} else {
-			id = (await prismaClient.employeeAllowance.create({ data: { userId: d.userId, ...values } })).id;
-		}
+		// The overlap check and the write run in one transaction under a lock per employee: two saves for the same employee at the
+		// same moment queue up, so the second one sees the first and cannot both pass the check (there is no DB constraint for
+		// "no overlapping months", which a plain unique index cannot express).
+		const outcome = await prismaClient.$transaction(async (tx) => {
+			await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('employee-allowance'), ${d.userId}::int)`;
+			const others = await tx.employeeAllowance.findMany({ where: { userId: d.userId }, select: { id: true, type: true, customName: true, effectiveFrom: true, endMonth: true } });
+			if (findOverlap(values, others, d.id)) return { ok: false as const, message: values.type === "OTHER" ? ALLOWANCE_MESSAGES.overlapName : ALLOWANCE_MESSAGES.overlap };
+			if (d.id) {
+				const existing = await tx.employeeAllowance.findUnique({ where: { id: d.id } });
+				if (!existing || existing.userId !== d.userId) return { ok: false as const, message: "Allowance not found." };
+				await tx.employeeAllowance.update({ where: { id: d.id }, data: values });
+				return { ok: true as const, id: d.id, changes: describeAllowanceChange(existing, values) };
+			}
+			return { ok: true as const, id: (await tx.employeeAllowance.create({ data: { userId: d.userId, ...values } })).id, changes: "" };
+		});
+		if (!outcome.ok) return { success: false, message: outcome.message };
+		const { id, changes } = outcome;
 
 		await logActivity({
 			actorId: actor.id,

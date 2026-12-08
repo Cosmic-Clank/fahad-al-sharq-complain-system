@@ -54,7 +54,7 @@ const KNOWN_BUILDINGS = [
 ];
 
 /** "AL BASHA- 1 Building" → "BASHA1": uppercase, drop "building", punctuation and a leading "AL". */
-function buildingKey(name: string): string {
+export function buildingKey(name: string): string {
 	return name
 		.toUpperCase()
 		.replace(/\bBUILDING?\b|\bBUILDIN\b|\bBUILING\b/g, "")
@@ -123,4 +123,42 @@ export function makeBuildingResolver(officialNames: string[]) {
 	};
 
 	return { fromReason, matchOfficial };
+}
+
+// ── Legacy requests and renamed buildings ──
+// A legacy request (no buildingId, no buildingName) only has the storekeeper's text in `reason`; the text is resolved to an official
+// NAME above. After a building is renamed, that name no longer exists, so the request would be listed apart under the old name.
+// To keep it with its building, the resolved name is looked up as (1) the CURRENT name of exactly one building, else (2) a name exactly
+// one still-existing building USED to have, taken from the BUILDING_RENAME entries of the activity log. Nothing is written to the requests.
+
+/** The name a building had before one rename, read back from the activity-log text written by renameBuilding ("<who> renamed building "<old>" to "<new>""). */
+export function formerNameFromRenameLog(details: string | null | undefined): string | null {
+	const m = (details ?? "").match(/^[\s\S]*? renamed building "([\s\S]*?)" to "([\s\S]*)"$/);
+	return m && m[1].trim() ? m[1] : null;
+}
+
+/** A name a building used to have (`buildingId` is the building it belongs to now). */
+export interface FormerBuildingName {
+	buildingId: number;
+	name: string;
+}
+
+/**
+ * The building (id) a name resolved from a legacy request's text stands for, or null when it can't be told apart
+ * (no building, or several buildings could be meant). A current name wins over a former one.
+ */
+export function legacyBuildingId(resolvedName: string | null, buildings: { id: number; buildingName: string }[], former: FormerBuildingName[]): number | null {
+	if (!resolvedName) return null;
+	const key = buildingKey(resolvedName);
+	if (!key) return null;
+	const current = buildings.filter((b) => buildingKey(b.buildingName) === key);
+	if (current.length === 1) return current[0].id;
+	if (current.length > 1) {
+		// Several buildings share the spelling: only an exact-name match to exactly one of them counts
+		const exact = current.filter((b) => b.buildingName === resolvedName);
+		return exact.length === 1 ? exact[0].id : null;
+	}
+	const existing = new Set(buildings.map((b) => b.id));
+	const ids = new Set(former.filter((f) => existing.has(f.buildingId) && buildingKey(f.name) === key).map((f) => f.buildingId));
+	return ids.size === 1 ? [...ids][0] : null;
 }

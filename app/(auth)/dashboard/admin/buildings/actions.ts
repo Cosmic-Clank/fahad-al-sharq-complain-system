@@ -13,7 +13,8 @@ const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
 /** Add a building. Refuses a name another building (active or not) already has, ignoring case and extra spaces. */
 export async function createBuilding(formData: FormData): Promise<{ success: boolean; message: string }> {
-	if (!(await requireRole(["ADMIN"]))) return { success: false, message: "Only admins can manage buildings." };
+	const admin = await requireRole(["ADMIN"]);
+	if (!admin) return { success: false, message: "Only admins can manage buildings." };
 	const buildingName = String(formData.get("buildingName") || "").trim().replace(/\s+/g, " ");
 	const emirate = String(formData.get("emirate") || "").trim();
 
@@ -21,13 +22,24 @@ export async function createBuilding(formData: FormData): Promise<{ success: boo
 	if (buildingName.length > 120) return { success: false, message: "Building name is too long." };
 	if (!emirate) return { success: false, message: "Emirate is required." };
 
-	const all = await prisma.buildings.findMany({ select: { buildingName: true } });
-	if (all.some((b) => nameKey(b.buildingName) === nameKey(buildingName))) {
-		return { success: false, message: "A building with this name already exists." };
-	}
+	// The duplicate check and the insert run under one lock, so two admins adding the same name at the same moment cannot both pass
+	// the check (there is no unique index on the name: one existing pair of buildings already shares a name).
+	const id = Number(randomUUID().replace(/\D/g, "").slice(0, 8));
+	const created = await prisma.$transaction(async (tx) => {
+		await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('building-name'), 0)`;
+		const all = await tx.buildings.findMany({ select: { buildingName: true } });
+		if (all.some((b) => nameKey(b.buildingName) === nameKey(buildingName))) return false;
+		await tx.buildings.create({ data: { id, buildingName, emirate } });
+		return true;
+	});
+	if (!created) return { success: false, message: "A building with this name already exists." };
 
-	await prisma.buildings.create({
-		data: { id: Number(randomUUID().replace(/\D/g, "").slice(0, 8)), buildingName, emirate },
+	await logActivity({
+		actorId: admin.id,
+		action: "BUILDING_CREATE",
+		entityType: "Buildings",
+		entityId: id,
+		details: `${admin.name} added building "${buildingName}" (${emirate})`,
 	});
 
 	revalidatePath("/dashboard/admin/buildings");
@@ -87,14 +99,17 @@ export async function renameBuilding(input: { id: number; buildingName: string }
 	if (!current) return { success: false, message: "Building not found." };
 	if (current.buildingName === newName) return { success: false, message: "The name has not changed." };
 
-	const others = await prisma.buildings.findMany({ where: { id: { not: id } }, select: { buildingName: true } });
-	if (others.some((b) => nameKey(b.buildingName) === nameKey(newName))) {
-		return { success: false, message: "Another building already has this name." };
-	}
-
-	// Conditional on the old name, so two admins editing at once can't silently overwrite each other
-	const updated = await prisma.buildings.updateMany({ where: { id, buildingName: current.buildingName }, data: { buildingName: newName } });
-	if (updated.count !== 1) return { success: false, message: "This building was changed by someone else. Reload and try again." };
+	// Same lock as createBuilding: the name check and the write cannot interleave with another create / rename. The write is also
+	// conditional on the old name, so two admins editing one building at once can't silently overwrite each other.
+	const outcome = await prisma.$transaction(async (tx) => {
+		await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('building-name'), 0)`;
+		const others = await tx.buildings.findMany({ where: { id: { not: id } }, select: { buildingName: true } });
+		if (others.some((b) => nameKey(b.buildingName) === nameKey(newName))) return "taken" as const;
+		const updated = await tx.buildings.updateMany({ where: { id, buildingName: current.buildingName }, data: { buildingName: newName } });
+		return updated.count === 1 ? ("ok" as const) : ("changed" as const);
+	});
+	if (outcome === "taken") return { success: false, message: "Another building already has this name." };
+	if (outcome === "changed") return { success: false, message: "This building was changed by someone else. Reload and try again." };
 
 	await logActivity({
 		actorId: admin.id,

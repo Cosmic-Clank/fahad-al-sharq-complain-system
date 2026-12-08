@@ -10,6 +10,7 @@
 import prismaClient from "./prisma";
 import type { Prisma } from "@/app/generated/prisma";
 import type { BuildingKey } from "./building-link";
+import { formerNameFromRenameLog, legacyBuildingId, makeBuildingResolver, type FormerBuildingName } from "./inventory-request-building";
 
 /** Largest id a Postgres INTEGER column holds (a bigger number in a query is an error, not "not found") */
 const MAX_DB_INT = 2147483647;
@@ -62,4 +63,38 @@ export async function findActiveBuilding(input: { id?: unknown; name?: unknown }
 	if (!name) return null;
 	const matches = await prismaClient.buildings.findMany({ where: { buildingName: name, isActive: true }, select: { id: true, buildingName: true }, take: 2 });
 	return matches.length === 1 ? matches[0] : null;
+}
+
+// ── Legacy inventory requests (only the storekeeper's text in `reason`) ──
+// See lib/inventory-request-building.ts (legacyBuildingId): their building is derived in code, by id, so a rename does not split them.
+
+/** Names buildings had before a rename, from the activity log (each rename wrote "<who> renamed building "<old>" to "<new>" against the building's id). */
+export async function loadFormerBuildingNames(): Promise<FormerBuildingName[]> {
+	const logs = await prismaClient.activityLog.findMany({
+		where: { action: "BUILDING_RENAME", entityType: "Buildings", entityId: { not: null } },
+		select: { entityId: true, details: true },
+		orderBy: { id: "asc" },
+	});
+	const out: FormerBuildingName[] = [];
+	for (const l of logs) {
+		const name = formerNameFromRenameLog(l.details);
+		if (name && l.entityId !== null) out.push({ buildingId: l.entityId, name });
+	}
+	return out;
+}
+
+/** The building each legacy request (no building id, no building name) is for, by building id → how many requests; read-only. */
+export async function countLegacyRequestsByBuilding(index: BuildingIndex): Promise<Map<number, number>> {
+	const [requests, former] = await Promise.all([
+		prismaClient.inventoryRequest.findMany({ where: { buildingId: null, buildingName: null }, select: { reason: true }, orderBy: { id: "asc" } }),
+		loadFormerBuildingNames(),
+	]);
+	const buildings = [...index.byId.values()];
+	const resolver = makeBuildingResolver(buildings.map((b) => b.buildingName));
+	const counts = new Map<number, number>();
+	for (const r of requests) {
+		const id = legacyBuildingId(resolver.fromReason(r.reason).building, buildings, former);
+		if (id !== null) counts.set(id, (counts.get(id) ?? 0) + 1);
+	}
+	return counts;
 }

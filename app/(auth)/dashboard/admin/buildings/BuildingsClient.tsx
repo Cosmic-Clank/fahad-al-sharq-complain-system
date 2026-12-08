@@ -17,7 +17,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /** unlinkedRecords = older complaints / inventory requests stored only with this name, not linked to the building yet */
-type Building = { id: string; buildingName: string; emirate: string; isActive: boolean; unlinkedRecords: number };
+type Building = { id: string; buildingName: string; emirate: string; isActive: boolean; unlinkedRecords: number; legacyRequests: number };
 
 // Emirates list
 const EMIRATE_OPTIONS = ["Ajman", "Sharjah", "Dubai"];
@@ -271,6 +271,12 @@ function EditNameButton({ building }: { building: Building }) {
 						{building.unlinkedRecords} older record{building.unlinkedRecords === 1 ? " is" : "s are"} stored only with the name &quot;{building.buildingName}&quot; and not linked
 						to this building yet. {building.unlinkedRecords === 1 ? "It" : "They"} would keep the old name and be listed apart from this building. Ask for them to be linked
 						before renaming.
+						{building.legacyRequests > 0 && (
+							<>
+								{" "}
+								Of these, {building.legacyRequests} {building.legacyRequests === 1 ? "is an old inventory request" : "are old inventory requests"} known only from the text of its reason; {building.legacyRequests === 1 ? "it is" : "they are"} matched to this building in Usage by Building and will follow the new name there.
+							</>
+						)}
 					</p>
 				)}
 				<div className='grid gap-2'>

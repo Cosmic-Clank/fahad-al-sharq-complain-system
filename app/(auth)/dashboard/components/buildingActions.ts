@@ -1,6 +1,7 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import { requireRole } from "@/lib/authz";
 
 // Shared type
 export type Building = {
@@ -10,11 +11,22 @@ export type Building = {
 };
 
 /**
- * Get the list of unique emirates present in the Buildings table.
+ * Which buildings the caller may list. Anyone (the public forms are open) gets the ACTIVE buildings only: the same names the forms
+ * already offer. A signed-in dashboard user also gets the inactive ones, because their complaint tables and filters must still
+ * reach complaints filed for a building that has since been deactivated (planned / old buildings are kept in history).
+ */
+async function visibleBuildingsWhere() {
+	const staff = await requireRole(["ADMIN", "EMPLOYEE", "INVENTORY_MANAGER", "HR_MANAGER"]);
+	return staff ? {} : { isActive: true };
+}
+
+/**
+ * Get the list of unique emirates present in the Buildings table (active buildings only unless the caller is signed in to the dashboard).
  * Sorted with a small priority order (Ajman, Sharjah, Dubai) then alpha.
  */
 export async function getEmirates(): Promise<string[]> {
 	const rows = await prisma.buildings.findMany({
+		where: await visibleBuildingsWhere(),
 		select: { emirate: true },
 	});
 
@@ -38,11 +50,12 @@ export async function getEmirates(): Promise<string[]> {
 }
 
 /**
- * Get all buildings for a specific emirate.
+ * Get the buildings of a specific emirate (see visibleBuildingsWhere for who gets the inactive ones).
  */
 export async function getBuildingsByEmirate(emirate: string): Promise<Building[]> {
+	if (typeof emirate !== "string" || !emirate.trim()) return [];
 	const rows = await prisma.buildings.findMany({
-		where: { emirate: { equals: emirate, mode: "insensitive" } },
+		where: { emirate: { equals: emirate, mode: "insensitive" }, ...(await visibleBuildingsWhere()) },
 		select: { id: true, buildingName: true, emirate: true },
 		orderBy: { buildingName: "asc" },
 	});

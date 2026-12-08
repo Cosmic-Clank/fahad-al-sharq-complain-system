@@ -9,11 +9,11 @@ import { UNIT_SELECT, type UnitRef, flattenUnit } from "@/lib/inventory-units";
 import { round2 } from "@/lib/hr-payroll";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import type { PdfResult } from "@/app/(auth)/dashboard/admin/hr/hrReportActions";
-import { makeBuildingResolver, STOCK_LABEL } from "@/lib/inventory-request-building";
+import { legacyBuildingId, makeBuildingResolver, STOCK_LABEL } from "@/lib/inventory-request-building";
 import { pdfQty, toWinAnsi } from "@/lib/pdf-text";
 import { dubaiDayEnd, dubaiDayStart } from "@/lib/dubai-time";
 import { buildingIdKey, buildingTextKey, parseBuildingKey } from "@/lib/building-link";
-import { effectiveBuildingId, loadBuildingIndex, type BuildingIndex } from "@/lib/building-link-server";
+import { effectiveBuildingId, loadBuildingIndex, loadFormerBuildingNames, type BuildingIndex } from "@/lib/building-link-server";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -117,7 +117,10 @@ async function loadUsageEntries(filters: UsageReportFilters, index: BuildingInde
 		}),
 	]);
 
-	const resolver = makeBuildingResolver([...index.byId.values()].map((b) => b.buildingName));
+	const buildingList = [...index.byId.values()];
+	const resolver = makeBuildingResolver(buildingList.map((b) => b.buildingName));
+	// Only needed when a legacy request (text in `reason` only) shows up
+	const formerNames = requests.some((r) => r.buildingId === null && r.buildingName === null) ? await loadFormerBuildingNames() : [];
 	const entries: UsageEntry[] = [];
 
 	for (const u of usages) {
@@ -140,10 +143,13 @@ async function loadUsageEntries(filters: UsageReportFilters, index: BuildingInde
 		// older ones (null, unlinked) only have the storekeeper's free text in `reason`.
 		const hasExplicitBuilding = r.buildingId !== null || r.buildingName !== null;
 		const resolved = hasExplicitBuilding ? { building: r.buildingName || null, location: r.location } : resolver.fromReason(r.reason);
+		// A legacy request is tied to its building BY ID wherever its text resolves to one building (also a building renamed since), so it
+		// follows the building's current name instead of being listed apart under the old one; no row is changed
+		const legacyId = hasExplicitBuilding ? null : legacyBuildingId(resolved.building, buildingList, formerNames);
 		const where =
 			r.buildingId === null && !resolved.building
 				? { buildingKey: STOCK_KEY, building: STOCK_LABEL }
-				: buildingOf({ buildingId: r.buildingId, buildingName: resolved.building ?? "" }, index);
+				: buildingOf({ buildingId: r.buildingId ?? legacyId, buildingName: resolved.building ?? "" }, index);
 		entries.push({
 			date: r.approvedAt ?? r.createdAt,
 			...where,

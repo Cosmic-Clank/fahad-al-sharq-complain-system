@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
 		ignoreDuringBuilds: true, // Ignore ESLint errors during build
 	},
 	allowedDevOrigins: ["fahadalsharq.com"],
+	// The HR manager's home is the employee list. Redirected here rather than only in
+	// hr_manager/page.tsx: that page sits under a loading.tsx, and a redirect thrown
+	// while a page streams becomes a client-side redirect after the loading screen.
+	async redirects() {
+		return [{ source: "/dashboard/hr_manager", destination: "/dashboard/hr_manager/employees", permanent: false }];
+	},
 	images: {
 		remotePatterns: [
 			{

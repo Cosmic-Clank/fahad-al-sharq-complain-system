@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NavLink } from "@/components/NavLink";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { AlertCircle, Book, BookUser, Check, Cross, Home, Package, PackageOpen, Plus, CalendarHeart, Undo2 } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
@@ -116,10 +117,10 @@ export function AppSidebar() {
 							{dashboardItems.map((item) => (
 								<SidebarMenuItem key={item.title}>
 									<SidebarMenuButton asChild>
-										<a href={item.url}>
+										<NavLink href={item.url}>
 											<item.icon />
 											<span>{item.title}</span>
-										</a>
+										</NavLink>
 									</SidebarMenuButton>
 								</SidebarMenuItem>
 							))}
@@ -133,10 +134,10 @@ export function AppSidebar() {
 							{privateComplaintItems.map((item) => (
 								<SidebarMenuItem key={item.title}>
 									<SidebarMenuButton asChild>
-										<a href={item.url}>
+										<NavLink href={item.url}>
 											<item.icon />
 											<span>{item.title}</span>
-										</a>
+										</NavLink>
 									</SidebarMenuButton>
 								</SidebarMenuItem>
 							))}
@@ -150,10 +151,10 @@ export function AppSidebar() {
 							{inventoryItems.map((item) => (
 								<SidebarMenuItem key={item.title}>
 									<SidebarMenuButton asChild>
-										<a href={item.url}>
+										<NavLink href={item.url}>
 											<item.icon />
 											<span>{item.title}</span>
-										</a>
+										</NavLink>
 									</SidebarMenuButton>
 								</SidebarMenuItem>
 							))}

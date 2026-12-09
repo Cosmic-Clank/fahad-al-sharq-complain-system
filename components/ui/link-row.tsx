@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
+import { useNavRouter } from "@/lib/use-nav-router"
 
 import { cn } from "@/lib/utils"
 
@@ -43,7 +43,16 @@ export function navigateFromRowEvent(
     window.open(href, "_blank", "noopener")
     return
   }
-  if (e.button === 0) router.push(href)
+  if (e.button === 0) {
+    if (row instanceof HTMLElement) markRowOpening(row)
+    router.push(href)
+  }
+}
+
+/** Dims the clicked row (see [data-row-opening] in globals.css) until the next page replaces it; cleared after 30 s in case it never does. */
+function markRowOpening(row: HTMLElement) {
+  row.setAttribute("data-row-opening", "")
+  window.setTimeout(() => row.removeAttribute("data-row-opening"), 30_000)
 }
 
 type LinkRowProps = React.ComponentProps<"tr"> & {
@@ -56,7 +65,7 @@ type LinkRowProps = React.ComponentProps<"tr"> & {
  * "open in new tab" menu); this makes the rest of the row follow it.
  */
 function LinkRow({ href, className, onClick, onAuxClick, onMouseDown, onKeyDown, ...props }: LinkRowProps) {
-  const router = useRouter()
+  const router = useNavRouter()
   if (!href) {
     return (
       <tr
@@ -112,7 +121,7 @@ function LinkRow({ href, className, onClick, onAuxClick, onMouseDown, onKeyDown,
  * Use it without the table's own onRowClicked.
  */
 function DataTableRowNav({ hrefForRow, children, className }: { hrefForRow: (rowId: string) => string | null; children: React.ReactNode; className?: string }) {
-  const router = useRouter()
+  const router = useNavRouter()
   const rowOf = (target: EventTarget | null): { row: Element; href: string } | null => {
     if (!(target instanceof Element)) return null
     const row = target.closest('[role="row"][id^="row-"]')

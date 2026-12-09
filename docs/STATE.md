@@ -15,7 +15,8 @@ _Last updated: 2026-12-09_
   choice); feature sessions work on their own `claude/*` branches cut from `master` and are merged back into it.
   Older feature branches (`feature/hr-system`, `feature/hr-manager-and-reports`,
   `feature/oct-19-arabic-evidence-leave`) are merged and kept only for history.
-- **Live:** everything below is deployed (last deploy `ad825a8`, 2026-12-09).
+- **Live:** everything below is deployed once the push of 2026-12-09 (speed work + whole-row links) has built on Vercel.
+- **Hosting:** Vercel Hobby; server functions in `bom1` (Mumbai, `vercel.json`), next to the Supabase database (`ap-south-1`). Before 2026-12-09 they ran in `iad1` (Washington) and every query took about 1 s.
 - **Database:** production only, migrations applied up to
   `20261209010000_add_leave_edit_marker`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 37
@@ -26,6 +27,7 @@ _Last updated: 2026-12-09_
 
 ## Recently shipped (newest first)
 
+- 2026-12-09: **Speed: server in Mumbai + instant click feedback**: functions moved to `bom1` next to the database; sidebars use `<Link>` (no more full page reloads), a top progress bar and dimmed row on every click, 22 more `loading.tsx` screens, notifications open at once (read saved in the background), bell + sidebar badges share `GET /api/dashboard/status`, complaint-page saves refresh in place. See ARCHITECTURE, "Navigation and loading". Not yet measured on Vercel itself.
 - 2026-12-09: **Whole-row links in tables + no em/en dashes**: a row that leads somewhere opens on a click anywhere in it (Ctrl/Cmd/middle click = new tab; buttons, checkboxes and links inside the row still work on their own), via `LinkRow` / `DataTableRowNav` in `components/ui/link-row.tsx`. All em and en dashes were removed from UI text, PDFs, Excel, docs and comments (empty values show "-"); old stored notes keep their dash and are still parsed.
 - 2026-12-09: **Leave requests: edit and delete**: HR/admin can edit or delete any request (stale-edit and overlap guards, logged); employees can edit their own waiting one; an edited signed request is marked "Edited after signing".
 - 2026-12-08: **QA/review fixes (round 3)**: leave-salary payments became instalments (+ clearance-PDF section), legacy inventory requests follow building renames, technician year total merges overlaps, Excel/PDF wording fixes.

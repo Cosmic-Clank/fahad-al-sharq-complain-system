@@ -155,6 +155,8 @@ components/ui/              # shadcn/ui components
 
 ## Gotchas
 
+- **Navigation:** sidebar/menu links are `NavLink`, code navigation uses `useNavRouter()` (progress bar), saves refresh with `router.refresh()` (never `window.location.reload()`), background polling uses GET routes, not server actions. See ARCHITECTURE, "Navigation and loading"
+- **Server region** is `bom1` (Mumbai, `vercel.json`), next to the database; a function in another region pays ~1 s per query
 - **Prisma client output** is at `app/generated/prisma` (non-standard location); import from there, not `@prisma/client`
 - **Server Actions body size limit** is 5mb (set in next.config.ts), needed for image uploads
 - **Supabase is storage only**: project `koxptzqfmeasndsaecyo.supabase.co`; buckets listed in docs/ARCHITECTURE.md

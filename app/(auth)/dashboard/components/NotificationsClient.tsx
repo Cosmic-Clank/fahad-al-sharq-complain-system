@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/notify";
@@ -12,20 +13,25 @@ import { announceNotificationsChanged, NotificationIcon, timeAgo } from "./Notif
 
 /** One row on the notifications page: click marks it read and opens its link. */
 export function NotificationListItem({ n }: { n: NotificationRow }) {
-	const router = useRouter();
+	const router = useNavRouter();
 	const [read, setRead] = React.useState(n.read);
 	// "5 min ago" depends on the clock, so it is filled in after hydration
 	const [ago, setAgo] = React.useState<string | null>(null);
 	React.useEffect(() => setAgo(timeAgo(n.createdAt)), [n.createdAt]);
 
+	// Open the link at once and save "read" in the background (it used to wait for the
+	// save first, so the click looked ignored for a while).
 	const open = async () => {
+		if (n.link) router.push(n.link);
 		if (!read) {
 			setRead(true);
-			await markNotificationRead(n.id);
-			announceNotificationsChanged();
+			try {
+				await markNotificationRead(n.id);
+			} finally {
+				announceNotificationsChanged();
+			}
 		}
-		if (n.link) router.push(n.link);
-		else router.refresh();
+		if (!n.link) router.refresh();
 	};
 
 	return (

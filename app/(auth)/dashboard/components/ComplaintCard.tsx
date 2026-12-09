@@ -3,7 +3,8 @@
 
 import { translateMessage } from "@/lib/messages-ar";
 import { showAlert, askConfirm } from "@/lib/notify";
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect, useTransition } from "react";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { Phone, FileText, Calendar, Image as ImageIcon, CornerDownRight, XCircle, MessageSquare, User, PersonStandingIcon, PinIcon, House, Download, RotateCcw, Lock, Globe, Package, Video as VideoIcon } from "lucide-react";
 
 import ComplaintResponseForm from "./ComplaintResponseForm";
@@ -94,6 +95,21 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 	const [editingResponseText, setEditingResponseText] = useState<string>("");
 	const [isEditingLoading, setIsEditingLoading] = useState(false);
 
+	// After a save, reload this page's data in place instead of reloading the whole browser page.
+	const router = useNavRouter();
+	const [isRefreshing, startRefresh] = useTransition();
+	const refreshData = () => startRefresh(() => router.refresh());
+	const workBusy = isWorkTimesLoading || isRefreshing;
+	const editBusy = isEditingLoading || isRefreshing;
+	// An edited response stays in its editor ("Saving...") until the refreshed text has arrived.
+	const [closeEditorAfterRefresh, setCloseEditorAfterRefresh] = useState(false);
+	useEffect(() => {
+		if (closeEditorAfterRefresh && !isRefreshing) {
+			setCloseEditorAfterRefresh(false);
+			setEditingResponseId(null);
+		}
+	}, [closeEditorAfterRefresh, isRefreshing]);
+
 	const toggleDescription = () => setShowFullDescription(!showFullDescription);
 
 	const displayDescription = complaint.description.length > maxDescriptionLength && !showFullDescription ? `${complaint.description.substring(0, maxDescriptionLength)}...` : complaint.description;
@@ -122,7 +138,8 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 			const result = await addEndWorkTime(fd);
 
 			if (result.success) {
-				window.location.reload();
+				setIsEndDialogOpen(false);
+				refreshData();
 			} else {
 				setEndError(translateMessage(result.message || "Could not end work. Please try again."));
 			}
@@ -139,7 +156,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 		try {
 			const result = await deleteComplaint(Number(complaint.id));
 			if (result.success) {
-				window.location.href = "/dashboard";
+				router.push("/dashboard");
 			} else {
 				showAlert(result.message || "Could not delete complaint. Please try again.");
 			}
@@ -158,7 +175,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 		try {
 			const result = await deleteComplaintResponse(responseId);
 			if (result.success) {
-				window.location.reload();
+				refreshData();
 			} else {
 				showAlert(result.message || "Could not delete response. Please try again.");
 			}
@@ -175,7 +192,8 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 		try {
 			const result = await editComplaintResponse(responseId, editingResponseText);
 			if (result.success) {
-				window.location.reload();
+				setCloseEditorAfterRefresh(true);
+				refreshData();
 			} else {
 				showAlert(result.message || "Could not update response. Please try again.");
 			}
@@ -358,7 +376,8 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 									const formData = new FormData(event.currentTarget as HTMLFormElement);
 									const result = await addStartWorkTime(formData);
 									if (result.success) {
-										window.location.reload();
+										refreshData();
+										setIsWorkTimesLoading(false);
 										return;
 									}
 									showAlert(result.message);
@@ -368,10 +387,10 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 								setIsWorkTimesLoading(false);
 							}}>
 							<input type='hidden' name='complaintId' value={complaint.id} />
-							<Button type='submit' className='w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-md transition' disabled={isWorkTimesLoading}>
+							<Button type='submit' className='w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-md transition' disabled={workBusy}>
 								<Calendar className='w-4 h-4' />
 								Start Work
-								{isWorkTimesLoading && <Loading />}
+								{workBusy && <Loading />}
 							</Button>
 						</form>
 					</div>
@@ -393,10 +412,10 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 						{/* NEW: End Work flow via dialog */}
 						<Dialog open={isEndDialogOpen} onOpenChange={setIsEndDialogOpen}>
 							<DialogTrigger asChild>
-								<Button className='w-full flex items-center justify-center gap-2 bg-yellow-600 hover:bg-yellow-700 text-white font-semibold py-2 rounded-md transition' onClick={() => setIsEndDialogOpen(true)} disabled={isWorkTimesLoading}>
+								<Button className='w-full flex items-center justify-center gap-2 bg-yellow-600 hover:bg-yellow-700 text-white font-semibold py-2 rounded-md transition' onClick={() => setIsEndDialogOpen(true)} disabled={workBusy}>
 									<Calendar className='w-4 h-4' />
 									End Work
-									{isWorkTimesLoading && <Loading />}
+									{workBusy && <Loading />}
 								</Button>
 							</DialogTrigger>
 
@@ -457,11 +476,11 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 											workerSignaturePadRef.current?.clear();
 											customerSignaturePadRef.current?.clear();
 										}}
-										disabled={isWorkTimesLoading}>
+										disabled={workBusy}>
 										Cancel
 									</Button>
-									<Button className='text-white' onClick={handleConfirmEndWork} disabled={isWorkTimesLoading}>
-										{isWorkTimesLoading ? (
+									<Button className='text-white' onClick={handleConfirmEndWork} disabled={workBusy}>
+										{workBusy ? (
 											<span className='inline-flex items-center gap-2'>
 												<Loading /> Finishing…
 											</span>
@@ -571,14 +590,14 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 																			setEditingResponseId(null);
 																			setEditingResponseText("");
 																		}}
-																		disabled={isEditingLoading}>
+																		disabled={editBusy}>
 																		Cancel
 																	</Button>
 																	<Button
 																		onClick={() => handleEditResponse(response.id)}
-																		disabled={isEditingLoading}
+																		disabled={editBusy}
 																		className='text-white'>
-																		{isEditingLoading ? "Saving..." : "Save Changes"}
+																		{editBusy ? "Saving..." : "Save Changes"}
 																	</Button>
 																</DialogFooter>
 															</DialogContent>
@@ -588,7 +607,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 															size='sm'
 															className='h-6 px-2 text-xs text-red-600 hover:text-red-700'
 															onClick={() => handleDeleteResponse(response.id)}
-															disabled={isEditingLoading}>
+															disabled={editBusy}>
 															Delete
 														</Button>
 													</div>
@@ -651,7 +670,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 				{complaint.currentUser.role === "ADMIN" && (
 					<AlertDialog>
 						<AlertDialogTrigger asChild>
-							<Button variant='destructive' size='sm' disabled={isWorkTimesLoading}>
+							<Button variant='destructive' size='sm' disabled={workBusy}>
 								<XCircle className='w-4 h-4 mr-1' />
 								Delete
 							</Button>
@@ -663,7 +682,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 							</AlertDialogHeader>
 							<AlertDialogFooter>
 								<AlertDialogCancel>Cancel</AlertDialogCancel>
-								<AlertDialogAction onClick={handleDeleteComplaint} className='bg-red-600 hover:bg-red-700' disabled={isWorkTimesLoading}>
+								<AlertDialogAction onClick={handleDeleteComplaint} className='bg-red-600 hover:bg-red-700' disabled={workBusy}>
 									{isWorkTimesLoading ? "Deleting..." : "Delete"}
 								</AlertDialogAction>
 							</AlertDialogFooter>

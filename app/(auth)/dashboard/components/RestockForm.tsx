@@ -9,7 +9,7 @@ import { z } from "zod";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { restockInventoryItem, getAllInventoryItems } from "./inventory-actions";
 import { Loading } from "@/components/ui/loading";
 import { ItemsCombobox } from "@/components/ItemsCombobox";
@@ -68,7 +68,7 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 	const [bill, setBill] = useState<File | null>(null);
 	const [billError, setBillError] = useState<string | null>(null);
 	const [billInputKey, setBillInputKey] = useState(0); // remounts the file input to clear it
-	const router = useRouter();
+	const router = useNavRouter();
 
 	const form = useForm<RestockFormValues>({
 		resolver: zodResolver(restockFormSchema),

@@ -3,7 +3,8 @@
 
 import { translateMessage } from "@/lib/messages-ar";
 import { showAlert } from "@/lib/notify";
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useTransition } from "react";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { Send } from "lucide-react"; // Icon for submit button
 import { addComplaintResponse } from "./actions"; // Import your server action (ensure this path is correct, e.g., '@/actions/complaint-actions')
 import { Button } from "@/components/ui/button"; // Assuming this is a Shadcn UI Button or similar
@@ -25,6 +26,10 @@ const ComplaintResponseForm: React.FC<ComplaintResponseFormProps> = ({ complaint
 	// useFormStatus gives us information about the pending state of the form
 	// We rename pending to isPending to avoid conflict with the component's own state if any
 	const [loading, isLoading] = useState<boolean>(false);
+	// After saving, reload the complaint's data in place (shows the new response) instead of reloading the browser page.
+	const router = useNavRouter();
+	const [isRefreshing, startRefresh] = useTransition();
+	const busy = loading || isRefreshing;
 
 	const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		if (e.target.files) {
@@ -70,7 +75,8 @@ const ComplaintResponseForm: React.FC<ComplaintResponseFormProps> = ({ complaint
 				setMessage({ type: "success", text: translateMessage(result.message) });
 				setResponseText("");
 				formRef.current?.reset();
-				window.location.reload(); // show the new response
+				setImages([]);
+				startRefresh(() => router.refresh()); // show the new response
 			} else {
 				setMessage({ type: "error", text: translateMessage(result.message) });
 			}
@@ -106,7 +112,7 @@ const ComplaintResponseForm: React.FC<ComplaintResponseFormProps> = ({ complaint
 					rows={4} // Slightly reduced rows for compactness
 					placeholder='Write your response here...'
 					className='w-full p-2.5 border border-gray-200 rounded-md shadow-sm focus:ring-1 focus:ring-blue-300 focus:border-blue-300 text-gray-700 resize-y text-sm placeholder:text-gray-400 transition-colors' // Reduced padding, less rounded, softer focus ring, smaller text
-					disabled={loading} // Disable textarea when submitting
+					disabled={busy} // Disable textarea when submitting
 				></textarea>
 				<div className='p-4 border border-gray-200 dark:border-gray-700 rounded-sm bg-white dark:bg-gray-800'>
 					<Label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>Upload Images (Optional)</Label>
@@ -145,9 +151,9 @@ const ComplaintResponseForm: React.FC<ComplaintResponseFormProps> = ({ complaint
 					// Removed explicit bg-blue-600, text-white, py-3 px-4, rounded-lg, font-semibold
 					// and let the imported Button component handle its professional defaults.
 					className='w-full hover:cursor-pointer' // Keep w-full and hover cursor
-					disabled={loading} // Disable button when submitting
+					disabled={busy} // Disable button when submitting
 				>
-					{loading ? (
+					{busy ? (
 						<>
 							<Loading />
 							Submitting...

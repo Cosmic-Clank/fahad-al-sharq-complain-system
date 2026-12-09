@@ -587,6 +587,27 @@ the latest 8; full list at `/dashboard/<role>/notifications` (`NotificationsPage
   refreshes on focus and when the page marks things read. Read rows older than 180
   days are pruned whenever new ones are sent.
 
+## Navigation and loading
+
+Why it was slow before 2026-12-09: server code ran in Washington and the database is in Mumbai, so every query cost about 1 s, and the
+sidebars were plain `<a href>` links, so every click reloaded the whole app with no feedback. Now:
+- **Region:** `vercel.json` `"regions": ["bom1"]` keeps functions next to the database (`ap-south-1`). Keep them together if either moves.
+- **Menus:** sidebars use `NavLink` (`components/NavLink.tsx`): a `<Link>` with `prefetch={false}` that prefetches on hover / focus / touch, so a
+  page view does not prefetch all ~35 sidebar links (each prefetch is a function call on the Hobby plan).
+- **Progress bar:** `components/NavigationProgress.tsx` (root layout) shows a top bar and a progress cursor from the click until the URL changes.
+  Link clicks are caught automatically; code that navigates must use `useNavRouter()` (`lib/use-nav-router.ts`) instead of `useRouter()` for
+  `push` / `replace`. Table rows go through `components/ui/link-row.tsx`, which also dims the clicked row (`[data-row-opening]`).
+- **Loading screens:** `loading.tsx` (`components/PageLoading.tsx`) shows when the CHILD segment of its folder changes, so a section whose sibling
+  pages link to each other needs one in the parent folder (e.g. `inventory/item/loading.tsx` for item 5 to item 6). A page that only redirects
+  belongs in `next.config.ts` `redirects` (`/dashboard/hr_manager`), not under a loading.tsx (it would become a client redirect after the loading screen).
+- **After a save** refresh in place: `startTransition(() => router.refresh())` and keep the button busy while it is pending; never
+  `window.location.reload()` (only the language toggle reloads, for the Google Translate cookie).
+- **Background reads are GET routes, not server actions.** Next runs server actions through the router queue: one still running when the user clicks
+  makes Next render the new page a second time. The bell and the warehouse sidebar badges share `GET /api/dashboard/status` through
+  `lib/dashboard-status-client.ts` (driven by `NotificationBell`: on load, after each page change, every 60 s while visible, on focus).
+  `SidebarCountBadge` shows the server-rendered count first, then the live one (the sidebar no longer re-renders on each page).
+- **Notifications** open their link first and save "read" in the background; the store shows it read until a request started after the save returns.
+
 ## Cross-cutting conventions
 
 - **Clickable table rows:** a row that leads somewhere is a `LinkRow` (`components/ui/link-row.tsx`;

@@ -5,7 +5,7 @@ import DataTable from "react-data-table-component";
 import { DataTableRowNav } from "@/components/ui/link-row";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { FolderInput, Plus, Scale, X } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { descendantIds, groupOptions, NO_GROUP, type ItemGroupRow } from "@/lib/item-groups";
@@ -56,7 +56,7 @@ function syncUrl(params: Record<string, string | undefined>) {
 }
 
 export default function CustomInventoryDataTable({ data, role = "inventory_manager", groups = [], initialGroup, initialQuery = "" }: { data: InventoryRowData[]; role?: string; groups?: ItemGroupRow[]; initialGroup?: string; /** ?q= from the URL */ initialQuery?: string }) {
-	const router = useRouter();
+	const router = useNavRouter();
 	// Search text applied to name / code (across all items, not just the current page)
 	const [query, setQuery] = React.useState(initialQuery);
 	// Follow ?q= when the server sends a new one (a link click); our own URL updates never change this prop

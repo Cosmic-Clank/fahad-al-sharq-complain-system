@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -41,7 +42,7 @@ export interface DateFilterLabels {
 const REQUEST_LABELS: DateFilterLabels = { one: "request", many: "requests", approved: "Approved" };
 
 export function RequestDateFilter({ counts, labels = REQUEST_LABELS }: { counts: RequestCounts; labels?: DateFilterLabels }) {
-	const router = useRouter();
+	const router = useNavRouter();
 	const pathname = usePathname();
 	const sp = useSearchParams();
 	const range = useRequestDateRange();

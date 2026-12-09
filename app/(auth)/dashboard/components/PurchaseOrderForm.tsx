@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { translateMessage } from "@/lib/messages-ar";
@@ -68,7 +68,7 @@ export default function PurchaseOrderForm({
 	/** Admin editing an order that already had deliveries (or is closed / cancelled). `frozenLines`: only prices, supplier, dates and notes may change */
 	afterDelivery?: { frozenLines: boolean };
 }) {
-	const router = useRouter();
+	const router = useNavRouter();
 	const base = `${inventoryBasePath(role)}/purchase-orders`;
 	const nextKey = React.useRef(1);
 	const newLine = (inventoryId = "", unitPrice = ""): Line => ({ key: nextKey.current++, inventoryId, quantity: "1", unitPrice, received: 0 });

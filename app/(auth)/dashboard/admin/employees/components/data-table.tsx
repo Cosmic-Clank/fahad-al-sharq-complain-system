@@ -5,6 +5,7 @@ import { translateMessage } from "@/lib/messages-ar";
 import { SortDescIcon } from "lucide-react";
 import DataTable from "react-data-table-component";
 import { DataTableRowNav } from "@/components/ui/link-row";
+import { useNavRouter } from "@/lib/use-nav-router";
 import React, { useState } from "react"; // Added useState
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading"; // Import the loading component
@@ -58,6 +59,7 @@ function CustomDataTable({ data, basePath = "/dashboard/admin/employees", canMan
 	const [selectedRows, setSelectedRows] = useState<RowData[]>([]);
 	const [isDeleting, setIsDeleting] = useState(false); // State for delete button loading
 	const [deleteMessage, setDeleteMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+	const router = useNavRouter();
 
 	// Handler for row selection changes
 	function handleRowSelected(selected: { allSelected: boolean; selectedCount: number; selectedRows: RowData[] }) {
@@ -115,7 +117,7 @@ function CustomDataTable({ data, basePath = "/dashboard/admin/employees", canMan
 				{/* Adjust gap and add border-top */}
 				<Button
 					className='min-w-[100px] bg-green-500 hover:bg-green-400 hover:cursor-pointer' // Professional styling
-					onClick={() => (window.location.href = "/dashboard/admin/employees/create")} // Changed to 'new' for consistency
+					onClick={() => router.push("/dashboard/admin/employees/create")}
 				>
 					Create New
 				</Button>

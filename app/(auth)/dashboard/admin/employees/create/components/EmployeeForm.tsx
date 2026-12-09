@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input"; // Assuming Shadcn UI Input
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"; // Assuming Shadcn UI Form components
 
 import { createEmployee } from "../actions"; // Import your new server action
-import { useRouter } from "next/navigation"; // For client-side redirects
+import { useNavRouter } from "@/lib/use-nav-router"; // For client-side redirects
 import { Loading } from "@/components/ui/loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -32,7 +32,7 @@ const employeeFormSchema = z.object({
 type EmployeeFormValues = z.infer<typeof employeeFormSchema>;
 
 function EmployeeForm() {
-	const router = useRouter();
+	const router = useNavRouter();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);

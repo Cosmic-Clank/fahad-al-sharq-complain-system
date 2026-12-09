@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { NavLink } from "@/components/NavLink";
+import { SidebarCountBadge } from "../../components/SidebarCountBadge";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { lowStockCount } from "@/lib/low-stock";
 import { pendingReturnCount } from "@/lib/inventory-return-count";
 import { Home, PersonStanding, User, Building, Book, Cross, Check, AlertCircle, Package, Plus, ArrowUpCircle, Users, List, CalendarCheck, BellRing, Wallet, CalendarHeart, BadgeDollarSign, Receipt, Banknote, ClipboardList, Truck, PackageMinus, FolderTree, Undo2, PackageX, Ruler, FileBarChart } from "lucide-react";
@@ -186,10 +188,9 @@ const hrItems = [
 ];
 
 export async function AppSidebar() {
-	// Items at/below their minimum stock level, red badge on "Low Stock"
-	const lowCount = await lowStockCount();
-	// technician returns waiting for the warehouse, amber badge on "Returns"
-	const returnsCount = await pendingReturnCount();
+	// Badge counts for the first render (low stock = red on "Low Stock", technician returns
+	// waiting = amber on "Returns"); SidebarCountBadge keeps them fresh after that.
+	const [lowCount, returnsCount] = await Promise.all([lowStockCount(), pendingReturnCount()]);
 	return (
 		<Sidebar variant='inset' collapsible='icon'>
 			<SidebarHeader>
@@ -212,10 +213,10 @@ export async function AppSidebar() {
 							{items.map((item) => (
 								<SidebarMenuItem key={item.title}>
 									<SidebarMenuButton asChild>
-										<a href={item.url}>
+										<NavLink href={item.url}>
 											<item.icon />
 											<span>{item.title}</span>
-										</a>
+										</NavLink>
 									</SidebarMenuButton>
 								</SidebarMenuItem>
 							))}
@@ -229,10 +230,10 @@ export async function AppSidebar() {
 							{privateComplaintItems.map((item) => (
 								<SidebarMenuItem key={item.title}>
 									<SidebarMenuButton asChild>
-										<a href={item.url}>
+										<NavLink href={item.url}>
 											<item.icon />
 											<span>{item.title}</span>
-										</a>
+										</NavLink>
 									</SidebarMenuButton>
 								</SidebarMenuItem>
 							))}
@@ -246,10 +247,10 @@ export async function AppSidebar() {
 							{hrItems.map((item) => (
 								<SidebarMenuItem key={item.title}>
 									<SidebarMenuButton asChild>
-										<a href={item.url}>
+										<NavLink href={item.url}>
 											<item.icon />
 											<span>{item.title}</span>
-										</a>
+										</NavLink>
 									</SidebarMenuButton>
 								</SidebarMenuItem>
 							))}
@@ -263,27 +264,13 @@ export async function AppSidebar() {
 							{inventoryItems.map((item) => (
 								<SidebarMenuItem key={item.title}>
 									<SidebarMenuButton asChild>
-										<a href={item.url}>
+										<NavLink href={item.url}>
 											<item.icon />
 											<span>{item.title}</span>
-										</a>
+										</NavLink>
 									</SidebarMenuButton>
-									{"lowStockBadge" in item && lowCount > 0 && (
-										<SidebarMenuBadge
-											className='bg-red-600 text-white peer-hover/menu-button:text-white peer-data-[active=true]/menu-button:text-white'
-											translate='no'
-											title={`${lowCount} item(s) at or below minimum`}>
-											{lowCount}
-										</SidebarMenuBadge>
-									)}
-									{"returnsBadge" in item && returnsCount > 0 && (
-										<SidebarMenuBadge
-											className='bg-amber-500 text-white peer-hover/menu-button:text-white peer-data-[active=true]/menu-button:text-white'
-											translate='no'
-											title={`${returnsCount} return(s) waiting`}>
-											{returnsCount}
-										</SidebarMenuBadge>
-									)}
+									{"lowStockBadge" in item && <SidebarCountBadge kind='lowStock' initial={lowCount} className='bg-red-600' titleSuffix='item(s) at or below minimum' />}
+									{"returnsBadge" in item && <SidebarCountBadge kind='returns' initial={returnsCount} className='bg-amber-500' titleSuffix='return(s) waiting' />}
 								</SidebarMenuItem>
 							))}
 						</SidebarMenu>

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useTransition } from "react";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,9 @@ export default function ComplaintInventoryForm({ complaintId, employeeId }: Prop
 	const [notes, setNotes] = useState("");
 	const [isLoading, setIsLoading] = useState(false);
 	const [isFetching, setIsFetching] = useState(true);
+	// After logging, reload the complaint's data in place instead of reloading the browser page.
+	const router = useNavRouter();
+	const [isRefreshing, startRefresh] = useTransition();
 
 	useEffect(() => {
 		getEmployeeInventoryForComplaint(employeeId)
@@ -78,7 +82,7 @@ export default function ComplaintInventoryForm({ complaintId, employeeId }: Prop
 				// refresh stock
 				const updated = await getEmployeeInventoryForComplaint(employeeId);
 				setStock(updated as StockItem[]);
-				window.location.reload();
+				startRefresh(() => router.refresh());
 			} else {
 				toast.error(result.message);
 			}
@@ -164,8 +168,8 @@ export default function ComplaintInventoryForm({ complaintId, employeeId }: Prop
 						/>
 					</div>
 
-					<Button type="submit" size="sm" disabled={isLoading} className="text-white">
-						{isLoading ? <><Loading /> Logging…</> : "Log Items Used"}
+					<Button type="submit" size="sm" disabled={isLoading || isRefreshing} className="text-white">
+						{isLoading || isRefreshing ? <><Loading /> Logging…</> : "Log Items Used"}
 					</Button>
 				</>
 			)}

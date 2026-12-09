@@ -157,3 +157,17 @@ body.translated-rtl {
 font[face] {
   font-family: inherit !important;
 }
+/* While a page is loading after a click (see components/NavigationProgress.tsx) */
+html.nav-pending,
+html.nav-pending a,
+html.nav-pending button,
+html.nav-pending [role="button"] {
+  cursor: progress;
+}
+
+/* A table row the user just clicked, while its page loads (components/ui/link-row.tsx) */
+[data-row-opening] {
+  opacity: 0.55;
+  cursor: progress !important;
+  background-color: #eff6ff !important;
+}

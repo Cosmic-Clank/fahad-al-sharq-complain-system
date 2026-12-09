@@ -868,6 +868,11 @@ model LeaveRequest {
   decidedAt               DateTime?
   decidedByName           String?
   decisionNote            String?
+  // Set when HR changes the type or dates of a request that already carries a signature: the signature stays, but it
+  // certified the old content. `signedContent` is the first signed version ("Annual Leave · 2026-12-10 → 2026-12-14 · 5 days").
+  editedAfterSigningAt    DateTime?
+  editedAfterSigningBy    String?
+  signedContent           String?
   createdAt               DateTime    @default(now())
   updatedAt               DateTime    @updatedAt
 

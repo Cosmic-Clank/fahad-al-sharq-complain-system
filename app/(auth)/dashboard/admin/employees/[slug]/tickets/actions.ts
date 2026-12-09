@@ -95,6 +95,7 @@ export async function saveAirlineTicket(formData: FormData) {
 		});
 
 		revalidatePath(`/dashboard/admin/employees/${d.userId}/tickets`);
+		revalidatePath(`/dashboard/hr_manager/employees/${d.userId}/tickets`);
 		return { success: true, message: d.id ? "Ticket updated." : "Ticket added." };
 	} catch (error) {
 		console.error("Error saving ticket:", error);
@@ -125,6 +126,7 @@ export async function deleteAirlineTicket(ticketId: number) {
 		});
 
 		revalidatePath(`/dashboard/admin/employees/${ticket.userId}/tickets`);
+		revalidatePath(`/dashboard/hr_manager/employees/${ticket.userId}/tickets`);
 		return { success: true, message: "Ticket deleted." };
 	} catch (error) {
 		console.error("Error deleting ticket:", error);

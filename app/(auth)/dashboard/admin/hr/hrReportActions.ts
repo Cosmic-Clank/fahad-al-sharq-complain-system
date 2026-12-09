@@ -597,6 +597,19 @@ export async function exportLeavePdf(leaveId: number): Promise<PdfResult> {
 	await drawSignature("Employee", leave.employeeSignatureBase64, M, signedOn(leave.employeeSignatureBase64 ? (leave.createdByAdminName ? leave.decidedAt : leave.createdAt) : null));
 	await drawSignature("Admin", leave.adminSignatureBase64, M + boxW + 20, signedOn(leave.adminSignatureBase64 ? leave.decidedAt : null));
 
+	// A signature certifies the type and dates it was given for: say so when HR changed them afterwards
+	if (leave.editedAfterSigningAt) {
+		let ny = y - boxH - 22;
+		const warn = (text: string, f = font) => {
+			page.drawText(toWinAnsi(text), { x: M, y: ny, size: 9, font: f, color: ink });
+			ny -= 13;
+		};
+		warn(`EDITED AFTER SIGNING on ${todayYmdDubai(leave.editedAfterSigningAt)}${leave.editedAfterSigningBy ? ` by ${leave.editedAfterSigningBy}` : ""}.`, fontBold);
+		warn("The signatures above were given for the leave originally recorded as:");
+		warn(leave.signedContent ? leave.signedContent.replace(/ → /g, " to ") : "(not recorded)");
+		warn("The type and dates printed at the top of this form are the current ones.");
+	}
+
 	return finish(doc, `leave-${leave.id}-${leave.user.username}.pdf`);
 }
 

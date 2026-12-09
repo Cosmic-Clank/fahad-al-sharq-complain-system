@@ -80,6 +80,42 @@ export function validateLeaveRange(type: string, start: string, end: string, tod
 	return null;
 }
 
+export interface LeaveContent {
+	type: string;
+	startDate: string;
+	endDate: string;
+	days: number;
+}
+
+/** "Annual Leave · 2026-12-10 → 2026-12-14 · 5 days" — what a signature on a leave request certified. */
+export function leaveContentSummary(c: LeaveContent): string {
+	return `${LEAVE_TYPE_LABELS[c.type] ?? c.type} · ${c.startDate} → ${c.endDate} · ${c.days} day${c.days === 1 ? "" : "s"}`;
+}
+
+/** True when the part of a request that a signature certifies (type and dates) differs. */
+export function leaveContentChanged(a: Omit<LeaveContent, "days"> & { days?: number }, b: Omit<LeaveContent, "days"> & { days?: number }): boolean {
+	return a.type !== b.type || a.startDate !== b.startDate || a.endDate !== b.endDate;
+}
+
+export interface LeaveEditable extends LeaveContent {
+	reason: string | null;
+	status: string;
+	decisionNote: string | null;
+}
+
+/** "type Annual Leave → Sick Leave, dates 2026-12-10 → 2026-12-14 became 2026-12-11 → 2026-12-14, …": old → new for what changed ("" if nothing). */
+export function describeLeaveChange(before: LeaveEditable, after: LeaveEditable): string {
+	const parts: string[] = [];
+	if (before.type !== after.type) parts.push(`type ${LEAVE_TYPE_LABELS[before.type] ?? before.type} → ${LEAVE_TYPE_LABELS[after.type] ?? after.type}`);
+	if (before.startDate !== after.startDate || before.endDate !== after.endDate) {
+		parts.push(`dates ${before.startDate} → ${before.endDate} became ${after.startDate} → ${after.endDate} (${before.days} → ${after.days} day(s))`);
+	}
+	if (before.status !== after.status) parts.push(`status ${LEAVE_STATUS_LABELS[before.status] ?? before.status} → ${LEAVE_STATUS_LABELS[after.status] ?? after.status}`);
+	if ((before.reason ?? "") !== (after.reason ?? "")) parts.push(`reason "${before.reason ?? ""}" → "${after.reason ?? ""}"`);
+	if ((before.decisionNote ?? "") !== (after.decisionNote ?? "")) parts.push(`note "${before.decisionNote ?? ""}" → "${after.decisionNote ?? ""}"`);
+	return parts.join(", ");
+}
+
 /** Friendly "Mon 3 Nov 2026" for a "YYYY-MM-DD" string. */
 export function formatLeaveDate(ymd: string): string {
 	if (!YMD.test(ymd)) return ymd;

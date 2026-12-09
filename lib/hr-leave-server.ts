@@ -45,6 +45,8 @@ export function revalidateLeave(userId: number) {
 	revalidatePath("/dashboard/hr_manager/attendance");
 	revalidatePath(`/dashboard/admin/employees/${userId}/attendance`);
 	revalidatePath(`/dashboard/hr_manager/employees/${userId}/attendance`);
+	revalidatePath("/dashboard/admin/hr/technician-report");
+	revalidatePath("/dashboard/hr_manager/technician-report");
 }
 
 /** Leave requests serialized for LeaveSection (dates as display strings, signatures as booleans). */
@@ -68,6 +70,10 @@ export async function getLeaveRows(where: { userId?: number; status?: "PENDING" 
 			decidedAt: true,
 			decidedByName: true,
 			decisionNote: true,
+			updatedAt: true,
+			editedAfterSigningAt: true,
+			editedAfterSigningBy: true,
+			signedContent: true,
 			user: { select: { fullName: true } },
 		},
 	});
@@ -98,6 +104,9 @@ export async function getLeaveRows(where: { userId?: number; status?: "PENDING" 
 		decidedAt: r.decidedAt ? fmt(r.decidedAt) : null,
 		decidedByName: r.decidedByName,
 		decisionNote: r.decisionNote,
+		/** ISO timestamp the edit form sends back, so an edit of a row that changed since is refused. */
+		updatedAt: r.updatedAt.toISOString(),
+		editedAfterSigning: r.editedAfterSigningAt ? { at: fmt(r.editedAfterSigningAt), by: r.editedAfterSigningBy ?? "", original: r.signedContent ?? "" } : null,
 	}));
 }
 

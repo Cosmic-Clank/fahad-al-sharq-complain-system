@@ -422,6 +422,21 @@ const MESSAGES_AR: Record<string, string> = {
 	"Choose the type of leave": "اختر نوع الإجازة",
 	"Choose the dates": "اختر التواريخ",
 	"Sign in the box above": "وقّع في المربع أعلاه",
+	// ── HR: editing / deleting leave requests ──
+	"Only admins can change leave.": "يمكن للمسؤولين فقط تعديل الإجازات.",
+	"Only admins can delete leave.": "يمكن للمسؤولين فقط حذف الإجازات.",
+	"Leave request updated.": "تم تحديث طلب الإجازة.",
+	"Leave request deleted.": "تم حذف طلب الإجازة.",
+	"Failed to delete the leave request.": "فشل حذف طلب الإجازة.",
+	"This leave request was changed by someone else. Close this window and open it again.": "تم تعديل طلب الإجازة هذا من قبل شخص آخر. أغلق هذه النافذة وافتحها من جديد.",
+	"Use the Approve or Reject buttons to decide a waiting request.": "استخدم زرّي الموافقة أو الرفض للبتّ في الطلب المنتظر.",
+	"A request that was already decided cannot be put back to waiting.": "لا يمكن إعادة طلب تم البتّ فيه إلى حالة الانتظار.",
+	"The employee's signature is missing, so this request cannot be approved.": "توقيع الموظف غير موجود، لذلك لا يمكن الموافقة على هذا الطلب.",
+	"Nothing changed yet": "لم يتغير شيء بعد",
+	"Only requests that are still waiting can be edited.": "لا يمكن تعديل إلا الطلبات التي لا تزال قيد الانتظار.",
+	"Delete this leave request? Any signatures on it are removed. This cannot be undone.": "هل تريد حذف طلب الإجازة هذا؟ ستتم إزالة أي توقيعات عليه. لا يمكن التراجع عن ذلك.",
+	"Delete this approved leave? The days will stop showing as leave on the attendance sheet and in the reports, and any signatures on it are removed. This cannot be undone.":
+		"هل تريد حذف هذه الإجازة المعتمدة؟ ستتوقف الأيام عن الظهور كإجازة في سجل الحضور وفي التقارير، وستتم إزالة أي توقيعات عليها. لا يمكن التراجع عن ذلك.",
 
 	// ── HR: joint letters ──
 	"Only admins can create joint letters.": "يمكن للمسؤولين فقط إنشاء الخطابات المشتركة.",

@@ -5,7 +5,7 @@ it at the end of any session that changed something** (see "Keeping the docs
 current" in `CLAUDE.md`). Keep it short: replace stale lines, don't append a diary.
 This repo is public — no credentials, customer data or staff names here.
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-09_
 
 ## Snapshot
 
@@ -15,7 +15,7 @@ _Last updated: 2026-12-08_
   `feature/hr-manager-and-reports`, `feature/oct-19-arabic-evidence-leave`) are
   merged and kept only for history.
 - **Database:** production only, migrations applied up to
-  `20261208060000_add_leave_salary_instalments`.
+  `20261209010000_add_leave_edit_marker`.
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 37
   `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
   `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
@@ -24,6 +24,13 @@ _Last updated: 2026-12-08_
 
 ## Recently shipped (newest first)
 
+- 2026-12-09 — **Leave requests can be edited and deleted** (branch `claude/leave-edit-b48711`; client request; **not deployed, not pushed**). Migration
+  `20261209010000_add_leave_edit_marker` (additive, applied to production: 3 nullable columns on `LeaveRequest`). ADMIN / HR_MANAGER: **Edit** (type, dates, reason, note, status of a decided
+  request) and **Delete** (confirm) on every card in the Leave tab and the Leave Requests list; the employee: **Edit request** on their own waiting request. Stale edits refused (`updatedAt`),
+  overlaps refused under the leave lock, every change logged old → new. A signed request whose type/dates are changed keeps its signature but is marked "Edited after signing" (list + Leave Form PDF;
+  original signed content stored); an employee's own edit re-signs instead. Attendance and the technician report read leave live; the Salary Summary does not read leave requests at all.
+  Also fixed: `saveAirlineTicket` / `deleteAirlineTicket` now revalidate the HR manager's Tickets page. Checked with a scratch script against real actions on temporary users (65 checks, incl. races, wrong
+  roles, readers, PDF; all temp rows deleted, leave count unchanged); **UI not exercised in a browser**. Arabic added for the new messages, display not checked.
 - 2026-12-08 — **QA round 3 fixes** (branch `claude/qa3-fixes-bf73c9`; the independent QA of the HR / buildings / inventory work, 14 findings; **not deployed, not pushed**).
   **Leave salary payments are now instalments** (migration `20261208060000_add_leave_salary_instalments`, additive, applied to production: new table `LeaveSalaryInstalment`; the
   leave-salary table was empty, so nothing was migrated). Every payment is its own row with its own date: "paid so far" and status derive from the rows, the Salary Summary's

@@ -3,7 +3,8 @@
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarHeart, CheckCircle, XCircle, Plus, PenLine } from "lucide-react";
+import { CalendarHeart, CheckCircle, XCircle, Plus, PenLine, Pencil, Trash2, TriangleAlert } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -14,9 +15,9 @@ import SignaturePad, { type SignaturePadHandle } from "@/components/SignaturePad
 import LeaveDetailsFields, { type LeaveDetailsValue } from "@/app/(auth)/dashboard/components/LeaveDetailsFields";
 import DownloadPdfButton from "../components/DownloadPdfButton";
 import { exportLeavePdf } from "../hrReportActions";
-import { toast } from "@/lib/notify";
-import { countLeaveDays, formatLeaveDate, LEAVE_STATUS_LABELS, LEAVE_STATUS_STYLES, LEAVE_TYPE_LABELS, MAX_LEAVE_DAYS } from "@/lib/hr-leave";
-import { decideLeave, recordLeave } from "./actions";
+import { askConfirm, toast } from "@/lib/notify";
+import { countLeaveDays, formatLeaveDate, leaveContentChanged, LEAVE_STATUS_LABELS, LEAVE_STATUS_STYLES, LEAVE_TYPE_LABELS, MAX_LEAVE_DAYS } from "@/lib/hr-leave";
+import { decideLeave, deleteLeave, recordLeave, updateLeave } from "./actions";
 
 export interface LeaveRow {
 	id: number;
@@ -36,6 +37,10 @@ export interface LeaveRow {
 	decidedAt: string | null;
 	decidedByName: string | null;
 	decisionNote: string | null;
+	/** Version the edit form sends back (ISO timestamp). */
+	updatedAt: string;
+	/** Set when the type or dates were changed after a signature was given. */
+	editedAfterSigning: { at: string; by: string; original: string } | null;
 }
 
 interface LeaveSectionProps {
@@ -66,6 +71,92 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 	const [recAdminSigned, setRecAdminSigned] = useState(false);
 	const empPadRef = useRef<SignaturePadHandle>(null);
 	const recAdminPadRef = useRef<SignaturePadHandle>(null);
+
+	// Edit dialog
+	const [editing, setEditing] = useState<LeaveRow | null>(null);
+	const [editDetails, setEditDetails] = useState<LeaveDetailsValue>({ type: "", startDate: "", endDate: "" });
+	const [editReason, setEditReason] = useState("");
+	const [editNote, setEditNote] = useState("");
+	const [editStatus, setEditStatus] = useState("");
+	const [editAdminSigned, setEditAdminSigned] = useState(false);
+	const editPadRef = useRef<SignaturePadHandle>(null);
+
+	const openEdit = (row: LeaveRow) => {
+		setEditing(row);
+		setEditDetails({ type: row.type, startDate: row.startDate, endDate: row.endDate });
+		setEditReason(row.reason ?? "");
+		setEditNote(row.decisionNote ?? "");
+		setEditStatus(row.status);
+		setEditAdminSigned(false);
+	};
+
+	const editDays = countLeaveDays(editDetails.startDate, editDetails.endDate);
+	// Moving a request to Approved needs the admin's signature when it requires one and none is stored yet
+	const editNeedsAdminSig = !!editing && editing.status !== "APPROVED" && editStatus === "APPROVED" && editing.signatureRequired && !editing.hasAdminSignature;
+	const editContentChanged = !!editing && leaveContentChanged(editing, { ...editDetails, days: editDays });
+	const editIsSigned = !!editing && (editing.hasEmployeeSignature || editing.hasAdminSignature);
+	const editChanged =
+		!!editing && (editContentChanged || editReason.trim() !== (editing.reason ?? "") || editNote.trim() !== (editing.decisionNote ?? "") || editStatus !== editing.status);
+	const editMissing = !editing
+		? null
+		: !editDetails.type
+			? "Choose the type of leave"
+			: !editDetails.startDate || !editDetails.endDate
+				? "Choose the dates"
+				: editDays === 0 || editDays > MAX_LEAVE_DAYS
+					? "Check the dates"
+					: !editChanged
+						? "Nothing changed yet"
+						: editNeedsAdminSig && !editAdminSigned
+							? "Your signature is required to approve this leave."
+							: null;
+
+	const submitEdit = async () => {
+		if (!editing || editMissing) return;
+		setIsBusy(true);
+		try {
+			const fd = new FormData();
+			fd.append("leaveId", String(editing.id));
+			fd.append("updatedAt", editing.updatedAt);
+			fd.append("type", editDetails.type);
+			fd.append("startDate", editDetails.startDate);
+			fd.append("endDate", editDetails.endDate);
+			fd.append("reason", editReason);
+			fd.append("note", editNote);
+			fd.append("status", editStatus);
+			if (editNeedsAdminSig && editPadRef.current) fd.append("adminSignature", editPadRef.current.toDataURL());
+			const result = await updateLeave(fd);
+			if (result.success) {
+				toast.success(result.message);
+				setEditing(null);
+				router.refresh();
+			} else {
+				toast.error(result.message);
+			}
+		} finally {
+			setIsBusy(false);
+		}
+	};
+
+	const removeLeave = async (row: LeaveRow) => {
+		const message =
+			row.status === "APPROVED"
+				? "Delete this approved leave? The days will stop showing as leave on the attendance sheet and in the reports, and any signatures on it are removed. This cannot be undone."
+				: "Delete this leave request? Any signatures on it are removed. This cannot be undone.";
+		if (!askConfirm(message)) return;
+		setIsBusy(true);
+		try {
+			const result = await deleteLeave(row.id);
+			if (result.success) {
+				toast.success(result.message);
+				router.refresh();
+			} else {
+				toast.error(result.message);
+			}
+		} finally {
+			setIsBusy(false);
+		}
+	};
 
 	const openDecision = (row: LeaveRow, kind: "APPROVED" | "REJECTED") => {
 		setDecision({ row, kind });
@@ -220,8 +311,16 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 											<span className='font-medium'>Note:</span> {r.decisionNote}
 										</p>
 									)}
+									{r.editedAfterSigning && (
+										<p className='text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2 flex items-start gap-1.5'>
+											<TriangleAlert className='w-3.5 h-3.5 shrink-0 mt-0.5' />
+											<span>
+												Edited after signing by {r.editedAfterSigning.by} · {r.editedAfterSigning.at}. The signature was given for: {r.editedAfterSigning.original}
+											</span>
+										</p>
+									)}
 								</div>
-								<div className='flex items-center gap-2'>
+								<div className='flex items-center gap-2 flex-wrap'>
 									{r.status === "PENDING" && (
 										<>
 											<Button size='sm' onClick={() => openDecision(r, "APPROVED")} disabled={isBusy}>
@@ -233,6 +332,12 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 										</>
 									)}
 									{r.status === "APPROVED" && <DownloadPdfButton getPdf={() => exportLeavePdf(r.id)} label='Leave Form PDF' />}
+									<Button size='sm' variant='outline' onClick={() => openEdit(r)} disabled={isBusy}>
+										<Pencil className='w-4 h-4 mr-1' /> Edit
+									</Button>
+									<Button size='sm' variant='outline' className='text-red-600' onClick={() => removeLeave(r)} disabled={isBusy}>
+										<Trash2 className='w-4 h-4 mr-1' /> Delete
+									</Button>
 								</div>
 							</div>
 						</Card>
@@ -269,6 +374,70 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 						</Button>
 						<Button onClick={submitDecision} disabled={isBusy || (needsAdminSig && !adminSigned)} className={decision?.kind === "REJECTED" ? "bg-red-600 hover:bg-red-700" : ""}>
 							{isBusy ? <Loading /> : decision?.kind === "APPROVED" ? "Approve" : "Reject"}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+
+			{/* Edit a leave request */}
+			<Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
+				<DialogContent className='max-w-xl max-h-[90vh] overflow-y-auto'>
+					<DialogHeader>
+						<DialogTitle>Edit leave request #{editing?.id}</DialogTitle>
+						<DialogDescription>{editing && `${editing.employeeName} — ${LEAVE_STATUS_LABELS[editing.status] ?? editing.status}. Days are counted again from the dates.`}</DialogDescription>
+					</DialogHeader>
+					{editing && (
+						<div className='space-y-4 py-2'>
+							<LeaveDetailsFields value={editDetails} onChange={setEditDetails} today={today} allowPast disabled={isBusy} />
+							{editIsSigned && editContentChanged && (
+								<p className='text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-2 flex items-start gap-2'>
+									<TriangleAlert className='w-4 h-4 shrink-0 mt-0.5' />
+									<span>
+										This request is signed. The signature stays on record, but it was given for the old type and dates — the request will be marked &quot;Edited after signing&quot; and the Leave Form PDF will say so.
+									</span>
+								</p>
+							)}
+							<div className='space-y-1'>
+								<Label htmlFor='edit-reason'>Reason (optional)</Label>
+								<Textarea id='edit-reason' value={editReason} onChange={(e) => setEditReason(e.target.value)} rows={2} maxLength={500} disabled={isBusy} />
+							</div>
+							<div className='space-y-1'>
+								<Label htmlFor='edit-note'>Admin note (optional)</Label>
+								<Textarea id='edit-note' value={editNote} onChange={(e) => setEditNote(e.target.value)} rows={2} maxLength={500} disabled={isBusy} />
+							</div>
+							{editing.status === "PENDING" ? (
+								<p className='text-xs text-gray-500'>This request is still waiting: use the Approve / Reject buttons to decide it.</p>
+							) : (
+								<div className='space-y-1'>
+									<Label>Status</Label>
+									<Select value={editStatus} onValueChange={setEditStatus} disabled={isBusy}>
+										<SelectTrigger>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value='APPROVED'>Approved</SelectItem>
+											<SelectItem value='REJECTED'>Rejected</SelectItem>
+											<SelectItem value='CANCELLED'>Cancelled</SelectItem>
+										</SelectContent>
+									</Select>
+								</div>
+							)}
+							{editNeedsAdminSig && (
+								<>
+									<p className='text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2 flex items-center gap-2'>
+										<PenLine className='w-4 h-4 shrink-0' /> Approving a request that needs a signature: please sign below.
+									</p>
+									<SignaturePad ref={editPadRef} label='Admin signature' onEmptyChange={(empty) => setEditAdminSigned(!empty)} disabled={isBusy} />
+								</>
+							)}
+						</div>
+					)}
+					<DialogFooter>
+						<Button variant='outline' onClick={() => setEditing(null)} disabled={isBusy}>
+							Cancel
+						</Button>
+						<Button onClick={submitEdit} disabled={isBusy || !!editMissing}>
+							{isBusy ? <Loading /> : (editMissing ?? "Save changes")}
 						</Button>
 					</DialogFooter>
 				</DialogContent>

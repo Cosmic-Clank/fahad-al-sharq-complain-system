@@ -536,6 +536,20 @@ create/delete/credential edits stay admin-only.
   joining date. Admin/HR approves with their signature, or records leave on the
   employee's behalf. Approved leave shows as "V" on attendance sheets. Overlap
   checks run under `withLeaveLock`.
+  **Edit / delete** (added 2026-12-09): ADMIN / HR_MANAGER (`requireHrAccess`) can edit any request from the Leave tab and the Leave Requests list
+  (`updateLeave` in `admin/hr/leave/actions.ts`: type, dates (days recounted), reason, HR note, and — for an already decided request — status Approved / Rejected /
+  Cancelled) and delete any request (`deleteLeave`, `askConfirm`). Both run under `withLeaveLock`; the edit form sends the row's `updatedAt` and is refused if the row changed
+  since (also under the lock, then a conditional `updateMany`). Rules: a waiting request is decided with Approve / Reject (signatures), never through the edit; a decided one cannot go
+  back to waiting; the result may not overlap the employee's other waiting / approved leave; moving a request to Approved needs both signatures when it requires them (the admin's can be
+  drawn in the edit dialog if none is stored). HR may pick past dates. **Signatures:** they are base64 PNGs in the row (no storage files), so delete removes them. Editing the **type or dates**
+  of a request that carries a signature keeps the signature but sets `editedAfterSigningAt/By` + `signedContent` (the first signed version; later edits keep it): the list shows an
+  "Edited after signing" notice and the Leave Form PDF prints it, so the form never reads as the employee signing the new dates. Reason / note / status edits do not set it. The employee
+  can edit their **own waiting** request (`updateMyLeave`, "Edit request" on `/dashboard/employee/leave`; creation rules re-applied to changed dates, unchanged dates are not
+  re-checked); if it needs a signature and the type/dates changed they must sign again, which replaces the old signature and clears the mark. Employees still cannot delete (Cancel
+  request = status CANCELLED, as before). Activity log: `LEAVE_UPDATE` (old → new for each changed field) and `LEAVE_DELETE` (what was deleted, status, which signatures went).
+  **Who reads approved leave** (all live from `LeaveRequest`, status APPROVED, so an edit/delete shows at once): `getApprovedLeaveDays` (attendance sheet, employee attendance tab, attendance
+  PDF/Excel) and `approvedLeaveDates` (technician report). The Salary Summary / payslips do **not** read leave requests (leave salary is the separate `LeaveSalaryPayment` records, typed by
+  HR), and the Alerts page does not either.
 - **Joint letters** = official letters signed by employee + company
   (WARNING/PENALTY/NOTICE, templates in `lib/joint-letters.ts`); signed letters
   can't be deleted.

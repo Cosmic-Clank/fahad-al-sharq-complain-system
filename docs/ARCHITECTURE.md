@@ -527,6 +527,7 @@ create/delete/credential edits stay admin-only.
     (an entry wins, as on the attendance sheet), no entry = days up to today with neither. Calendar days include Fridays; there is no working-day calendar. Year: days present, leave days,
     penalties (count + AED; ticket removals have no amount) and bonuses (BONUS + INCENTIVE + OVERTIME, AED, by payslip month) per month, money summed in whole fils.
   - *Job title*: `EmployeeProfile.jobTitle` (nullable, trimmed, ≤ 100 chars, DB CHECK; edited on the HR Profile tab, logged as `HR_JOB_TITLE_UPDATE` old → new, shown in the profile header); the report prints it or "—" (`JOB_TITLE_FALLBACK`).
+  - *What real data looked like (2026-12-08)*: a visit is a Start/End tap pair; the median visit lasts about 3 minutes and about 1 in 7 (588 of 4,286) was never ended or ended days later, so "hours" only count visits ended within 12 h and the report states how many were not timed. Attendance entries (few), materials logged on complaints, penalties and bonuses were (almost) empty for technicians, so those columns show zeros/"—" until staff use them.
   - Queries are batched, never per job: visits, then in parallel jobs (with all visits for the status), responses, usages, attendance, leave (7 for a month, 6 for a year, counting the technician lookup).
 - **OTHER×3 rule:** every 3rd "Other" early leave in a month auto-creates a
   penalty of `round2(basic/30*2)` with `autoKey` `OTHER3-{userId}-{month}-{n}`;

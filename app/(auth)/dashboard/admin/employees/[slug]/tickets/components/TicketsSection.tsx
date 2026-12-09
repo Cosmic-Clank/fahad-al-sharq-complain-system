@@ -123,7 +123,7 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 						<Plane className='w-5 h-5 text-primary' /> Airline Tickets
 					</h2>
 					<p className='text-sm text-gray-500'>
-						Nationality: <span className='font-medium text-gray-700'>{nationality || "not set — add it in the HR Profile tab"}</span>
+						Nationality: <span className='font-medium text-gray-700'>{nationality || "not set, add it in the HR Profile tab"}</span>
 					</p>
 				</div>
 				<Button onClick={openCreate} size='sm'>
@@ -154,8 +154,8 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 									</TableCell>
 									<TableCell>{t.year}</TableCell>
 									<TableCell>{t.destination}</TableCell>
-									<TableCell>{t.value !== null ? `AED ${t.value.toFixed(2)}` : "—"}</TableCell>
-									<TableCell className='text-sm text-gray-600'>{t.notes ?? "—"}</TableCell>
+									<TableCell>{t.value !== null ? `AED ${t.value.toFixed(2)}` : "-"}</TableCell>
+									<TableCell className='text-sm text-gray-600'>{t.notes ?? "-"}</TableCell>
 									<TableCell className='text-right'>
 										<Button variant='ghost' size='sm' onClick={() => openEdit(t)}>
 											<Pencil className='w-3.5 h-3.5' />
@@ -203,7 +203,7 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 							</Label>
 							<div className='flex items-center gap-2' translate='no'>
 								<Input aria-label='Period start year' type='number' min='2000' max='2100' value={form.periodStart} onChange={(e) => setPeriodStart(e.target.value)} disabled={isSaving} />
-								<span className='text-gray-500'>–</span>
+								<span className='text-gray-500'>-</span>
 								<Input aria-label='Period end year' type='number' min='2000' max='2105' value={form.periodEnd} onChange={(e) => setForm({ ...form, periodEnd: e.target.value })} disabled={isSaving} />
 							</div>
 							{suggestFromYear !== null && (
@@ -217,7 +217,7 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 									</Button>
 								</div>
 							)}
-							<p className='text-xs text-gray-500'>The years the ticket entitlement covers, e.g. 2026–2027. The end year follows the start year (start + 1) until you change it.</p>
+							<p className='text-xs text-gray-500'>The years the ticket entitlement covers, e.g. 2026-2027. The end year follows the start year (start + 1) until you change it.</p>
 						</div>
 						<div className='grid grid-cols-2 gap-3'>
 							<div className='space-y-1'>

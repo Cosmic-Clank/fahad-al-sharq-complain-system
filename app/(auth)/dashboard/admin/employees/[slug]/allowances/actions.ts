@@ -198,7 +198,7 @@ export async function saveMonthlyPayment(formData: FormData): Promise<Result> {
 		});
 
 		revalidateAll(d.userId);
-		return { success: true, message: d.id ? "Payment updated." : "Payment added — it will appear on that month's payslip." };
+		return { success: true, message: d.id ? "Payment updated." : "Payment added. It will appear on that month's payslip." };
 	} catch (error) {
 		console.error("Error saving monthly payment:", error);
 		return { success: false, message: "Failed to save payment. Please try again." };

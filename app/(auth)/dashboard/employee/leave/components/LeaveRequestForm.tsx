@@ -35,7 +35,7 @@ export default function LeaveRequestForm({ today, signatureRequired, signatureRe
 
 	const rangeError = details.type && details.startDate && details.endDate ? validateLeaveRange(details.type, details.startDate, details.endDate, today) : null;
 
-	// The button always says what is still missing — no guessing why it won't submit
+	// The button always says what is still missing; no guessing why it won't submit
 	const missing = !details.type
 		? "Choose the type of leave"
 		: !details.startDate || !details.endDate

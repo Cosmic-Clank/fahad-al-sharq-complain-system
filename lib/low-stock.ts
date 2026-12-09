@@ -68,7 +68,7 @@ export async function lowStockItemIds(): Promise<number[]> {
 	}
 }
 
-/** How many items are at or below their minimum (0 on error — it's only a badge). */
+/** How many items are at or below their minimum (0 on error, it's only a badge). */
 export async function lowStockCount(): Promise<number> {
 	return (await lowStockItemIds()).length;
 }

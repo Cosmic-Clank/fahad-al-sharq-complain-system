@@ -185,7 +185,7 @@ export async function reorderItemGroup(id: number, direction: "up" | "down"): Pr
 	}
 }
 
-/** Deletes an empty group. A group with items or subgroups is refused — nothing is ever orphaned. */
+/** Deletes an empty group. A group with items or subgroups is refused; nothing is ever orphaned. */
 export async function deleteItemGroup(id: number): Promise<Result> {
 	const actor = await requireInventoryAccess();
 	if (!actor) return { success: false, message: MSG.notAuthorized };

@@ -22,7 +22,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 		}),
 		getApprovedLeaveDays(month, userId),
 	]);
-	// Keys are `${userId}|${date}` — this tab only needs the date
+	// Keys are `${userId}|${date}`; this tab only needs the date
 	const leaveDays = Object.fromEntries(Object.entries(leaveByKey).map(([key, type]) => [key.split("|")[1], type]));
 
 	if (!user) return <div className='text-red-500 p-4'>Employee not found.</div>;

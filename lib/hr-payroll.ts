@@ -1,4 +1,4 @@
-// Payroll math for the HR system. All money values are AED floats — always
+// Payroll math for the HR system. All money values are AED floats; always
 // pass results through round2() before storing or displaying. computePayslip sums in whole fils (exact).
 import { allowanceName, PAY_KIND_LABELS, type AllowanceTypeValue, type PayKind } from "./hr-allowances";
 import { fromFils, toFils } from "./hr-leave-salary";
@@ -121,7 +121,7 @@ export function computePayslip(input: { basicSalary: number; allowances: number;
 		for (const a of items) {
 			const f = toFils(a.amount);
 			byType[a.type] += f;
-			lines.push({ label: a.details ? `${allowanceName(a)} — ${a.details}` : allowanceName(a), amount: fromFils(f), kind: "earning" });
+			lines.push({ label: a.details ? `${allowanceName(a)}: ${a.details}` : allowanceName(a), amount: fromFils(f), kind: "earning" });
 		}
 		if (generalF !== 0) lines.push({ label: "General allowance (not itemised)", amount: fromFils(generalF), kind: "earning" });
 	}
@@ -133,14 +133,14 @@ export function computePayslip(input: { basicSalary: number; allowances: number;
 		const f = toFils(b.amount);
 		payF[kind] += f;
 		const base = PAY_KIND_LABELS[kind];
-		lines.push({ label: b.note ? `${base} — ${b.note}` : base, amount: fromFils(f), kind: "earning" });
+		lines.push({ label: b.note ? `${base}: ${b.note}` : base, amount: fromFils(f), kind: "earning" });
 	}
 
 	let deductionsF = 0;
 	for (const p of input.penalties) {
 		if (p.type !== "SALARY_DEDUCTION" || p.amount === null) continue;
 		deductionsF += toFils(p.amount);
-		const label = p.isAutomatic ? "Deduction (automatic) — 3× 'Other' early leave" : p.details ? `Deduction — ${p.details}` : "Salary deduction";
+		const label = p.isAutomatic ? "Deduction (automatic): 3× 'Other' early leave" : p.details ? `Deduction: ${p.details}` : "Salary deduction";
 		lines.push({ label, amount: fromFils(toFils(p.amount)), kind: "deduction" });
 	}
 

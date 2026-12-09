@@ -21,7 +21,7 @@ interface SignaturePadProps {
 /**
  * Signature box that fills its container. No fixed canvas width is passed, so
  * react-signature-canvas sizes the canvas to the element (and to the device
- * pixel ratio) — strokes stay under the finger on phones.
+ * pixel ratio), strokes stay under the finger on phones.
  */
 const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(function SignaturePad({ label, onEmptyChange, disabled }, ref) {
 	const padRef = useRef<SignatureCanvas>(null);
@@ -32,7 +32,7 @@ const SignaturePad = forwardRef<SignaturePadHandle, SignaturePadProps>(function 
 	};
 
 	// react-signature-canvas wipes the drawing on window resize (rotation, phone keyboard)
-	// without calling onEnd — report the now-empty pad so "signed" flags don't go stale
+	// without calling onEnd, report the now-empty pad so "signed" flags don't go stale
 	useEffect(() => {
 		if (!onEmptyChange) return;
 		const onResize = () => setTimeout(() => {

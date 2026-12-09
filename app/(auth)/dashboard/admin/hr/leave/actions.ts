@@ -183,7 +183,7 @@ function parseVersion(v: FormDataEntryValue | null): Date | null {
 type UpdateOutcome = { ok: true; details: string; marked: boolean; userId: number; employeeName: string } | { ok: false; message: string };
 
 /**
- * HR (ADMIN / HR_MANAGER) edits any leave request: type, dates (days are recounted), reason, HR note and — once it has been decided —
+ * HR (ADMIN / HR_MANAGER) edits any leave request: type, dates (days are recounted), reason, HR note and, once it has been decided,
  * the status. The form must carry the `updatedAt` it was opened with; an edit of a row that changed since is refused.
  *
  * Rules, all checked under the employee's leave lock:
@@ -278,7 +278,7 @@ export async function updateLeave(formData: FormData) {
 				marked,
 				userId: leave.userId,
 				employeeName: leave.user.fullName,
-				details: `${changes || "admin signature added"}${signatureAdded && changes ? ", admin signature added" : ""}${marked ? " — signature kept, request marked edited after signing" : ""}`,
+				details: `${changes || "admin signature added"}${signatureAdded && changes ? ", admin signature added" : ""}${marked ? "; signature kept, request marked edited after signing" : ""}`,
 			};
 		});
 		if (!outcome.ok) return { success: false, message: outcome.message };

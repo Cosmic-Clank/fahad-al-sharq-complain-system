@@ -186,9 +186,9 @@ const hrItems = [
 ];
 
 export async function AppSidebar() {
-	// Items at/below their minimum stock level — red badge on "Low Stock"
+	// Items at/below their minimum stock level, red badge on "Low Stock"
 	const lowCount = await lowStockCount();
-	// technician returns waiting for the warehouse — amber badge on "Returns"
+	// technician returns waiting for the warehouse, amber badge on "Returns"
 	const returnsCount = await pendingReturnCount();
 	return (
 		<Sidebar variant='inset' collapsible='icon'>

@@ -2,7 +2,7 @@
 
 // Admin-only corrections of saved warehouse records: restocks and purchase-order deliveries.
 // How they are stored is described in lib/warehouse-edit.ts. Every function here starts with
-// requireRole(["ADMIN"]) — the inventory manager can record restocks and deliveries but not change them.
+// requireRole(["ADMIN"]); the inventory manager can record restocks and deliveries but not change them.
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import prismaClient from "@/lib/prisma";
@@ -85,7 +85,7 @@ const ROW_SELECT = {
 	inventory: { select: { itemName: true, ...UNIT_SELECT } },
 } as const;
 
-/** The restock the admin clicked, plus — for a PO delivery — the other lines of that delivery (same bill). */
+/** The restock the admin clicked, plus, for a PO delivery, the other lines of that delivery (same bill). */
 async function loadGroup(tx: Tx, anchorId: number, expectPo: boolean): Promise<{ anchor: Row; rows: Row[]; po: { id: number; status: Parameters<typeof derivePoStatus>[0]; supplierName: string } | null }> {
 	const anchor = await tx.inventoryTransaction.findUnique({
 		where: { id: anchorId },
@@ -107,7 +107,7 @@ async function loadGroup(tx: Tx, anchorId: number, expectPo: boolean): Promise<{
 		select: ROW_SELECT,
 		orderBy: { id: "asc" },
 	});
-	// Goods already sent back to the supplier (purchase returns): the delivery can't change under them — void those first
+	// Goods already sent back to the supplier (purchase returns): the delivery can't change under them, void those first
 	const returned = await tx.purchaseReturnItem.count({ where: { sourceTransactionId: { in: rows.map((r) => r.id) }, purchaseReturn: { voidedAt: null } } });
 	if (returned > 0) throw new EditError(PURCHASE_RETURN_MESSAGES.deliveryHasReturns);
 	return { anchor, rows, po: { id: po.id, status: po.status, supplierName: po.supplier.name } };
@@ -278,7 +278,7 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 			if (newBillPath) await removeBill(newBillPath);
 			return { success: false, message: M.nothingChanged };
 		}
-		// saved — the record points at the new file now, so the catch below must never delete it
+		// saved; the record points at the new file now, so the catch below must never delete it
 		const committedBill = newBillPath;
 		newBillPath = null;
 		await replaceBill([outcome.oldBill], committedBill);
@@ -413,7 +413,7 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 			if (lines.length !== rows.length || lines.some((l) => !byId.has(l.transactionId))) throw new EditError(M.changedMeanwhile);
 
 			const number = poNumber(po.id);
-			const notes = note.data ? `Received on ${number} — ${note.data}` : `Received on ${number}`;
+			const notes = note.data ? `Received on ${number}: ${note.data}` : `Received on ${number}`;
 			const changes: string[] = [];
 			const receivedDeltas = new Map<number, number>();
 			const touched: Row[] = [];
@@ -483,7 +483,7 @@ export async function updatePurchaseOrderDelivery(formData: FormData): Promise<R
 			if (newBillPath) await removeBill(newBillPath);
 			return { success: false, message: M.nothingChanged };
 		}
-		const committedBill = newBillPath; // saved — the records point at it now, so the catch below must not delete it
+		const committedBill = newBillPath; // saved; the records point at it now, so the catch below must not delete it
 		newBillPath = null;
 		await replaceBill(outcome.oldBills, committedBill);
 

@@ -18,7 +18,7 @@ async function page() {
 
 	// One row per building + apartment. The building is the complaint's linked building (shown by its CURRENT name); a complaint
 	// not linked yet counts under the building whose current name is exactly its text (only if one building has that name),
-	// else under its own text — the same "effective building" rule as lib/building-link-server.ts.
+	// else under its own text; the same "effective building" rule as lib/building-link-server.ts.
 	const rawData = await prismaClient.$queryRaw<RawDataRow[]>`
     WITH unique_names AS (
       SELECT "buildingName", MIN(id) AS id FROM "Buildings" GROUP BY "buildingName" HAVING COUNT(*) = 1

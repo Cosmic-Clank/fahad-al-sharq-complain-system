@@ -121,7 +121,7 @@ export async function deletePenalty(penaltyId: number) {
 		});
 		if (!penalty) return { success: false, message: "Penalty not found." };
 		if (penalty.isAutomatic) {
-			return { success: false, message: "This deduction is automatic — change the attendance early-leave reason instead of deleting it." };
+			return { success: false, message: "This deduction is automatic. Change the attendance early-leave reason instead of deleting it." };
 		}
 
 		await prismaClient.penalty.delete({ where: { id: penaltyId } });
@@ -179,7 +179,7 @@ export async function createBonus(formData: FormData) {
 
 		revalidatePath(`/dashboard/admin/employees/${d.userId}/penalties`);
 		revalidatePath(`/dashboard/admin/employees/${d.userId}/payslips`);
-		return { success: true, message: "Bonus added — it will appear on that month's payslip." };
+		return { success: true, message: "Bonus added. It will appear on that month's payslip." };
 	} catch (error) {
 		console.error("Error creating bonus:", error);
 		return { success: false, message: "Failed to add bonus. Please try again." };

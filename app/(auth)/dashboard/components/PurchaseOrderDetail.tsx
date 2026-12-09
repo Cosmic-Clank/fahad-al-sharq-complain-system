@@ -39,7 +39,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 
 	const { returns, deliveries: returnableDeliveries } = await getPurchaseOrderReturnData(po.id);
 	const liveReturns = returns.filter((r) => !r.voided);
-	// Returns don't change the order's status (it was received; what went back is shown next to it) — see docs/ARCHITECTURE.md
+	// Returns don't change the order's status (it was received; what went back is shown next to it); see docs/ARCHITECTURE.md
 	const sentBack = returnState(po.items);
 	const canReturn = DELIVERY_EDITABLE_STATUSES.includes(po.status) && returnableDeliveries.some((d) => d.lines.some((l) => l.remaining > 0));
 	const showReturned = po.items.some((i) => i.quantityReturned > 0);
@@ -111,17 +111,17 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 							<>
 								<dt className='text-gray-500'>Ordered</dt>
 								<dd>
-									{po.orderedAt} by {po.orderedByName ?? "—"}
+									{po.orderedAt} by {po.orderedByName ?? "-"}
 								</dd>
 							</>
 						)}
 						<dt className='text-gray-500'>Delivery by</dt>
-						<dd className={cn(po.overdue && "text-red-600 font-medium")}>{po.expectedDate ?? "—"}</dd>
+						<dd className={cn(po.overdue && "text-red-600 font-medium")}>{po.expectedDate ?? "-"}</dd>
 						{po.finishedAt && (
 							<>
 								<dt className='text-gray-500'>{PO_STATUS_LABELS[po.status]}</dt>
 								<dd>
-									{po.finishedAt} by {po.finishedByName ?? "—"}
+									{po.finishedAt} by {po.finishedByName ?? "-"}
 									{po.finishReason && <span className='block text-gray-600'>Reason: {po.finishReason}</span>}
 								</dd>
 							</>
@@ -168,15 +168,15 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 									<TableCell className='text-right whitespace-nowrap'>{formatQty(i.quantity, i.unit)}</TableCell>
 									{showReceived && <TableCell className='text-right whitespace-nowrap'>{formatQty(i.quantityReceived, i.unit)}</TableCell>}
 									{showReceived && showReturned && (
-										<TableCell className='text-right whitespace-nowrap text-orange-700'>{i.quantityReturned > 0 ? formatQty(i.quantityReturned, i.unit) : <span className='text-gray-400'>—</span>}</TableCell>
+										<TableCell className='text-right whitespace-nowrap text-orange-700'>{i.quantityReturned > 0 ? formatQty(i.quantityReturned, i.unit) : <span className='text-gray-400'>-</span>}</TableCell>
 									)}
 									{showReceived && (
 										<TableCell className={cn("text-right whitespace-nowrap", i.remaining > 0 ? "text-amber-700 font-medium" : "text-green-700")}>
-											{i.remaining > 0 ? formatQty(i.remaining, i.unit) : "—"}
+											{i.remaining > 0 ? formatQty(i.remaining, i.unit) : "-"}
 										</TableCell>
 									)}
-									<TableCell className='text-right'>{i.unitPrice !== null ? aed(i.unitPrice) : <span className='text-gray-400'>—</span>}</TableCell>
-									<TableCell className='text-right font-medium'>{i.lineTotal !== null ? aed(i.lineTotal) : <span className='text-gray-400'>—</span>}</TableCell>
+									<TableCell className='text-right'>{i.unitPrice !== null ? aed(i.unitPrice) : <span className='text-gray-400'>-</span>}</TableCell>
+									<TableCell className='text-right font-medium'>{i.lineTotal !== null ? aed(i.lineTotal) : <span className='text-gray-400'>-</span>}</TableCell>
 								</LinkRow>
 							))}
 							<TableRow className='bg-gray-50'>
@@ -234,7 +234,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 											{d.voided && (
 												<span className='block text-xs text-red-700 mt-1'>
 													Voided {d.voidedBy}
-													{d.voidReason ? ` — ${d.voidReason}` : ""}
+													{d.voidReason ? `: ${d.voidReason}` : ""}
 												</span>
 											)}
 										</TableCell>
@@ -246,7 +246,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 												</span>
 											)}
 										</TableCell>
-										<TableCell className='text-sm align-top'>{d.recordedBy ?? "—"}</TableCell>
+										<TableCell className='text-sm align-top'>{d.recordedBy ?? "-"}</TableCell>
 										<TableCell className='align-top'>
 											{d.billUrl ? (
 												<a href={d.billUrl} target='_blank' rel='noopener noreferrer' className='inline-flex items-center gap-1 text-sm text-primary hover:underline'>
@@ -321,7 +321,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 											{r.voided && (
 												<span className='block text-xs text-red-700 mt-1'>
 													Voided {r.voidedBy}
-													{r.voidReason ? ` — ${r.voidReason}` : ""}
+													{r.voidReason ? `: ${r.voidReason}` : ""}
 												</span>
 											)}
 										</TableCell>

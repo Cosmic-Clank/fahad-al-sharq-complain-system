@@ -29,7 +29,7 @@ export default function NotificationBell({ base }: { base: string }) {
 			setLatest(s.latest);
 			setLoaded(true);
 		} catch {
-			// offline or signed out — keep what we have
+			// offline or signed out; keep what we have
 		}
 	}, []);
 

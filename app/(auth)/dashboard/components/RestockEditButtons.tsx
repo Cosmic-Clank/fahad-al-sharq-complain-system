@@ -47,7 +47,7 @@ export interface EditableRestock {
 
 const money = (n: number) => String(Math.round(n * 100) / 100);
 
-/** "Edit" and "Void" for one restock row — shown to admins only (the server refuses everyone else). */
+/** "Edit" and "Void" for one restock row, shown to admins only (the server refuses everyone else). */
 export default function RestockEditButtons({ restock }: { restock: EditableRestock }) {
 	const [editing, setEditing] = useState(false);
 	const [voiding, setVoiding] = useState(false);
@@ -191,7 +191,7 @@ function RestockEditDialog({ restock, open, onOpenChange }: { restock: EditableR
 						Edit restock
 					</DialogTitle>
 					<DialogDescription>
-						<strong>{restock.itemName}</strong> — corrects this restock in place. Changing the quantity changes the item&apos;s stock by the difference.
+						<strong>{restock.itemName}</strong>: this corrects the restock in place. Changing the quantity changes the item&apos;s stock by the difference.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -346,7 +346,7 @@ function RestockEditDialog({ restock, open, onOpenChange }: { restock: EditableR
 									A bill is on file
 									{restock.billUrl && (
 										<>
-											{" — "}
+											{" - "}
 											<a href={restock.billUrl} target='_blank' rel='noopener noreferrer' className='inline-flex items-center gap-1 text-primary hover:underline'>
 												View <ExternalLink className='h-3 w-3' />
 											</a>
@@ -360,7 +360,7 @@ function RestockEditDialog({ restock, open, onOpenChange }: { restock: EditableR
 							<Input id={`restock-bill-${restock.id}`} type='file' accept='image/jpeg,image/png,application/pdf' onChange={(e) => onBillChange(e.target.files?.[0])} disabled={saving} className='cursor-pointer' />
 							{bill && (
 								<p className='text-xs text-green-700 flex items-center gap-1'>
-									<FileText className='h-3.5 w-3.5' /> {bill.name} — {(bill.size / 1024 / 1024).toFixed(2)} MB (replaces the current bill when you save)
+									<FileText className='h-3.5 w-3.5' /> {bill.name} ({(bill.size / 1024 / 1024).toFixed(2)} MB) (replaces the current bill when you save)
 								</p>
 							)}
 							{billError && <p className='text-xs text-red-600'>{translateMessage(billError)}</p>}

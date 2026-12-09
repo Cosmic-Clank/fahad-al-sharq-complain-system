@@ -28,8 +28,8 @@ export interface ReturnCardData {
 }
 
 /**
- * One return. `viewer="warehouse"` (admin / inventory manager): a pending return can be confirmed — optionally
- * accepting less than was handed back per item — or rejected. `viewer="technician"`: read-only, a pending return can be cancelled.
+ * One return. `viewer="warehouse"` (admin / inventory manager): a pending return can be confirmed, optionally
+ * accepting less than was handed back per item, or rejected. `viewer="technician"`: read-only, a pending return can be cancelled.
  */
 export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "warehouse" | "technician" }) {
 	const router = useRouter();

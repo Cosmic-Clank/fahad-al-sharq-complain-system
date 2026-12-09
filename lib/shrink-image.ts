@@ -1,4 +1,4 @@
-// Client-side: phone photos of bills are often 5–10MB. Re-encode large images as a
+// Client-side: phone photos of bills are often 5-10MB. Re-encode large images as a
 // smaller JPEG before upload so they fit the server-action limit. PDFs and small
 // images are returned unchanged.
 

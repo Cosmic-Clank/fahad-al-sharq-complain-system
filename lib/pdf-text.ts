@@ -4,7 +4,7 @@ import { formatQty, type UnitRef } from "./inventory-units";
 // (e.g. Arabic) makes drawText throw, so it is replaced with "?".
 
 /** Windows-1252 characters outside Latin-1 that Helvetica can draw (smart quotes, €, …, dashes, bullet). */
-const WIN_ANSI_EXTRAS = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+const WIN_ANSI_EXTRAS = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•\u2013\u2014˜™š›œžŸ";
 
 /** Makes text safe for Helvetica: tabs/newlines become spaces, unsupported characters become "?". */
 export function toWinAnsi(s: string | null | undefined): string {

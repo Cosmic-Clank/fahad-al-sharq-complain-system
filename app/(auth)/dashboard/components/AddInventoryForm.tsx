@@ -24,7 +24,7 @@ import { ItemGroupPicker } from "./GroupSelect";
 type InventoryFormValues = z.input<ReturnType<typeof inventoryItemSchemaFor>>;
 
 function AddInventoryForm({ role = "inventory_manager", groups = [], units }: { role?: string; groups?: GroupOption[]; /** The units that can be picked (built-ins + active custom ones) */ units: UnitInfo[] }) {
-	// Every field is mandatory — rules shared with the server action
+	// Every field is mandatory, rules shared with the server action
 	const inventoryFormSchema = React.useMemo(() => inventoryItemSchemaFor(units), [units]);
 	const [images, setImages] = React.useState<File[]>([]);
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -247,7 +247,7 @@ function AddInventoryForm({ role = "inventory_manager", groups = [], units }: { 
 						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>Minimum stock level</FormLabel>
 							<FormControl>
-								<Input type='number' min='0' step={qtyStep(findUnit(units, form.watch("unit")))} placeholder='Optional — e.g. 5' {...field} value={(field.value as string | number | undefined) ?? ""} disabled={isSubmitting} />
+								<Input type='number' min='0' step={qtyStep(findUnit(units, form.watch("unit")))} placeholder='Optional, e.g. 5' {...field} value={(field.value as string | number | undefined) ?? ""} disabled={isSubmitting} />
 							</FormControl>
 							<p className='text-xs text-gray-500'>You get a notification when the quantity reaches or falls below this. Leave blank for no alert.</p>
 							<FormMessage />

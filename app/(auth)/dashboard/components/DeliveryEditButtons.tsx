@@ -38,7 +38,7 @@ export interface EditableDelivery {
 const money = (n: number) => String(Math.round(n * 100) / 100);
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** "Edit" and "Void" for one received delivery on a purchase order — admins only (the server refuses everyone else). */
+/** "Edit" and "Void" for one received delivery on a purchase order, admins only (the server refuses everyone else). */
 export default function DeliveryEditButtons({ delivery, poNumber }: { delivery: EditableDelivery; poNumber: string }) {
 	const [editing, setEditing] = useState(false);
 	const [voiding, setVoiding] = useState(false);
@@ -251,7 +251,7 @@ function DeliveryEditDialog({ delivery, poNumber, open, onOpenChange }: { delive
 								{delivery.hasBill ? "A bill is on file" : "No bill is on file"}
 								{delivery.billUrl && (
 									<>
-										{" — "}
+										{" - "}
 										<a href={delivery.billUrl} target='_blank' rel='noopener noreferrer' className='inline-flex items-center gap-1 text-primary hover:underline'>
 											View <ExternalLink className='h-3 w-3' />
 										</a>
@@ -262,7 +262,7 @@ function DeliveryEditDialog({ delivery, poNumber, open, onOpenChange }: { delive
 							<Input id={`delivery-bill-${delivery.anchorId}`} type='file' accept='image/jpeg,image/png,application/pdf' onChange={(e) => onBillChange(e.target.files?.[0])} disabled={saving} className='cursor-pointer' />
 							{bill && (
 								<p className='text-xs text-green-700 flex items-center gap-1'>
-									<FileText className='h-3.5 w-3.5' /> {bill.name} — {(bill.size / 1024 / 1024).toFixed(2)} MB
+									<FileText className='h-3.5 w-3.5' /> {bill.name} ({(bill.size / 1024 / 1024).toFixed(2)} MB)
 								</p>
 							)}
 							{billError && <p className='text-xs text-red-600'>{translateMessage(billError)}</p>}

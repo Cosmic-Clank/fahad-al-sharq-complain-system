@@ -25,7 +25,7 @@ export interface ResolvedRange {
 	/** Exact instants (start of first day .. end of last day); null for "all". */
 	start: Date | null;
 	end: Date | null;
-	/** Human text, e.g. "Today (06/12/2026)" or "01/12/2026 – 06/12/2026". */
+	/** Human text, e.g. "Today (06/12/2026)" or "01/12/2026 - 06/12/2026". */
 	label: string;
 }
 
@@ -60,7 +60,7 @@ function span(key: RangeKey, from: string, to: string, label: string): ResolvedR
 
 /**
  * Turns the URL values into a range. Unknown/invalid values mean "all time".
- * "This week" is the whole Monday–Sunday week containing today.
+ * "This week" is the whole Monday-Sunday week containing today.
  */
 export function resolveRange(
 	params: { range?: string | null; from?: string | null; to?: string | null },
@@ -78,13 +78,13 @@ export function resolveRange(
 			const dow = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
 			const monday = addDaysYmd(today, -((dow + 6) % 7));
 			const sunday = addDaysYmd(monday, 6);
-			return span("week", monday, sunday, `This week (${dmy(monday)} – ${dmy(sunday)})`);
+			return span("week", monday, sunday, `This week (${dmy(monday)} - ${dmy(sunday)})`);
 		}
 		case "month": {
 			const first = `${today.slice(0, 8)}01`;
 			// first + 31 days is always in the next month; that month's 1st minus one day = last day of this month
 			const last = addDaysYmd(`${addDaysYmd(first, 31).slice(0, 8)}01`, -1);
-			return span("month", first, last, `This month (${dmy(first)} – ${dmy(last)})`);
+			return span("month", first, last, `This month (${dmy(first)} - ${dmy(last)})`);
 		}
 		case "custom": {
 			const a = isRealYmd(params.from) ? params.from : null;
@@ -93,7 +93,7 @@ export function resolveRange(
 			let from = (a ?? b) as string;
 			let to = (b ?? a) as string; // only one date given = that single day
 			if (from > to) [from, to] = [to, from];
-			return span("custom", from, to, from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`);
+			return span("custom", from, to, from === to ? dmy(from) : `${dmy(from)} - ${dmy(to)}`);
 		}
 	}
 	return { key: "all", from: null, to: null, start: null, end: null, label: "All time" };

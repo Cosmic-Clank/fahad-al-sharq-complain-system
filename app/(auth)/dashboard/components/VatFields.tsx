@@ -76,15 +76,15 @@ export function VatSummary({
 		<div className='rounded-md bg-gray-50 border px-3 py-2 text-sm grid grid-cols-3 gap-2' data-testid='vat-summary'>
 			<div>
 				<span className='block text-xs text-gray-500'>{netLabel}</span>
-				<span className='font-medium' data-testid='vat-net'>{breakdown ? `AED ${aed(breakdown.net)}` : "—"}</span>
+				<span className='font-medium' data-testid='vat-net'>{breakdown ? `AED ${aed(breakdown.net)}` : "-"}</span>
 			</div>
 			<div>
 				<span className='block text-xs text-gray-500'>VAT {breakdown ? `${breakdown.rate}%` : ""}</span>
-				<span className='font-medium' data-testid='vat-vat'>{breakdown ? `AED ${aed(breakdown.vat)}` : "—"}</span>
+				<span className='font-medium' data-testid='vat-vat'>{breakdown ? `AED ${aed(breakdown.vat)}` : "-"}</span>
 			</div>
 			<div>
 				<span className='block text-xs text-gray-500'>{label} (with VAT)</span>
-				<span className='font-semibold' data-testid='vat-total'>{breakdown ? `AED ${aed(breakdown.gross)}` : "—"}</span>
+				<span className='font-semibold' data-testid='vat-total'>{breakdown ? `AED ${aed(breakdown.gross)}` : "-"}</span>
 			</div>
 		</div>
 	);

@@ -384,7 +384,7 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 				<DialogContent className='max-w-xl max-h-[90vh] overflow-y-auto'>
 					<DialogHeader>
 						<DialogTitle>Edit leave request #{editing?.id}</DialogTitle>
-						<DialogDescription>{editing && `${editing.employeeName} — ${LEAVE_STATUS_LABELS[editing.status] ?? editing.status}. Days are counted again from the dates.`}</DialogDescription>
+						<DialogDescription>{editing && `${editing.employeeName} - ${LEAVE_STATUS_LABELS[editing.status] ?? editing.status}. Days are counted again from the dates.`}</DialogDescription>
 					</DialogHeader>
 					{editing && (
 						<div className='space-y-4 py-2'>
@@ -393,7 +393,7 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 								<p className='text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-2 flex items-start gap-2'>
 									<TriangleAlert className='w-4 h-4 shrink-0 mt-0.5' />
 									<span>
-										This request is signed. The signature stays on record, but it was given for the old type and dates — the request will be marked &quot;Edited after signing&quot; and the Leave Form PDF will say so.
+										This request is signed. The signature stays on record, but it was given for the old type and dates, so the request will be marked &quot;Edited after signing&quot; and the Leave Form PDF will say so.
 									</span>
 								</p>
 							)}
@@ -449,7 +449,7 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 					<DialogContent className='max-w-xl max-h-[90vh] overflow-y-auto'>
 						<DialogHeader>
 							<DialogTitle>Record leave for {recordFor.fullName}</DialogTitle>
-							<DialogDescription>For staff who don&apos;t use the app. It is approved immediately{recordFor.signatureRequired ? " — the employee signs on this screen, then you sign." : "."}</DialogDescription>
+							<DialogDescription>For staff who don&apos;t use the app. It is approved immediately{recordFor.signatureRequired ? ", and the employee signs on this screen, then you sign." : "."}</DialogDescription>
 						</DialogHeader>
 						<div className='space-y-4 py-2'>
 							<LeaveDetailsFields value={details} onChange={setDetails} today={today} allowPast disabled={isBusy} />

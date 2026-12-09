@@ -22,7 +22,7 @@ class BatchError extends Error {}
  * One line = a plain request (as before). Two or more lines share an InventoryRequestGroup, and every
  * line is still its own InventoryRequest row (with its own copy of building, flat, technician, reason
  * and notes) so approval, stock movement and the usage report keep working per item. All lines are
- * saved together or not at all. The stock check here is only early feedback — approval re-checks it atomically.
+ * saved together or not at all. The stock check here is only early feedback, approval re-checks it atomically.
  */
 export async function createInventoryRequestBatch(input: RequestBatchInput) {
 	const actor = await requireRole(["EMPLOYEE"]);

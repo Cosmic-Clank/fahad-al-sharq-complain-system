@@ -1,4 +1,4 @@
-// Leave request rules. Pure helpers — node-testable, shared by client and server.
+// Leave request rules. Pure helpers, node-testable, shared by client and server.
 import { yearsOfServiceCompleted } from "./hr-payroll";
 
 export const LEAVE_SIGNATURE_MIN_YEARS = 2;
@@ -31,7 +31,7 @@ export const LEAVE_STATUS_STYLES: Record<string, string> = {
 
 /**
  * Signature is required from 2 completed years of service. If the joining date
- * is unknown we can't tell, so we require it (safer — and nudges HR to fill it in).
+ * is unknown we can't tell, so we require it (safer, and nudges HR to fill it in).
  */
 export function leaveSignatureRequired(joiningDate: Date | null | undefined, now: Date = new Date()): boolean {
 	if (!joiningDate) return true;
@@ -87,7 +87,7 @@ export interface LeaveContent {
 	days: number;
 }
 
-/** "Annual Leave · 2026-12-10 → 2026-12-14 · 5 days" — what a signature on a leave request certified. */
+/** "Annual Leave · 2026-12-10 → 2026-12-14 · 5 days", what a signature on a leave request certified. */
 export function leaveContentSummary(c: LeaveContent): string {
 	return `${LEAVE_TYPE_LABELS[c.type] ?? c.type} · ${c.startDate} → ${c.endDate} · ${c.days} day${c.days === 1 ? "" : "s"}`;
 }

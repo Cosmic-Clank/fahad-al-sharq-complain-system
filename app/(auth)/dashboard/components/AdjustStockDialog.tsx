@@ -113,13 +113,13 @@ export default function AdjustStockDialog({ item, open, onOpenChange }: { item: 
 									</span>
 									<ArrowRight className='h-4 w-4 text-gray-400' />
 									<span>
-										Counted: <strong>{hasCount ? formatQty(countedNumber, unit) : "—"}</strong>
+										Counted: <strong>{hasCount ? formatQty(countedNumber, unit) : "-"}</strong>
 									</span>
 								</div>
 								<div className='mt-1'>
 									Difference:{" "}
 									{difference === null ? (
-										<span className='text-gray-400'>—</span>
+										<span className='text-gray-400'>-</span>
 									) : Math.abs(difference) <= QTY_EPSILON ? (
 										<span className='text-gray-600'>none (same as the system)</span>
 									) : (

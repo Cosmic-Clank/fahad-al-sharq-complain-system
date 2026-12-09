@@ -145,7 +145,7 @@ function ReturnDialog({ poId, poNumber, deliveries, open, onOpenChange }: { poId
 		<Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
 			<DialogContent className='max-w-3xl max-h-[90vh] overflow-y-auto'>
 				<DialogHeader>
-					<DialogTitle>Return goods to the supplier — {poNumber}</DialogTitle>
+					<DialogTitle>Return goods to the supplier: {poNumber}</DialogTitle>
 					<DialogDescription>
 						Choose what is going back. The stock is taken out of the warehouse at once, and the value (from the delivery&apos;s own cost and VAT) is deducted in Restock Costs. A return can&apos;t be edited, only voided by an admin.
 					</DialogDescription>
@@ -205,7 +205,7 @@ function ReturnDialog({ poId, poNumber, deliveries, open, onOpenChange }: { poId
 							{net + vat > 0 && (
 								<span className='text-gray-600'>
 									{" "}
-									— net {aed(net / 100)} + VAT {aed(vat / 100)}
+									(net {aed(net / 100)} + VAT {aed(vat / 100)})
 								</span>
 							)}
 							{plain > 0 && <span className='block text-xs text-gray-600'>AED {aed(plain / 100)} of it is from a delivery recorded before VAT was added (no VAT breakdown).</span>}
@@ -226,7 +226,7 @@ function ReturnDialog({ poId, poNumber, deliveries, open, onOpenChange }: { poId
 							<Input id='return-credit-note' type='file' accept='image/jpeg,image/png,application/pdf' onChange={(e) => onFileChange(e.target.files?.[0])} disabled={saving} className='cursor-pointer' />
 							{file && (
 								<p className='text-xs text-green-700 flex items-center gap-1'>
-									<FileText className='h-3.5 w-3.5' /> {file.name} — {(file.size / 1024 / 1024).toFixed(2)} MB
+									<FileText className='h-3.5 w-3.5' /> {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
 								</p>
 							)}
 							{fileError && <p className='text-xs text-red-600'>{translateMessage(fileError)}</p>}

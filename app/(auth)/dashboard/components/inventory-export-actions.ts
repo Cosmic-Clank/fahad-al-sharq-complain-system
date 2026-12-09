@@ -17,7 +17,7 @@ import type { PdfResult } from "@/app/(auth)/dashboard/admin/hr/hrReportActions"
 
 /**
  * Download one inventory list as PDF or Excel with the filters the page is showing (all matching rows).
- * ADMIN and INVENTORY_MANAGER only — the same people who can open these pages.
+ * ADMIN and INVENTORY_MANAGER only; the same people who can open these pages.
  * `input` is validated here: it comes from the browser.
  */
 export async function exportInventoryList(input: unknown): Promise<PdfResult> {

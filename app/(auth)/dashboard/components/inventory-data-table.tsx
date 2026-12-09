@@ -62,7 +62,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 	// Follow ?q= when the server sends a new one (a link click); our own URL updates never change this prop
 	React.useEffect(() => setQuery(initialQuery), [initialQuery]);
 	const options = React.useMemo(() => groupOptions(groups), [groups]);
-	// Filter: "all", "none" (ungrouped) or a group id — a group includes everything in its subgroups
+	// Filter: "all", "none" (ungrouped) or a group id; a group includes everything in its subgroups
 	const [groupFilter, setGroupFilter] = React.useState<string>(() => (initialGroup === UNGROUPED || (initialGroup && groups.some((g) => String(g.id) === initialGroup)) ? initialGroup : ALL));
 	const [selected, setSelected] = React.useState<InventoryRowData[]>([]);
 	const [clearToggle, setClearToggle] = React.useState(false);
@@ -74,7 +74,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 	const [adjusting, setAdjusting] = React.useState<AdjustableItem | null>(null);
 	const [adjustOpen, setAdjustOpen] = React.useState(false);
 
-	// Follow the link the user clicked (e.g. from the Item Groups page). Only when ?group= itself changes —
+	// Follow the link the user clicked (e.g. from the Item Groups page). Only when ?group= itself changes,
 	// not when the server re-sends the groups after a bulk move, which would throw away the chosen filter.
 	React.useEffect(() => {
 		setGroupFilter(initialGroup === UNGROUPED || (initialGroup && groups.some((g) => String(g.id) === initialGroup)) ? initialGroup : ALL);
@@ -263,7 +263,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 					/>
 				</div>
 				<span className='text-sm text-gray-500'>
-					<span translate='no'>{visibleData.length}</span> item(s){groupFilter !== ALL && " — a group includes its subgroups"}
+					<span translate='no'>{visibleData.length}</span> item(s){groupFilter !== ALL && " (a group includes its subgroups)"}
 				</span>
 				{groupFilter !== ALL && (
 					<Button variant='ghost' size='sm' className='gap-1' onClick={() => changeFilter(ALL)}>

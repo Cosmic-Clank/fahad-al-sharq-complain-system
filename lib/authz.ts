@@ -1,7 +1,7 @@
 // Authorization helpers for server actions and pages.
 //
 // Every exported function in a "use server" file is a public POST endpoint, so
-// each action must check the caller itself — the role layouts only protect
+// each action must check the caller itself; the role layouts only protect
 // page rendering. Always take "who is acting" from these helpers, never from a
 // client-supplied id parameter.
 import { cache } from "react";

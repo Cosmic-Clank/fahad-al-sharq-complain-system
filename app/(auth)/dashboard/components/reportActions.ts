@@ -213,7 +213,7 @@ function complaintPhotoUrls(c: { imagePaths: unknown; responses: { imagePaths: u
  * Grid for the complaint photos: 3, 4 or 5 per row, whichever gives the tallest
  * thumbnails in the space between the "Images" heading and the bottom margin
  * (rows are thumbH + 34 apart). A fixed 3×110pt grid used to overflow when the
- * description was long: row 1 covered the heading and photos 4–5 were dropped.
+ * description was long: row 1 covered the heading and photos 4-5 were dropped.
  */
 function photoGrid(count: number, width: number, space: number, pad: number): { cols: number; thumbW: number; thumbH: number } {
 	let best = { cols: 3, thumbW: (width - pad * 2) / 3, thumbH: 0 };
@@ -245,24 +245,24 @@ function humanizeHoursMinutes(totalMs: number) {
 }
 
 const CONVENIENT_TIME_LABELS: Record<string, string> = {
-	EIGHT_AM_TO_TEN_AM: "8 AM – 10 AM",
-	TEN_AM_TO_TWELVE_PM: "10 AM – 12 PM",
-	TWELVE_PM_TO_TWO_PM: "12 PM – 2 PM",
-	TWO_PM_TO_FOUR_PM: "2 PM – 4 PM",
-	FOUR_PM_TO_SIX_PM: "4 PM – 6 PM",
-	SIX_PM_TO_EIGHT_PM: "6 PM – 8 PM",
-	EIGHT_PM_TO_TEN_PM: "8 PM – 10 PM",
-	TEN_PM_TO_TWELVE_AM: "10 PM – 12 AM",
-	TWELVE_AM_TO_TWO_AM: "12 AM – 2 AM",
-	TWO_AM_TO_FOUR_AM: "2 AM – 4 AM",
-	FOUR_AM_TO_SIX_AM: "4 AM – 6 AM",
-	SIX_AM_TO_EIGHT_AM: "6 AM – 8 AM",
+	EIGHT_AM_TO_TEN_AM: "8 AM - 10 AM",
+	TEN_AM_TO_TWELVE_PM: "10 AM - 12 PM",
+	TWELVE_PM_TO_TWO_PM: "12 PM - 2 PM",
+	TWO_PM_TO_FOUR_PM: "2 PM - 4 PM",
+	FOUR_PM_TO_SIX_PM: "4 PM - 6 PM",
+	SIX_PM_TO_EIGHT_PM: "6 PM - 8 PM",
+	EIGHT_PM_TO_TEN_PM: "8 PM - 10 PM",
+	TEN_PM_TO_TWELVE_AM: "10 PM - 12 AM",
+	TWELVE_AM_TO_TWO_AM: "12 AM - 2 AM",
+	TWO_AM_TO_FOUR_AM: "2 AM - 4 AM",
+	FOUR_AM_TO_SIX_AM: "4 AM - 6 AM",
+	SIX_AM_TO_EIGHT_AM: "6 AM - 8 AM",
 };
 
 function prettyConvenientTime(value: unknown): string {
-	if (!value) return "—";
+	if (!value) return "-";
 	const key = String(value);
-	return CONVENIENT_TIME_LABELS[key] ?? "—";
+	return CONVENIENT_TIME_LABELS[key] ?? "-";
 }
 
 type DateCriterion = "createdAt";
@@ -322,8 +322,8 @@ async function buildWhere(
 }
 
 /**
- * The building choices for the report: every building that has (non-private) complaints — linked ones, plus complaints not
- * linked yet whose text is exactly a building's current name — by CURRENT name, and the remaining unlinked texts (e.g. buildings
+ * The building choices for the report: every building that has (non-private) complaints, linked ones, plus complaints not
+ * linked yet whose text is exactly a building's current name, by CURRENT name, and the remaining unlinked texts (e.g. buildings
  * deleted before buildings were deactivated instead) as their own choices. value = building key.
  */
 async function buildingOptions(): Promise<UniqueOption[]> {
@@ -364,7 +364,7 @@ export async function getUniqueOptions(column: ComplaintColumn, filters?: { buil
 	if (!ALLOWED.has(column)) throw new Error("Invalid column");
 	if (column === "buildingName") return buildingOptions();
 
-	// Only these filters are accepted — client values never become arbitrary Prisma conditions
+	// Only these filters are accepted, client values never become arbitrary Prisma conditions
 	const and: Prisma.ComplaintWhereInput[] = [NOT_PRIVATE];
 	if (typeof filters?.buildingName === "string" && filters.buildingName) {
 		if (!parseBuildingKey(filters.buildingName)) return [];
@@ -570,8 +570,8 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 		const completionWT = endedOn ? c.workTimes.find((wt) => wt.endTime && wt.endTime.getTime() === endedOn.getTime()) : null;
 		const hasWorkerSignatureImage = endedOn && completionWT?.workerSignatureBase64;
 		const hasCustomerSignatureImage = endedOn && completionWT?.customerSignatureBase64;
-		const workerSignatureFallback = endedOn ? completionWT?.workerInitials || "—" : "N/A";
-		const customerSignatureFallback = endedOn ? completionWT?.customerInitials || "—" : "N/A";
+		const workerSignatureFallback = endedOn ? completionWT?.workerInitials || "-" : "N/A";
+		const customerSignatureFallback = endedOn ? completionWT?.customerInitials || "-" : "N/A";
 
 		const totalMs = c.workTimes.reduce((sum, wt) => {
 			const end = wt.endTime ?? now;
@@ -648,7 +648,7 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 		const textField = (label: string, value: string | null, col: 0 | 1) => {
 			const x = M + 12 + (col === 1 ? colW + colGap : 0);
 			text(label, x, y, 9, false, subt);
-			const lines = wrap(value || "—", colW, 10);
+			const lines = wrap(value || "-", colW, 10);
 			let ly = y - 14;
 			for (const ln of lines) {
 				text(ln, x, ly, 10);
@@ -658,7 +658,7 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 
 		textField("Customer Name", c.customerName, 0);
 		y -= FIELD_SPACING;
-		textField("Customer Email", c.customerEmail ?? "—", 0);
+		textField("Customer Email", c.customerEmail ?? "-", 0);
 		y -= FIELD_SPACING;
 		textField("Customer Phone", c.customerPhone, 0);
 		y -= FIELD_SPACING;
@@ -670,16 +670,16 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 		y -= FIELD_SPACING;
 		textField("Building", linkedBuildingName(c), 1);
 		y -= FIELD_SPACING;
-		textField("Apartment", c.apartmentNumber ?? "—", 1);
+		textField("Apartment", c.apartmentNumber ?? "-", 1);
 		y -= FIELD_SPACING;
 
 		// progress (TWO COLUMNS - DYNAMIC HEIGHT)
 		const PROGRESS_ROWS: [string, string][] = [
 			["Status", status],
-			["Work started on", startedOn ? fmtDubai(startedOn) : "—"],
-			["Work started by", startedBy ?? "—"],
-			["Work ended on", endedOn ? fmtDubai(endedOn) : "—"],
-			["Work completed by", endedOn ? completedBy ?? "—" : "—"],
+			["Work started on", startedOn ? fmtDubai(startedOn) : "-"],
+			["Work started by", startedBy ?? "-"],
+			["Work ended on", endedOn ? fmtDubai(endedOn) : "-"],
+			["Work completed by", endedOn ? completedBy ?? "-" : "-"],
 			["Time worked for", timeWorkedFor],
 		];
 
@@ -833,7 +833,7 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 				if (dy < M + 80) break;
 			}
 		} else {
-			text("—", M + 12, descTop - 36, 10, false, subt);
+			text("-", M + 12, descTop - 36, 10, false, subt);
 		}
 
 		// images
@@ -918,7 +918,7 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 			let iy = currentY - 36;
 			for (const usage of invUsages) {
 				const itemLabel = usage.inventory.itemCode ? `${usage.inventory.itemName} (${usage.inventory.itemCode})` : usage.inventory.itemName;
-				const usageLine = `• ${itemLabel}  ×${pdfQty(usage.quantityUsed, usage.inventory)}  — used by ${usage.employee.fullName}`;
+				const usageLine = `• ${itemLabel}  ×${pdfQty(usage.quantityUsed, usage.inventory)}, used by ${usage.employee.fullName}`;
 				text(usageLine, M + 12, iy, 10);
 				iy -= LH;
 				if (usage.notes) {
@@ -947,7 +947,7 @@ export async function generateComplaintsPdfByFilter(column: string, value: unkno
 				const respImages = includePhotos ? normalizeImagePaths(resp.imagePaths) : [];
 
 				// Calculate response panel height
-				const responseLines = wrap(resp.response || "—", W - 2 * M - 24, 10);
+				const responseLines = wrap(resp.response || "-", W - 2 * M - 24, 10);
 				const responseTextHeight = Math.max(60, responseLines.length * LH + 40);
 				const imageRowHeight = respImages.length > 0 ? 130 : 0;
 				const panelHeight = responseTextHeight + imageRowHeight + 20;
@@ -1181,8 +1181,8 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 	const completionWT = endedOn ? complaint.workTimes.find((wt) => wt.endTime && wt.endTime.getTime() === endedOn.getTime()) : null;
 	const hasWorkerSignatureImage = endedOn && completionWT?.workerSignatureBase64;
 	const hasCustomerSignatureImage = endedOn && completionWT?.customerSignatureBase64;
-	const workerSignatureFallback = endedOn ? completionWT?.workerInitials || "—" : "N/A";
-	const customerSignatureFallback = endedOn ? completionWT?.customerInitials || "—" : "N/A";
+	const workerSignatureFallback = endedOn ? completionWT?.workerInitials || "-" : "N/A";
+	const customerSignatureFallback = endedOn ? completionWT?.customerInitials || "-" : "N/A";
 
 	const totalMs = complaint.workTimes.reduce((sum, wt) => {
 		const end = wt.endTime ?? now;
@@ -1298,7 +1298,7 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 	const drawField = (label: string, value: string | null, col: 0 | 1) => {
 		const x = M + 12 + (col === 1 ? colW + colGap : 0);
 		text(label, x, y, 9, false, subt);
-		const lines = wrap(value || "—", colW, 10);
+		const lines = wrap(value || "-", colW, 10);
 		let ly = y - 14;
 		for (const ln of lines) {
 			text(ln, x, ly, 10);
@@ -1308,7 +1308,7 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 
 	drawField("Customer Name", complaint.customerName, 0);
 	y -= FIELD_SPACING;
-	drawField("Customer Email", complaint.customerEmail ?? "—", 0);
+	drawField("Customer Email", complaint.customerEmail ?? "-", 0);
 	y -= FIELD_SPACING;
 	drawField("Customer Phone", complaint.customerPhone, 0);
 	y -= FIELD_SPACING;
@@ -1320,16 +1320,16 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 	y -= FIELD_SPACING;
 	drawField("Building", linkedBuildingName(complaint), 1);
 	y -= FIELD_SPACING;
-	drawField("Apartment", complaint.apartmentNumber ?? "—", 1);
+	drawField("Apartment", complaint.apartmentNumber ?? "-", 1);
 	y -= FIELD_SPACING;
 
 	// progress (TWO COLUMNS - DYNAMIC HEIGHT)
 	const PROGRESS_ROWS: [string, string][] = [
 		["Status", status],
-		["Work started on", startedOn ? fmtDubai(startedOn) : "—"],
-		["Work started by", startedBy ?? "—"],
-		["Work ended on", endedOn ? fmtDubai(endedOn) : "—"],
-		["Work completed by", endedOn ? completedBy ?? "—" : "—"],
+		["Work started on", startedOn ? fmtDubai(startedOn) : "-"],
+		["Work started by", startedBy ?? "-"],
+		["Work ended on", endedOn ? fmtDubai(endedOn) : "-"],
+		["Work completed by", endedOn ? completedBy ?? "-" : "-"],
 		["Time worked for", timeWorkedFor],
 	];
 
@@ -1484,7 +1484,7 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 			if (dy < M + 80) break;
 		}
 	} else {
-		text("—", M + 12, descTop - 36, 10, false, subt);
+		text("-", M + 12, descTop - 36, 10, false, subt);
 	}
 
 	// images
@@ -1568,8 +1568,8 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 					["Total (incl. VAT)", `AED ${money(b.gross)}`],
 				]
 			: [
-					["Labour / work value", "—"],
-					["VAT", "—"],
+					["Labour / work value", "-"],
+					["VAT", "-"],
 					["Total (incl. VAT)", `AED ${money(charge.total)}`],
 				];
 		cols.forEach(([label, value], i) => {
@@ -1589,7 +1589,7 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 		let iy = currentY - 36;
 		for (const usage of complaint.inventoryUsages) {
 			const itemLabel = usage.inventory.itemCode ? `${usage.inventory.itemName} (${usage.inventory.itemCode})` : usage.inventory.itemName;
-			const usageLine = `• ${itemLabel}  ×${pdfQty(usage.quantityUsed, usage.inventory)}  — used by ${usage.employee.fullName}`;
+			const usageLine = `• ${itemLabel}  ×${pdfQty(usage.quantityUsed, usage.inventory)}, used by ${usage.employee.fullName}`;
 			text2(usageLine, M + 12, iy, 10);
 			iy -= LH;
 			if (usage.notes) {
@@ -1618,7 +1618,7 @@ export async function generateComplaintPdfById(complaintId: string): Promise<{ f
 			const respImages = normalizeImagePaths(resp.imagePaths);
 
 			// Calculate response panel height
-			const responseLines = wrap(resp.response || "—", W - 2 * M - 24, 10);
+			const responseLines = wrap(resp.response || "-", W - 2 * M - 24, 10);
 			const responseTextHeight = Math.max(60, responseLines.length * LH + 40);
 			const imageRowHeight = respImages.length > 0 ? 130 : 0;
 			const panelHeight = responseTextHeight + imageRowHeight + 20;

@@ -231,7 +231,7 @@ function deliveryNote(notes: string | null, number: string): string | null {
 	if (!notes) return null;
 	const prefix = `Received on ${number}`;
 	if (!notes.startsWith(prefix)) return notes;
-	const rest = notes.slice(prefix.length).replace(/^\s*—\s*/, "").trim();
+	const rest = notes.slice(prefix.length).replace(/^\s*[\u2014:]\s*/, "").trim();
 	return rest || null;
 }
 
@@ -295,15 +295,15 @@ export async function getPurchaseOrderDetail(id: number): Promise<PoDetail | nul
 				billUrl: t.billPath ? (links.get(t.billPath) ?? null) : null,
 				hasBill: !!t.billPath,
 				notes: deliveryNote(t.notes, number),
-				editedBy: t.editedAt ? `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "—"}` : null,
+				editedBy: t.editedAt ? `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "-"}` : null,
 				voided,
 				voidReason: t.voidReason,
-				voidedBy: t.voidedAt ? `${dubaiStamp(t.voidedAt)} by ${t.voidedByName ?? "—"}` : null,
+				voidedBy: t.voidedAt ? `${dubaiStamp(t.voidedAt)} by ${t.voidedByName ?? "-"}` : null,
 			};
 			deliveries.set(key, d);
 		}
 		d.lines.push({ id: t.id, itemName: t.inventory.itemName, unit: unitRef(t.inventory), quantity: t.quantity, cost: t.cost, originalQuantity: t.originalQuantity });
-		if (t.editedAt && !d.editedBy) d.editedBy = `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "—"}`;
+		if (t.editedAt && !d.editedBy) d.editedBy = `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "-"}`;
 		d.totalCost = round2(d.totalCost + (t.cost ?? 0));
 		const parts = vatParts.get(d.key) ?? [];
 		const sv = storedVat(t.cost, t.vatRate, t.vatAmount);
@@ -711,7 +711,7 @@ export async function closePurchaseOrder(id: number, reason?: string): Promise<R
 			action: "PO_CLOSE",
 			entityType: "PurchaseOrder",
 			entityId: id,
-			details: `${actor.name} closed ${poNumber(id)} with items still undelivered${parsed.data ? ` — ${parsed.data}` : ""}`,
+			details: `${actor.name} closed ${poNumber(id)} with items still undelivered${parsed.data ? `: ${parsed.data}` : ""}`,
 		});
 		revalidatePurchaseOrders();
 		return { success: true, message: PO_MESSAGES.closed };
@@ -740,7 +740,7 @@ export async function cancelPurchaseOrder(id: number, reason?: string): Promise<
 			action: "PO_CANCEL",
 			entityType: "PurchaseOrder",
 			entityId: id,
-			details: `${actor.name} cancelled ${poNumber(id)}${parsed.data ? ` — ${parsed.data}` : ""}`,
+			details: `${actor.name} cancelled ${poNumber(id)}${parsed.data ? `: ${parsed.data}` : ""}`,
 		});
 		revalidatePurchaseOrders();
 		return { success: true, message: PO_MESSAGES.cancelled };
@@ -811,7 +811,7 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 	if (lines.length === 0) return { success: false, message: PO_MESSAGES.nothingReceived };
 	if (new Set(lines.map((l) => l.lineId)).size !== lines.length) return { success: false, message: PO_MESSAGES.duplicateItem };
 	// VAT applies to the whole delivery (one bill): the amounts typed are read as including or excluding VAT, and the
-	// net / VAT / total of every line is worked out here — never taken from the browser. `cost` stored = VAT-inclusive total.
+	// net / VAT / total of every line is worked out here; never taken from the browser. `cost` stored = VAT-inclusive total.
 	const vatRate = vatRateField.safeParse(formData.get("vatRate"));
 	if (!vatRate.success) return { success: false, message: vatRate.error.errors[0].message };
 	const vatMode = vatModeField.safeParse(formData.get("vatMode"));
@@ -837,7 +837,7 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 	let billPath: string | null = uploaded.path;
 
 	const number = poNumber(id);
-	const notes = userNote ? `Received on ${number} — ${userNote}` : `Received on ${number}`;
+	const notes = userNote ? `Received on ${number}: ${userNote}` : `Received on ${number}`;
 
 	try {
 		const now = new Date();
@@ -899,7 +899,7 @@ export async function receivePurchaseOrderDelivery(formData: FormData): Promise<
 			},
 			{ maxWait: 5000, timeout: 15000 }
 		);
-		billPath = null; // saved — keep the file
+		billPath = null; // saved; keep the file
 
 		await logActivity({
 			actorId: actor.id,

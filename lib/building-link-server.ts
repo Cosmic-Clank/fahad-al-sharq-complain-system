@@ -2,7 +2,7 @@
 //
 // "Effective building" of a complaint / inventory request, used by every filter and report:
 //   1. its `buildingId` when linked;
-//   2. otherwise (a row not linked yet) the building whose CURRENT name is exactly the row's text — only when exactly one
+//   2. otherwise (a row not linked yet) the building whose CURRENT name is exactly the row's text; only when exactly one
 //      building has that name. This narrow fallback covers rows the previous app version keeps writing (text only) until
 //      the backfill is re-run, and old rows the backfill could not link yet; it is the same exact-name match the app used
 //      before the link existed, so nothing that matched before stops matching;
@@ -23,7 +23,7 @@ export type BuildingIndex = {
 	idByName: Map<string, number>;
 };
 
-/** Every building (active or not) — a few dozen rows. */
+/** Every building (active or not); a few dozen rows. */
 export async function loadBuildingIndex(): Promise<BuildingIndex> {
 	const rows = await prismaClient.buildings.findMany({ select: { id: true, buildingName: true, emirate: true, isActive: true } });
 	const byId = new Map(rows.map((b) => [b.id, b]));

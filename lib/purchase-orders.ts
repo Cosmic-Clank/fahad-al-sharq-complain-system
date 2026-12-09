@@ -49,7 +49,7 @@ export const PO_FILTER_STATUSES: Record<PoFilter, PurchaseOrderStatus[] | null> 
 	closed: ["CLOSED", "CANCELLED"],
 };
 
-/** "PO-00012" — the number printed on the order and shown everywhere. */
+/** "PO-00012"; the number printed on the order and shown everywhere. */
 export function poNumber(id: number): string {
 	return `PO-${String(id).padStart(5, "0")}`;
 }
@@ -94,7 +94,7 @@ export const PO_MESSAGES = {
 	costTooHigh: "That cost looks too high. Please check the amount.",
 	billRequired: "Please attach the bill for this delivery.",
 	received: "Delivery received and stock updated.",
-	receivedAll: "Delivery received — the order is complete.",
+	receivedAll: "Delivery received. The order is complete.",
 	cannotClose: "Only partly received orders can be closed.",
 	closed: "Order closed.",
 	cannotCancel: "Only orders with nothing delivered can be cancelled.",

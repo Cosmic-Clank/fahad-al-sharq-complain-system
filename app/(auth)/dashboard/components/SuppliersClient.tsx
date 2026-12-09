@@ -72,9 +72,9 @@ export default function SuppliersClient({ suppliers, role }: { suppliers: Suppli
 											{s.contactPerson && <span className='block'>{s.contactPerson}</span>}
 											{s.phone && <span className='block text-gray-600'>{s.phone}</span>}
 											{s.email && <span className='block text-gray-600'>{s.email}</span>}
-											{!s.contactPerson && !s.phone && !s.email && <span className='text-gray-400'>—</span>}
+											{!s.contactPerson && !s.phone && !s.email && <span className='text-gray-400'>-</span>}
 										</TableCell>
-										<TableCell className='text-sm'>{s.trn ?? <span className='text-gray-400'>—</span>}</TableCell>
+										<TableCell className='text-sm'>{s.trn ?? <span className='text-gray-400'>-</span>}</TableCell>
 										<TableCell className='text-right text-sm whitespace-nowrap'>
 											{s.totalOrders > 0 ? (
 												<Link href={`${base}/purchase-orders?supplier=${s.id}`} className='text-primary hover:underline'>

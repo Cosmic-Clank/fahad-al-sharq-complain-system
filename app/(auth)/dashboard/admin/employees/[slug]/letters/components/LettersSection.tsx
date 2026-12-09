@@ -63,7 +63,7 @@ export default function LettersSection({ userId, employeeName, letters, penaltie
 
 	const penaltyById = (id: string) => penalties.find((p) => String(p.id) === id) ?? null;
 
-	/** Choosing a type (or penalty) refills the template — only while the text is still untouched. */
+	/** Choosing a type (or penalty) refills the template; only while the text is still untouched. */
 	const applyTemplate = (nextType: string, nextPenaltyId: string) => {
 		const untouched = !body || Object.keys(JOINT_LETTER_TYPE_LABELS).some((t) => letterTemplate(t, employeeName, penaltyById(penaltyId)).body === body);
 		if (!untouched && !askConfirm("Replace the letter text with the template for this type?")) return;
@@ -304,7 +304,7 @@ export default function LettersSection({ userId, employeeName, letters, penaltie
 								setEmpSigned(false);
 								setAdminSigned(false);
 							}} disabled={isBusy} className='h-4 w-4' />
-							Sign now (the employee is here) — otherwise save and sign later
+							Sign now (the employee is here), otherwise save and sign later
 						</label>
 						{signNow && (
 							<>
@@ -330,7 +330,7 @@ export default function LettersSection({ userId, employeeName, letters, penaltie
 				<DialogContent className='max-w-xl max-h-[90vh] overflow-y-auto'>
 					<DialogHeader>
 						<DialogTitle>Sign joint letter</DialogTitle>
-						<DialogDescription>{signTarget && `${JOINT_LETTER_TYPE_LABELS[signTarget.type]} — "${signTarget.subject}" (${signTarget.letterDate})`}</DialogDescription>
+						<DialogDescription>{signTarget && `${JOINT_LETTER_TYPE_LABELS[signTarget.type]}: "${signTarget.subject}" (${signTarget.letterDate})`}</DialogDescription>
 					</DialogHeader>
 					<div className='space-y-4 py-2'>
 						<SignaturePad ref={laterEmpRef} label={`Employee signature (${employeeName})`} onEmptyChange={(empty) => setLaterEmpSigned(!empty)} disabled={isBusy} />

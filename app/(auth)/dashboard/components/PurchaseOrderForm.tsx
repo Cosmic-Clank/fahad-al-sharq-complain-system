@@ -191,7 +191,7 @@ export default function PurchaseOrderForm({
 							<Plus className='h-4 w-4' />
 						</Button>
 					</div>
-					{suppliers.length === 0 && <p className='text-xs text-gray-500'>No suppliers yet — add one with the + button.</p>}
+					{suppliers.length === 0 && <p className='text-xs text-gray-500'>No suppliers yet. Add one with the + button.</p>}
 				</div>
 				<div className='grid gap-1.5'>
 					<Label htmlFor='po-expected'>Delivery expected by</Label>
@@ -205,7 +205,7 @@ export default function PurchaseOrderForm({
 					<h2 className='font-semibold'>
 						Items <span className='text-red-500'>*</span>
 					</h2>
-					<span className='text-xs text-gray-500'>Prices are optional — leave empty if not agreed yet.</span>
+					<span className='text-xs text-gray-500'>Prices are optional. Leave empty if not agreed yet.</span>
 				</div>
 
 				<div className='hidden sm:grid sm:grid-cols-[1fr_120px_140px_110px_40px] gap-2 text-xs font-medium text-gray-500'>
@@ -252,13 +252,13 @@ export default function PurchaseOrderForm({
 								min='0'
 								step='0.01'
 								inputMode='decimal'
-								placeholder='—'
+								placeholder='-'
 								value={l.unitPrice}
 								onChange={(e) => updateLine(l.key, { unitPrice: e.target.value })}
 								disabled={saving}
 								aria-label='Unit price (AED)'
 							/>
-							<div className='text-right text-sm font-medium pt-2'>{amount !== null ? aed(amount) : <span className='text-gray-400'>—</span>}</div>
+							<div className='text-right text-sm font-medium pt-2'>{amount !== null ? aed(amount) : <span className='text-gray-400'>-</span>}</div>
 							<Button
 								type='button'
 								variant='ghost'

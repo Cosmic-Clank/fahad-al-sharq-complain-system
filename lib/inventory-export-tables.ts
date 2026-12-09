@@ -71,7 +71,7 @@ export async function buildItemsTable(f: { q?: string; group?: string }): Promis
 		]);
 
 	return {
-		title: "Inventory — All Items",
+		title: "Inventory - All Items",
 		fileBase: "inventory-items",
 		filters: [`Search: ${q ?? "none"}`, `Group: ${groupLabel}`],
 		landscape: true,
@@ -100,7 +100,7 @@ export async function buildItemsTable(f: { q?: string; group?: string }): Promis
 export async function buildLowStockTable(): Promise<ExportTable> {
 	const low = await getLowStockRows();
 	return {
-		title: "Inventory — Low Stock",
+		title: "Inventory - Low Stock",
 		fileBase: "inventory-low-stock",
 		filters: ["Items at or below their minimum stock level"],
 		landscape: true,
@@ -120,8 +120,8 @@ export async function buildLowStockTable(): Promise<ExportTable> {
 			r.category,
 			formatQty(r.quantity, r.unit),
 			formatQty(r.minQuantity, r.unit),
-			r.shortfall > 0 ? formatQty(r.shortfall, r.unit) : "—",
-			r.openOrders.length ? r.openOrders.map((o) => `${formatQty(o.remaining, r.unit)} on ${poNumber(o.id)}`).join("; ") : "—",
+			r.shortfall > 0 ? formatQty(r.shortfall, r.unit) : "-",
+			r.openOrders.length ? r.openOrders.map((o) => `${formatQty(o.remaining, r.unit)} on ${poNumber(o.id)}`).join("; ") : "-",
 			r.suggested > 0 ? formatQty(r.suggested, r.unit) : "Covered by open orders",
 		]),
 	};
@@ -147,9 +147,9 @@ export async function buildTransactionsTable(f: { type?: string; request?: numbe
 	const rows = txns.map((t) => {
 		const unit = t.inventory;
 		const notes: string[] = [];
-		if (t.voidedAt) notes.push(`Voided ${dt(t.voidedAt)} by ${t.voidedByName ?? "—"}${t.voidReason ? ` — ${t.voidReason}` : ""}`);
+		if (t.voidedAt) notes.push(`Voided ${dt(t.voidedAt)} by ${t.voidedByName ?? "-"}${t.voidReason ? `: ${t.voidReason}` : ""}`);
 		if (t.editedAt && !t.voidedAt) {
-			notes.push(`Corrected ${dt(t.editedAt)} by ${t.editedByName ?? "—"}${t.originalQuantity !== null ? ` (quantity was ${formatQty(t.originalQuantity, unit)})` : ""}`);
+			notes.push(`Corrected ${dt(t.editedAt)} by ${t.editedByName ?? "-"}${t.originalQuantity !== null ? ` (quantity was ${formatQty(t.originalQuantity, unit)})` : ""}`);
 		}
 		if (t.transactionType === "ADJUST") {
 			if (t.quantityBefore !== null && t.quantityAfter !== null) notes.push(`${formatQty(t.quantityBefore, unit)} -> ${formatQty(t.quantityAfter, unit)}`);
@@ -174,7 +174,7 @@ export async function buildTransactionsTable(f: { type?: string; request?: numbe
 	});
 
 	return {
-		title: "Inventory — All Transactions",
+		title: "Inventory - All Transactions",
 		fileBase: "inventory-transactions",
 		filters: [`Type: ${TYPE_FILTERS.find((t) => t.value === type)?.label ?? "All"}`, ...(requestId ? [`Request: #${requestId}`] : [])],
 		landscape: true,
@@ -223,7 +223,7 @@ export async function buildRequestsTable(f: { status: string; range?: string; fr
 	);
 
 	return {
-		title: "Inventory — Requests",
+		title: "Inventory - Requests",
 		fileBase: "inventory-requests",
 		filters: [`Status: ${f.status === "ALL" ? "All requests" : (STATUS_LABEL[f.status as keyof typeof STATUS_LABEL] ?? f.status)}`, `Period: ${range.label}`, `Requests: ${entries.length}, item lines: ${rows.length}`, ...(list.shown < list.total ? [`${cappedNotice("requests", list.shown, list.total)} Only these were searched for the filters above.`] : [])],
 		landscape: true,
@@ -271,7 +271,7 @@ export async function buildReturnsTable(f: { status: string; range?: string; fro
 	);
 
 	return {
-		title: "Inventory — Returns from Technicians",
+		title: "Inventory - Returns from Technicians",
 		fileBase: "inventory-returns",
 		filters: [`Status: ${f.status === "ALL" ? "All returns" : (RETURN_STATUS_LABEL[f.status as keyof typeof RETURN_STATUS_LABEL] ?? f.status)}`, `Period: ${range.label}`, `Returns: ${returns.length}, item lines: ${rows.length}`, ...(list.rows.length < list.total ? [`${cappedNotice("returns", list.rows.length, list.total)} Only these were searched for the filters above.`] : [])],
 		landscape: true,
@@ -303,7 +303,7 @@ export async function buildPurchaseOrdersTable(f: { status: string; supplier?: n
 	]);
 
 	return {
-		title: "Inventory — Purchase Orders",
+		title: "Inventory - Purchase Orders",
 		fileBase: "purchase-orders",
 		filters: [`Status: ${PO_FILTERS.find((p) => p.value === filter)?.label ?? "All"}`, `Supplier: ${supplier?.name ?? "All suppliers"}`],
 		summary: [
@@ -341,7 +341,7 @@ export async function buildRestockCostsTable(f: { from?: string; to?: string }, 
 	const report = await getRestockCostReport({ from: f.from, to: f.to }, limit, false);
 	const period = f.from || f.to ? `${f.from || "…"} to ${f.to || "…"}` : "All time";
 	return {
-		title: "Inventory — Restock Costs",
+		title: "Inventory - Restock Costs",
 		fileBase: "restock-costs",
 		filters: [`Period: ${period}`],
 		summary: [
@@ -409,12 +409,12 @@ export async function buildPurchaseReturnsTable(f: { from?: string; to?: string 
 			r.reason,
 			r.hasCreditNote ? "Yes" : "No",
 			`${r.recordedByName} (${r.recordedAt})`,
-			r.voided ? `Voided ${r.voidedBy ?? ""}${r.voidReason ? ` — ${r.voidReason}` : ""}` : null,
+			r.voided ? `Voided ${r.voidedBy ?? ""}${r.voidReason ? `: ${r.voidReason}` : ""}` : null,
 		]),
 	);
 
 	return {
-		title: "Inventory — Purchase Returns",
+		title: "Inventory - Purchase Returns",
 		fileBase: "purchase-returns",
 		filters: [`Return date: ${period}`],
 		summary: [

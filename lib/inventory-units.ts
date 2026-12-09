@@ -1,4 +1,4 @@
-// Units of measure for inventory quantities — the single place that knows what a unit is called,
+// Units of measure for inventory quantities; the single place that knows what a unit is called,
 // how it is printed and whether quantities in it may have decimals. Client-safe (no database access;
 // the database side is lib/inventory-units-server.ts).
 //
@@ -133,7 +133,7 @@ export function unitName(ref?: UnitRef, lang: Lang = "en"): string {
 
 /** Label for a unit picker: English name, plus the Arabic name when it differs. */
 export function unitOptionLabel(unit: UnitInfo): string {
-	return unit.nameAr && unit.nameAr !== unit.name ? `${unit.name} — ${unit.nameAr}` : unit.name;
+	return unit.nameAr && unit.nameAr !== unit.name ? `${unit.name} - ${unit.nameAr}` : unit.name;
 }
 
 export function formatQty(quantity: number, ref?: UnitRef, lang: Lang = "en"): string {

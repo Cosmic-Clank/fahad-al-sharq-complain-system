@@ -15,7 +15,7 @@ interface ComplaintEvidenceUploadProps {
 	onVideoChange: (file: File | null) => void;
 	onError: (message: string | null) => void;
 	disabled?: boolean;
-	/** 0–100 while the video is uploading, otherwise null. */
+	/** 0-100 while the video is uploading, otherwise null. */
 	videoProgress?: number | null;
 	/** Private complaints: photos and video may be left out. */
 	optional?: boolean;
@@ -62,7 +62,7 @@ export default function ComplaintEvidenceUpload({ images, onImagesChange, video,
 					<Camera className='w-4 h-4' /> Upload Photos {optional ? <span className='text-gray-400 font-normal'>(optional)</span> : <span className='text-red-500'>*</span>}
 				</Label>
 				<p className='text-xs text-gray-500 mb-2'>
-					{optional ? "Optional" : "Required"} — {optional ? "up to" : `1 to`} {MAX_IMAGES} photos of the problem (JPEG or PNG, max 5MB each).
+					{optional ? "Optional" : "Required"}: {optional ? "up to" : `1 to`} {MAX_IMAGES} photos of the problem (JPEG or PNG, max 5MB each).
 				</p>
 				<Input accept='image/jpeg,image/png' type='file' multiple name='images' onChange={handleImages} disabled={disabled} className='w-full' />
 				{images.length > 0 ? (
@@ -87,14 +87,14 @@ export default function ComplaintEvidenceUpload({ images, onImagesChange, video,
 					<Video className='w-4 h-4' /> Upload Video {optional ? <span className='text-gray-400 font-normal'>(optional)</span> : <span className='text-red-500'>*</span>}
 				</Label>
 				<p className='text-xs text-gray-500 mb-2'>
-					{optional ? "Optional" : "Required"} — 1 video showing the problem (MP4, MOV, WebM or 3GP, max {MAX_VIDEO_BYTES / (1024 * 1024)}MB).
+					{optional ? "Optional" : "Required"}: 1 video showing the problem (MP4, MOV, WebM or 3GP, max {MAX_VIDEO_BYTES / (1024 * 1024)}MB).
 				</p>
 				<Input accept='video/mp4,video/quicktime,video/webm,video/3gpp,.mp4,.mov,.m4v,.webm,.3gp' type='file' name='video' onChange={handleVideo} disabled={disabled} className='w-full' />
 				{video && videoUrl ? (
 					<div className='mt-2 space-y-1'>
 						<video src={videoUrl} controls preload='metadata' className='w-full max-w-sm rounded border bg-black' />
 						<p className='text-xs text-gray-500'>
-							{video.name} — {(video.size / (1024 * 1024)).toFixed(1)} MB
+							{video.name} ({(video.size / (1024 * 1024)).toFixed(1)} MB)
 						</p>
 					</div>
 				) : (

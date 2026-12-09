@@ -23,7 +23,7 @@ export async function requestMyPassport(formData: FormData) {
 		where: { userId, status: { in: ["REQUESTED", "APPROVED", "HANDED_OVER"] } },
 	});
 	if (open) {
-		return { success: false, message: open.status === "HANDED_OVER" ? "You currently have your passport — return it before requesting again." : "You already have a pending request." };
+		return { success: false, message: open.status === "HANDED_OVER" ? "You currently have your passport. Return it before requesting again." : "You already have a pending request." };
 	}
 
 	try {
@@ -41,7 +41,7 @@ export async function requestMyPassport(formData: FormData) {
 		revalidatePath("/dashboard/employee/passport");
 		revalidatePath(`/dashboard/admin/employees/${userId}/handovers`);
 		revalidatePath("/dashboard/admin/hr/alerts");
-		return { success: true, message: "Request submitted — the admin will review it." };
+		return { success: true, message: "Request submitted. The admin will review it." };
 	} catch (error) {
 		console.error("Error requesting passport:", error);
 		return { success: false, message: "Failed to submit request. Please try again." };

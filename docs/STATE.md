@@ -4,7 +4,7 @@ Where the project stands right now. **Read this at the start of a session; updat
 it at the end of any session that changed something** (see "Keeping the docs
 current" in `CLAUDE.md`). Keep it short: replace stale lines, don't append a diary.
 One line per shipped feature; how it works goes in `docs/ARCHITECTURE.md`, test
-narratives in the commit message. This repo is public — no credentials, customer
+narratives in the commit message. This repo is public; no credentials, customer
 data or staff names here.
 
 _Last updated: 2026-12-09_
@@ -26,35 +26,36 @@ _Last updated: 2026-12-09_
 
 ## Recently shipped (newest first)
 
-- 2026-12-09 — **Leave requests: edit and delete** — HR/admin can edit or delete any request (stale-edit and overlap guards, logged); employees can edit their own waiting one; an edited signed request is marked "Edited after signing".
-- 2026-12-08 — **QA/review fixes (round 3)** — leave-salary payments became instalments (+ clearance-PDF section), legacy inventory requests follow building renames, technician year total merges overlaps, Excel/PDF wording fixes.
-- 2026-12-08 — **Job title on the HR profile** — editable by HR/admin, shown in the profile header and on the technician report.
-- 2026-12-08 — **Technician activity report** — daily / weekly / monthly / custom / yearly report per technician (jobs, visits, hours, attendance, materials, penalties, bonuses) with PDF and Excel.
-- 2026-12-08 — **Itemised allowances** — recurring housing / transport / phone / other allowances plus incentive and overtime payments, used by payslips, Salary Summary and clearance form.
-- 2026-12-08 — **Ticket period on airline tickets** — required start/end year (e.g. 2026–2027) on every saved ticket.
-- 2026-12-08 — **Leave salary records in HR** — per-employee, per-year leave salary due / arrears / payments, HR-wide page with PDF + Excel, and a "Leave salary paid" column in the Salary Summary.
-- 2026-12-07 — **Faster multi-complaint PDFs** — photos fetched 8 at a time; new "Include photos" checkbox on Reports.
-- 2026-12-07 — **Buildings by id** — rename a building; complaints and inventory requests link to it by `buildingId` and show its current name; old rows backfilled (plan mode); duplicate names refused.
-- 2026-12-07 — **Private-job amounts as labour + VAT = total** — 5% / 0% VAT on private charges, Private Earnings and its Excel show the breakdown, admin-only amount on the single-complaint PDF.
-- 2026-12-07 — **Stock movements linked to their request** — new approvals carry `requestId`; "Request #N" in item history and Transactions, movement shown on request cards.
-- 2026-12-07 — **Inventory QA/integration fixes** — capped lists with "showing newest N" notices, aggregate-based Restock Costs totals, unit-change locking, features made to work together.
-- 2026-12-07 — **More units + admin-defined units** — Gallon, Carton, Roll, Box built in; admins add custom units on a Units page.
-- 2026-12-07 — **Purchase returns** — send received PO goods back to the supplier (stock, value and Restock Costs follow; admin can void).
-- 2026-12-06 — **Inventory list downloads** — PDF and Excel on every inventory list, filtered as on screen.
-- 2026-12-06 — **Technician returns** — technician returns stock to the warehouse; admin/manager confirm (partial accepted quantity) or reject.
-- 2026-12-06 — **VAT on restock costs** — 5% / 0% VAT, incl./excl. entry, Net / VAT / Total in Restock Costs and Excel.
-- 2026-12-06 — **Admin edits of warehouse records** — edit/void restocks, PO deliveries and POs after the fact.
-- 2026-12-06 — **Request date filter + multi-item requests** — Dubai-day filters on every request list; one request can hold several items (approve whole or per line).
-- 2026-12-06 — **Stock adjustments + full item edit** — counted-quantity adjustment with reason; quantity no longer edited directly.
-- 2026-12-06 — **Item search, item-groups tree, minimum stock levels** — search on All Items, nested groups, low-stock notification and Low Stock page.
-- 2026-12-06 — **Notifications + purchase orders/suppliers** — bell and Notifications page for all roles; suppliers and POs with delivery, cost + bill and PDF.
-- **Earlier (before 2026-12-01)** — private complaint form with optional building/photos/video, Private Earnings page + Excel, restocks require cost + bill (Restock Costs report), buildings deactivated not deleted, private complaint lists, DB-read role checks, Dubai dates, complaint video evidence, Arabic message dictionary, leave requests with signatures, joint letters, salary summary.
+- 2026-12-09: **Whole-row links in tables + no em/en dashes**: a row that leads somewhere opens on a click anywhere in it (Ctrl/Cmd/middle click = new tab; buttons, checkboxes and links inside the row still work on their own), via `LinkRow` / `DataTableRowNav` in `components/ui/link-row.tsx`. All em and en dashes were removed from UI text, PDFs, Excel, docs and comments (empty values show "-"); old stored notes keep their dash and are still parsed.
+- 2026-12-09: **Leave requests: edit and delete**: HR/admin can edit or delete any request (stale-edit and overlap guards, logged); employees can edit their own waiting one; an edited signed request is marked "Edited after signing".
+- 2026-12-08: **QA/review fixes (round 3)**: leave-salary payments became instalments (+ clearance-PDF section), legacy inventory requests follow building renames, technician year total merges overlaps, Excel/PDF wording fixes.
+- 2026-12-08: **Job title on the HR profile**: editable by HR/admin, shown in the profile header and on the technician report.
+- 2026-12-08: **Technician activity report**: daily / weekly / monthly / custom / yearly report per technician (jobs, visits, hours, attendance, materials, penalties, bonuses) with PDF and Excel.
+- 2026-12-08: **Itemised allowances**: recurring housing / transport / phone / other allowances plus incentive and overtime payments, used by payslips, Salary Summary and clearance form.
+- 2026-12-08: **Ticket period on airline tickets**: required start/end year (e.g. 2026-2027) on every saved ticket.
+- 2026-12-08: **Leave salary records in HR**: per-employee, per-year leave salary due / arrears / payments, HR-wide page with PDF + Excel, and a "Leave salary paid" column in the Salary Summary.
+- 2026-12-07: **Faster multi-complaint PDFs**: photos fetched 8 at a time; new "Include photos" checkbox on Reports.
+- 2026-12-07: **Buildings by id**: rename a building; complaints and inventory requests link to it by `buildingId` and show its current name; old rows backfilled (plan mode); duplicate names refused.
+- 2026-12-07: **Private-job amounts as labour + VAT = total**: 5% / 0% VAT on private charges, Private Earnings and its Excel show the breakdown, admin-only amount on the single-complaint PDF.
+- 2026-12-07: **Stock movements linked to their request**: new approvals carry `requestId`; "Request #N" in item history and Transactions, movement shown on request cards.
+- 2026-12-07: **Inventory QA/integration fixes**: capped lists with "showing newest N" notices, aggregate-based Restock Costs totals, unit-change locking, features made to work together.
+- 2026-12-07: **More units + admin-defined units**: Gallon, Carton, Roll, Box built in; admins add custom units on a Units page.
+- 2026-12-07: **Purchase returns**: send received PO goods back to the supplier (stock, value and Restock Costs follow; admin can void).
+- 2026-12-06: **Inventory list downloads**: PDF and Excel on every inventory list, filtered as on screen.
+- 2026-12-06: **Technician returns**: technician returns stock to the warehouse; admin/manager confirm (partial accepted quantity) or reject.
+- 2026-12-06: **VAT on restock costs**: 5% / 0% VAT, incl./excl. entry, Net / VAT / Total in Restock Costs and Excel.
+- 2026-12-06: **Admin edits of warehouse records**: edit/void restocks, PO deliveries and POs after the fact.
+- 2026-12-06: **Request date filter + multi-item requests**: Dubai-day filters on every request list; one request can hold several items (approve whole or per line).
+- 2026-12-06: **Stock adjustments + full item edit**: counted-quantity adjustment with reason; quantity no longer edited directly.
+- 2026-12-06: **Item search, item-groups tree, minimum stock levels**: search on All Items, nested groups, low-stock notification and Low Stock page.
+- 2026-12-06: **Notifications + purchase orders/suppliers**: bell and Notifications page for all roles; suppliers and POs with delivery, cost + bill and PDF.
+- **Earlier (before 2026-12-01)**: private complaint form with optional building/photos/video, Private Earnings page + Excel, restocks require cost + bill (Restock Costs report), buildings deactivated not deleted, private complaint lists, DB-read role checks, Dubai dates, complaint video evidence, Arabic message dictionary, leave requests with signatures, joint letters, salary summary.
 
 ## Known issues / tech debt
 
-- 28 old complaints (13 test or unidentifiable names) stay unlinked to a building and show their own text. Buildings re-created from old names are inactive with the canonical name chosen in the plan (styles are inconsistent, e.g. "HAFEET TOWER 6" vs "HAFEET TOWER -7"): rename them on the Buildings page if wanted — linked records follow.
+- 28 old complaints (13 test or unidentifiable names) stay unlinked to a building and show their own text. Buildings re-created from old names are inactive with the canonical name chosen in the plan (styles are inconsistent, e.g. "HAFEET TOWER 6" vs "HAFEET TOWER -7"): rename them on the Buildings page if wanted, linked records follow.
 - One duplicate-name pair of buildings exists (one inactive); `createBuilding` can no longer add another. There is no unique index (the pair would block it); name checks run under an advisory lock instead, so a direct database write could still duplicate.
-- Lint errors above (`any` casts on the session user — `lib/authz` is the typed replacement).
+- Lint errors above (`any` casts on the session user, `lib/authz` is the typed replacement).
 - `ComplaintsTable` hard-codes `createdAt >= 2026-01-01`; older complaints never appear in dashboards.
 - `reportActions.ts` is one ~143 KB file with embedded assets.
 - `README.md` is still the create-next-app template.
@@ -67,10 +68,10 @@ _Last updated: 2026-12-09_
 ## Open questions / waiting on the client
 
 - Supplier return: how should a *replacement* work? Today the PO stays Received, so a replacement is a new PO or a restock.
-- Old restocks (before VAT) and private amounts (before VAT) show "—": is a 5% estimate wanted?
+- Old restocks (before VAT) and private amounts (before VAT) show "-": is a 5% estimate wanted?
 - Private complaint PDF: should it show the amount at all (it does now, admin-only, page 2), and do staff type it incl. or excl. VAT?
 - Technician report: is the 12-hour cap on a counted visit right, and should technicians be asked to end their visits? (About 1 in 7 recorded visits was never ended or ran days.)
-- Job titles: nobody has filled them in yet (the report shows "—").
+- Job titles: nobody has filled them in yet (the report shows "-").
 - Minimum stock levels: no item has one yet (Low Stock → Set minimums).
 - "ppv" on airline tickets was never explained; tickets use generic value/notes.
 - Once allowances are itemised, should the old lump-sum allowance be locked (today a warning shows if both exist)?

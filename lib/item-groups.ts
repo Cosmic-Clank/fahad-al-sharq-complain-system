@@ -1,7 +1,7 @@
 // Shared (client + server) helpers for the item-group tree used to classify inventory.
 //
-// The database stores a flat list (id, name, parentId, sortOrder); everything else —
-// the tree, "Electrical › Cables" paths, descendant lookups, item counts — is derived here.
+// The database stores a flat list (id, name, parentId, sortOrder); everything else
+// (the tree, "Electrical › Cables" paths, descendant lookups, item counts) is derived here.
 // Every walk guards against cycles, so a corrupted parent link can never hang a page.
 
 export interface ItemGroupFlat {

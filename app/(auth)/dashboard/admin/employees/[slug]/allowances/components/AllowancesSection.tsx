@@ -210,8 +210,8 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 									<TableCell className='font-medium'>General allowance (not itemised)</TableCell>
 									<TableCell className='text-sm text-gray-600'>The single allowance amount recorded before allowances were itemised. Counted in every month.</TableCell>
 									<TableCell className='text-right font-medium'>{aed(general)}</TableCell>
-									<TableCell className='text-gray-500'>—</TableCell>
-									<TableCell className='text-gray-500'>—</TableCell>
+									<TableCell className='text-gray-500'>-</TableCell>
+									<TableCell className='text-gray-500'>-</TableCell>
 									<TableCell className='text-green-700 text-sm'>Yes</TableCell>
 									<TableCell className='text-right'>
 										<Button variant='ghost' size='sm' asChild aria-label='Edit the general allowance in the HR Profile tab'>
@@ -234,13 +234,13 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 								return (
 									<TableRow key={a.id}>
 										<TableCell className='font-medium'>{allowanceName(a)}</TableCell>
-										<TableCell className='text-sm text-gray-600'>{a.details ?? "—"}</TableCell>
+										<TableCell className='text-sm text-gray-600'>{a.details ?? "-"}</TableCell>
 										<TableCell className='text-right font-medium'>{aed(a.amount)}</TableCell>
 										<TableCell className='whitespace-nowrap' translate='no'>
 											{a.effectiveFrom}
 										</TableCell>
 										<TableCell className='whitespace-nowrap' translate='no'>
-											{a.endMonth ?? "—"}
+											{a.endMonth ?? "-"}
 										</TableCell>
 										<TableCell className={applies ? "text-green-700 text-sm" : "text-gray-400 text-sm"}>{applies ? "Yes" : "No"}</TableCell>
 										<TableCell className='text-right whitespace-nowrap'>
@@ -316,7 +316,7 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 								{payments.map((p) => (
 									<TableRow key={p.id}>
 										<TableCell className='font-medium'>{PAY_KIND_LABELS[p.kind]}</TableCell>
-										<TableCell className='text-sm text-gray-600'>{p.note ?? "—"}</TableCell>
+										<TableCell className='text-sm text-gray-600'>{p.note ?? "-"}</TableCell>
 										<TableCell className='text-right font-medium text-green-700'>{aed(p.amount)}</TableCell>
 										<TableCell className='text-right whitespace-nowrap'>
 											<Button variant='ghost' size='sm' onClick={() => openEditPayment(p)} aria-label='Edit payment'>

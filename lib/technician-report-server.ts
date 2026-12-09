@@ -1,4 +1,4 @@
-// Technician activity report — the database side (server only). Read-only: nothing here writes.
+// Technician activity report; the database side (server only). Read-only: nothing here writes.
 // Everything is compiled from data the system already records; see docs/ARCHITECTURE.md → "Technician activity report".
 //
 // Queries are batched per report (a fixed number, never one per job): visits, then in parallel the jobs, responses, materials,
@@ -217,8 +217,8 @@ export function assembleDetailedReport(input: DetailedInputs): DetailedReport {
 		jobs.push({
 			complaintId,
 			visitDays: days,
-			building: linkedBuildingName(c) || "—",
-			apartment: c.apartmentNumber?.trim() || "—",
+			building: linkedBuildingName(c) || "-",
+			apartment: c.apartmentNumber?.trim() || "-",
 			isPrivate: c.isPrivate === true,
 			description: trimText(c.description, DESCRIPTION_MAX_CHARS),
 			visits: vs.length,

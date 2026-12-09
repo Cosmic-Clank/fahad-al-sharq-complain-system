@@ -96,7 +96,7 @@ export default function LeaveDetailsFields({ value, onChange, today, allowPast, 
 						</strong>
 						<br />
 						{formatLeaveDate(value.startDate)} → {formatLeaveDate(value.endDate)}
-						{days > MAX_LEAVE_DAYS && <span className='block font-medium'>Too long — the maximum is {MAX_LEAVE_DAYS} days per request.</span>}
+						{days > MAX_LEAVE_DAYS && <span className='block font-medium'>Too long. The maximum is {MAX_LEAVE_DAYS} days per request.</span>}
 					</span>
 				</div>
 			)}

@@ -18,7 +18,7 @@ export const MAX_RETURN_LINES = 50;
 export const MAX_RETURN_REASON = 500;
 export const EARLIEST_RETURN_DATE = "2020-01-01";
 
-/** "PRT-00012" — the number shown for a purchase return. */
+/** "PRT-00012"; the number shown for a purchase return. */
 export function purchaseReturnNumber(id: number): string {
 	return `PRT-${String(id).padStart(5, "0")}`;
 }

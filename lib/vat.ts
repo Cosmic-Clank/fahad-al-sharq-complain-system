@@ -1,6 +1,6 @@
 // VAT on restock costs (UAE VAT, 5%). Client-safe (no server imports): the forms use it for the live
 // Net / VAT / Total preview, and the server actions use the very same functions to recalculate
-// everything from what was typed — the client's numbers are never stored.
+// everything from what was typed; the client's numbers are never stored.
 //
 // How it is stored (InventoryTransaction): `cost` = the VAT-INCLUSIVE total (what it always was, so every
 // existing total keeps working), `vatRate` = 5 or 0 (percent), `vatAmount` = the VAT in AED.
@@ -89,7 +89,7 @@ export function priceAmount(amount: number, mode: VatMode, rate: number | undefi
 	return { cost: vat.gross, vatRate: vat.rate, vatAmount: vat.vat, vat };
 }
 
-/** "5% = 0.48 AED" / "none" — for the activity log. */
+/** "5% = 0.48 AED" / "none", for the activity log. */
 export function vatText(rate: number | null, amount: number | null): string {
 	return rate === null || amount === null ? "none" : `${rate}% = ${amount} AED`;
 }
@@ -102,7 +102,7 @@ export function storedVat(cost: number | null, vatRate: number | null, vatAmount
 
 /** The same figures the user sees on the form, as text ("5%" / "0%"). */
 export function vatRateLabel(rate: number | null): string {
-	return rate === null ? "—" : `${rate}%`;
+	return rate === null ? "-" : `${rate}%`;
 }
 
 // ───────────────────────── form values ─────────────────────────

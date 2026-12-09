@@ -35,7 +35,7 @@ export interface LetterPenalty {
 export function describePenalty(p: LetterPenalty): string {
 	const label = PENALTY_TYPE_LABELS[p.type] ?? p.type;
 	const amount = p.amount !== null ? ` of AED ${p.amount.toFixed(2)}` : "";
-	return `${label}${amount} (payslip ${p.effectiveMonth})${p.details ? ` — ${p.details}` : ""}`;
+	return `${label}${amount} (payslip ${p.effectiveMonth})${p.details ? `: ${p.details}` : ""}`;
 }
 
 /** Starting subject + body for a new letter; the admin edits them before saving. */

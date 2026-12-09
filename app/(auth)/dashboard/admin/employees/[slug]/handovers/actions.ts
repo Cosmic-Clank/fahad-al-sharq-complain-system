@@ -58,7 +58,7 @@ export async function createHandover(formData: FormData) {
 			details: `${admin.name} started a passport handover for ${employee.fullName}`,
 		});
 		revalidateHandovers(d.userId);
-		return { success: true, message: "Handover created and approved — collect signatures at handover." };
+		return { success: true, message: "Handover created and approved. Collect signatures at handover." };
 	} catch (error) {
 		console.error("Error creating handover:", error);
 		return { success: false, message: "Failed to create handover." };
@@ -96,7 +96,7 @@ export async function setHandoverStatus(handoverId: number, status: "APPROVED" |
 		});
 
 		revalidateHandovers(handover.userId);
-		return { success: true, message: status === "APPROVED" ? "Request approved — collect signatures at handover." : "Request rejected." };
+		return { success: true, message: status === "APPROVED" ? "Request approved. Collect signatures at handover." : "Request rejected." };
 	} catch (error) {
 		console.error("Error updating handover:", error);
 		return { success: false, message: "Failed to update handover." };
@@ -179,7 +179,7 @@ export async function signHandoverStage(formData: FormData) {
 		});
 
 		revalidateHandovers(handover.userId);
-		return { success: true, message: d.stage === "HANDOVER" ? "Passport handed over — both signatures recorded." : "Passport returned — both signatures recorded." };
+		return { success: true, message: d.stage === "HANDOVER" ? "Passport handed over. Both signatures recorded." : "Passport returned. Both signatures recorded." };
 	} catch (error) {
 		console.error("Error signing handover:", error);
 		return { success: false, message: "Failed to record signatures." };

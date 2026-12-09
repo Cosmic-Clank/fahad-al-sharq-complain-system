@@ -171,7 +171,7 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 					<p className='text-gray-600'>Pick the building and flat once, then add every item you need for it. An inventory manager will review and approve your request.</p>
 				</div>
 
-				{/* Building — drives the Usage by Building report */}
+				{/* Building, drives the Usage by Building report */}
 				<FormField
 					control={form.control}
 					name='buildingId'

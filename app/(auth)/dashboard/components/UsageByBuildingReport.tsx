@@ -38,7 +38,7 @@ export default async function UsageByBuildingReport({ filters }: { filters: Usag
 				<p className='text-gray-600 mt-1'>Materials issued to each building, from approved store requests and from items logged on complaint jobs. Technician stock that isn&apos;t tied to a building is grouped under &quot;Stock&quot;.</p>
 			</div>
 
-			{/* Filters (plain GET form — no client JS needed) */}
+			{/* Filters (plain GET form; no client JS needed) */}
 			<Card className='p-4'>
 				<form method='get' className='flex flex-wrap items-end gap-3'>
 					<div className='space-y-1'>
@@ -109,11 +109,11 @@ export default async function UsageByBuildingReport({ filters }: { filters: Usag
 										{items.map((row, i) => (
 											<TableRow key={i}>
 												<TableCell className='font-medium'>{row.itemName}</TableCell>
-												<TableCell className='text-sm text-gray-500'>{row.itemCode ?? "—"}</TableCell>
-												<TableCell className='text-sm text-gray-500'>{row.category ?? "—"}</TableCell>
+												<TableCell className='text-sm text-gray-500'>{row.itemCode ?? "-"}</TableCell>
+												<TableCell className='text-sm text-gray-500'>{row.category ?? "-"}</TableCell>
 												<TableCell className='text-right font-medium'>{formatQty(row.totalQuantity, row.unit)}</TableCell>
 												<TableCell className='text-right'>{row.timesUsed}</TableCell>
-												<TableCell className='text-right'>{row.estimatedCost !== null ? row.estimatedCost.toFixed(2) : "—"}</TableCell>
+												<TableCell className='text-right'>{row.estimatedCost !== null ? row.estimatedCost.toFixed(2) : "-"}</TableCell>
 											</TableRow>
 										))}
 									</TableBody>

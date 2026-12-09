@@ -84,7 +84,7 @@ async function main() {
     execSync(`cd ${DOWNLOAD_DIR} && zip -r ../storage-backup.zip .`);
     console.log("Created storage-backup.zip");
   } catch {
-    console.log("zip failed — manually zip the storage-backup/ folder");
+    console.log("zip failed. Manually zip the storage-backup/ folder");
   }
 }
 

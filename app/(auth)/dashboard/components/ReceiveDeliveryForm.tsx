@@ -143,7 +143,7 @@ export default function ReceiveDeliveryForm({ poId, lines }: { poId: number; lin
 			<div className='px-4 py-3 bg-green-50 border-b flex items-center gap-2'>
 				<PackageCheck className='h-5 w-5 text-green-700' />
 				<span className='font-semibold'>Receive a delivery</span>
-				<span className='text-xs text-gray-600'>— adds the stock and records the cost and bill (shown in Restock Costs).</span>
+				<span className='text-xs text-gray-600'>Adds the stock and records the cost and bill (shown in Restock Costs).</span>
 			</div>
 			<div className='p-4 space-y-3'>
 				<div className='hidden sm:grid sm:grid-cols-[1fr_110px_150px_150px] gap-2 text-xs font-medium text-gray-500'>
@@ -159,7 +159,7 @@ export default function ReceiveDeliveryForm({ poId, lines }: { poId: number; lin
 							<div>
 								<span className='font-medium'>{l.itemName}</span>
 								{l.itemCode && <span className='text-xs text-gray-500'> ({l.itemCode})</span>}
-								{!l.itemExists && <span className='block text-xs text-red-600'>Item deleted from inventory — can&apos;t be received.</span>}
+								{!l.itemExists && <span className='block text-xs text-red-600'>Item deleted from inventory. It can&apos;t be received.</span>}
 							</div>
 							<div className='text-right text-sm'>{formatQty(l.remaining, l.unit)}</div>
 							<div className='relative'>
@@ -212,7 +212,7 @@ export default function ReceiveDeliveryForm({ poId, lines }: { poId: number; lin
 						/>
 						{bill && (
 							<p className='text-xs text-green-700 flex items-center gap-1'>
-								<FileText className='h-3.5 w-3.5' /> {bill.name} — {(bill.size / 1024 / 1024).toFixed(2)} MB
+								<FileText className='h-3.5 w-3.5' /> {bill.name} ({(bill.size / 1024 / 1024).toFixed(2)} MB)
 							</p>
 						)}
 					</div>

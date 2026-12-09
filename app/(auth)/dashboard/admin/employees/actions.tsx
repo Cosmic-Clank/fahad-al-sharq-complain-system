@@ -13,7 +13,7 @@ export async function deleteEmployees(employeeIds: string[]): Promise<{ success:
 			return { success: false, message: "No employee IDs provided for deletion." };
 		}
 
-		// Only staff accounts can be deleted here — resolve them first so nothing else (e.g. an
+		// Only staff accounts can be deleted here; resolve them first so nothing else (e.g. an
 		// admin's complaint responses) is touched when a non-staff id is passed in
 		const requested = employeeIds.map((item) => Number(item)).filter((id) => Number.isInteger(id));
 		const staff = await prismaClient.user.findMany({ where: { id: { in: requested }, role: { in: HR_STAFF_ROLES } }, select: { id: true } });

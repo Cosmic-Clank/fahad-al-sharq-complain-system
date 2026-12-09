@@ -74,7 +74,7 @@ export async function requestLeave(formData: FormData) {
 			details: `${user.fullName} requested ${days} day(s) of ${LEAVE_TYPE_LABELS[d.type]} (${d.startDate} to ${d.endDate})${signature ? ", signed" : ""}`,
 		});
 		revalidateLeave(userId);
-		return { success: true, message: "Leave request sent — the admin will review it." };
+		return { success: true, message: "Leave request sent. The admin will review it." };
 	} catch (error) {
 		console.error("Error requesting leave:", error);
 		return { success: false, message: "Failed to send the leave request. Please try again." };

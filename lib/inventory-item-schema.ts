@@ -1,5 +1,5 @@
 // Field rules for creating / editing an inventory item. Every field is
-// mandatory (client request) except the minimum stock level — shared by AddInventoryForm and the server
+// mandatory (client request) except the minimum stock level, shared by AddInventoryForm and the server
 // actions so the browser and the server can never disagree.
 import { z } from "zod";
 import { findUnit, isValidQtyForUnit, UNIT_KEY_PATTERN, type UnitInfo } from "./inventory-units";
@@ -40,7 +40,7 @@ export const inventoryItemFields = {
 	),
 	// The unit's key: a built-in ("PIECES", "BOX", …) or "CUSTOM:<id>". The server checks a custom unit exists and is active.
 	unit: z.string({ required_error: "Unit is required" }).regex(UNIT_KEY_PATTERN, { message: "Unit is required" }),
-	// "" from an empty input must not coerce to 0 — treat it as missing
+	// "" from an empty input must not coerce to 0; treat it as missing
 	unitPrice: z.preprocess(
 		(v) => (v === "" || v === null || v === undefined ? undefined : v),
 		z.coerce.number({ required_error: INVENTORY_ITEM_MESSAGES.unitPriceRequired, invalid_type_error: INVENTORY_ITEM_MESSAGES.unitPriceRequired }).finite().positive({ message: INVENTORY_ITEM_MESSAGES.unitPricePositive })

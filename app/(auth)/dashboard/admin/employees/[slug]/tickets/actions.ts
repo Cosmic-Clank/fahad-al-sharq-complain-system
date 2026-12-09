@@ -13,7 +13,7 @@ const ticketSchema = z.object({
 	id: z.coerce.number().int().positive().optional().or(z.literal("")),
 	userId: z.coerce.number().int().positive(),
 	year: z.coerce.number().int().min(2000).max(2100),
-	// Entitlement period (2026–2027): required on every new or edited ticket; checked by validateTicketPeriod after parsing.
+	// Entitlement period (2026-2027): required on every new or edited ticket; checked by validateTicketPeriod after parsing.
 	periodStartYear: z.string().trim(),
 	periodEndYear: z.string().trim(),
 	destination: z.string().min(1, "Destination is required").max(200),
@@ -24,7 +24,7 @@ const ticketSchema = z.object({
 
 type TicketFields = { year: number; destination: string; value: number | null; notes: string | null; periodStartYear: number | null; periodEndYear: number | null };
 
-/** " — changed: period — → 2026–2027, destination A → B": old → new for every field that changed. */
+/** " (changed: period - → 2026-2027, destination A → B)": old → new for every field that changed. */
 function describeTicketChange(before: TicketFields, after: TicketFields): string {
 	const parts: string[] = [];
 	const beforePeriod = formatTicketPeriod(before.periodStartYear, before.periodEndYear);
@@ -32,9 +32,9 @@ function describeTicketChange(before: TicketFields, after: TicketFields): string
 	if (beforePeriod !== afterPeriod) parts.push(`period ${beforePeriod} → ${afterPeriod}`);
 	if (before.year !== after.year) parts.push(`year ${before.year} → ${after.year}`);
 	if (before.destination !== after.destination) parts.push(`destination ${before.destination} → ${after.destination}`);
-	if (before.value !== after.value) parts.push(`value ${before.value ?? "—"} → ${after.value ?? "—"}`);
+	if (before.value !== after.value) parts.push(`value ${before.value ?? "-"} → ${after.value ?? "-"}`);
 	if ((before.notes ?? "") !== (after.notes ?? "")) parts.push("notes changed");
-	return parts.length ? ` — changed: ${parts.join(", ")}` : "";
+	return parts.length ? ` (changed: ${parts.join(", ")})` : "";
 }
 
 export async function saveAirlineTicket(formData: FormData) {

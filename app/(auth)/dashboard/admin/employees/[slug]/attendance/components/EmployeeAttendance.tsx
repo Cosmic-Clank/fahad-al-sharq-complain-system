@@ -119,20 +119,20 @@ export default function EmployeeAttendance({
 													{t.onLeave} · {t.leaveType[leaveDays[date]] ?? leaveDays[date]}
 												</span>
 											) : (
-												<span className='text-gray-300 text-xs'>—</span>
+												<span className='text-gray-300 text-xs'>-</span>
 											)}
 										</TableCell>
-										<TableCell className='text-sm'>{record?.arriveTime ?? "—"}</TableCell>
-										<TableCell className='text-sm'>{record?.lunchOutTime ?? "—"}</TableCell>
-										<TableCell className='text-sm'>{record?.lunchInTime ?? "—"}</TableCell>
-										<TableCell className='text-sm'>{record?.leaveTime ?? "—"}</TableCell>
+										<TableCell className='text-sm'>{record?.arriveTime ?? "-"}</TableCell>
+										<TableCell className='text-sm'>{record?.lunchOutTime ?? "-"}</TableCell>
+										<TableCell className='text-sm'>{record?.lunchInTime ?? "-"}</TableCell>
+										<TableCell className='text-sm'>{record?.leaveTime ?? "-"}</TableCell>
 										<TableCell className='text-sm'>
 											{record?.earlyLeaveReason ? (
 												<span translate='no' className='notranslate inline-flex px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800' title={record.earlyLeaveNote ?? undefined}>
 													{t.reason[record.earlyLeaveReason] ?? record.earlyLeaveReason}
 												</span>
 											) : (
-												"—"
+												"-"
 											)}
 										</TableCell>
 										<TableCell>

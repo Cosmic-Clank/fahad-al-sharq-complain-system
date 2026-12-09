@@ -53,11 +53,11 @@ model User {
 }
 
 /// One notification for one user (an event is copied to every user who may see it,
-/// chosen by role or by id when it is sent — see lib/notifications.ts).
+/// chosen by role or by id when it is sent; see lib/notifications.ts).
 model Notification {
   id        Int       @id @default(autoincrement())
   userId    Int
-  /// What happened, e.g. "LOW_STOCK" — picks the icon and groups the list
+  /// What happened, e.g. "LOW_STOCK", picks the icon and groups the list
   type      String
   title     String
   message   String?
@@ -329,7 +329,7 @@ model InventoryTransaction {
   /// PURCHASE_RETURN only: the supplier return this ledger row belongs to (`quantity` = quantity sent back, `cost`/`vat*` = the value credited, all positive)
   purchaseReturnId  Int?
   /// REQUEST only, approvals made after this column existed: the inventory request (one item line) that moved this stock.
-  /// Null on every older row — they were never matched to requests.
+  /// Null on every older row; they were never matched to requests.
   requestId         Int?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
@@ -712,8 +712,8 @@ model AirlineTicket {
   destination String
   value       Float?
   notes       String?
-  // Entitlement / payment period shown "2026–2027" (lib/hr-ticket-period.ts). Both null on tickets recorded before
-  // this existed (shown "—" until edited); required together on every new or edited ticket. A DB CHECK mirrors the rules.
+  // Entitlement / payment period shown "2026-2027" (lib/hr-ticket-period.ts). Both null on tickets recorded before
+  // this existed (shown "-" until edited); required together on every new or edited ticket. A DB CHECK mirrors the rules.
   periodStartYear Int?
   periodEndYear   Int?
   createdAt   DateTime @default(now())
@@ -733,7 +733,7 @@ model Penalty {
   note           String?
   decidedBy      String
   date           DateTime    @default(now())
-  effectiveMonth String // "YYYY-MM" — which payslip it affects
+  effectiveMonth String // "YYYY-MM", which payslip it affects
   isAutomatic    Boolean     @default(false)
   autoKey        String?     @unique // idempotency key for automatic deductions
   letterFileUrl  String? // uploaded joint-letter scan

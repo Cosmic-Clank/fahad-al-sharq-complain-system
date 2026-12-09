@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
 	experimental: {
 		serverActions: {
 			bodySizeLimit: "5mb",
-			// hosts, not URLs — Next compares against the Origin header's host
+			// hosts, not URLs. Next compares against the Origin header's host
 			allowedOrigins: ["fahadalsharq.com", "www.fahadalsharq.com", "localhost:3000"],
 		},
 	},

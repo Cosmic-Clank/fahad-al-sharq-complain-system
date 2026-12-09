@@ -129,7 +129,7 @@ export default function DocumentsSection({ userId, documents }: { userId: number
 
 								<div className='text-sm text-gray-600 space-y-1'>
 									<p>
-										<span className='font-medium'>Expiry:</span> {doc.expiryDate ?? "—"}
+										<span className='font-medium'>Expiry:</span> {doc.expiryDate ?? "-"}
 									</p>
 									{doc.notes && <p className='text-xs text-gray-500'>{doc.notes}</p>}
 								</div>
@@ -174,7 +174,7 @@ export default function DocumentsSection({ userId, documents }: { userId: number
 				<DialogContent className='max-w-lg'>
 					<DialogHeader>
 						<DialogTitle>{editingId ? "Edit Document" : "Add Document"}</DialogTitle>
-						<DialogDescription>Expiry dates are typed manually — they are not read from the uploaded file.</DialogDescription>
+						<DialogDescription>Expiry dates are typed manually. They are not read from the uploaded file.</DialogDescription>
 					</DialogHeader>
 
 					<div className='space-y-3 py-2'>

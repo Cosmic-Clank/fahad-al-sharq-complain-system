@@ -148,7 +148,7 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 										<TableRow key={b.id} className={b.isActive ? undefined : "text-muted-foreground"}>
 											<TableCell className='text-center align-middle'>{idx + 1}</TableCell>
 											<TableCell className='font-medium'>{b.buildingName}</TableCell>
-											<TableCell>{b.emirate || "—"}</TableCell>
+											<TableCell>{b.emirate || "-"}</TableCell>
 											<TableCell>
 												{b.isActive ? (
 													<Badge className='bg-green-100 text-green-800 hover:bg-green-100'>Active</Badge>

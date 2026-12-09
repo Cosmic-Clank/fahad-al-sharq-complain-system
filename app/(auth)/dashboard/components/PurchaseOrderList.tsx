@@ -142,7 +142,7 @@ export default async function PurchaseOrderList({ filter, supplierId, role }: { 
 											{r.status === "PARTIALLY_RECEIVED" || r.status === "CLOSED" ? `${r.itemsReceived} of ${r.itemCount} items fully delivered` : r.itemCount}
 										</TableCell>
 										<TableCell className='text-right font-medium whitespace-nowrap'>
-											{r.total !== null ? aed(r.total) : <span className='text-gray-400'>—</span>}
+											{r.total !== null ? aed(r.total) : <span className='text-gray-400'>-</span>}
 											{r.total !== null && r.hasUnpricedLines && <span className='block text-xs font-normal text-gray-500'>some items unpriced</span>}
 										</TableCell>
 										<TableCell className='text-sm whitespace-nowrap'>
@@ -152,7 +152,7 @@ export default async function PurchaseOrderList({ filter, supplierId, role }: { 
 													{r.overdue && " · overdue"}
 												</span>
 											) : (
-												<span className='text-gray-400'>—</span>
+												<span className='text-gray-400'>-</span>
 											)}
 										</TableCell>
 										<TableCell className='text-sm text-gray-600 whitespace-nowrap'>{r.createdAt.slice(0, 10)}</TableCell>

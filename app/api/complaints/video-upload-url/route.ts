@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
 		return NextResponse.json({ message: "This building is no longer available. Please reload the page and choose again." }, { status: 400 });
 	}
 
-	// Same 24h building+apartment duplicate rule as /api/complaints — checked up front so nobody uploads a
+	// Same 24h building+apartment duplicate rule as /api/complaints, checked up front so nobody uploads a
 	// large video for nothing (without a building, /api/complaints checks the phone number instead)
 	const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 	const existing = building

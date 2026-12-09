@@ -148,7 +148,7 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="form-message"
       id={formMessageId}
-      // Validation text is translated above — keep Google Translate off it
+      // Validation text is translated above; keep Google Translate off it
       className={cn("text-destructive text-sm", error && "notranslate", className)}
       {...props}
     >

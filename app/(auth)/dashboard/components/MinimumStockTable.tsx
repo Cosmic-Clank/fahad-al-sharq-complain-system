@@ -143,7 +143,7 @@ export default function MinimumStockTable({ rows }: { rows: MinimumRow[] }) {
 														min='0'
 														step={qtyStep(r.unit)}
 														inputMode='decimal'
-														placeholder='—'
+														placeholder='-'
 														value={text}
 														onChange={(e) => setDrafts((m) => new Map(m).set(r.id, e.target.value))}
 														disabled={busy}

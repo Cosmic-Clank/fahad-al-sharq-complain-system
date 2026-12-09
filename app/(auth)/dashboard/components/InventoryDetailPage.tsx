@@ -80,7 +80,7 @@ async function InventoryDetailPage({ id, role = "inventory_manager" }: Inventory
 			voidReason: txn.voidReason || "",
 			originalQuantity: txn.originalQuantity,
 			requestLink: toTxnRequestLink(txn.request, STOCK_LABEL),
-			editedNote: txn.editedAt ? `corrected ${formatDubaiDateTime(txn.editedAt)} by ${txn.editedByName ?? "—"}` : "",
+			editedNote: txn.editedAt ? `corrected ${formatDubaiDateTime(txn.editedAt)} by ${txn.editedByName ?? "-"}` : "",
 		})),
 	};
 

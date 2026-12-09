@@ -96,7 +96,7 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 			setBill(null);
 			return;
 		}
-		// Phone photos are often too big — shrink before checking the size
+		// Phone photos are often too big, shrink before checking the size
 		const prepared = await shrinkImageIfLarge(file);
 		if (!BILL_TYPES[prepared.type] || prepared.size > MAX_BILL_BYTES) {
 			setBill(null);
@@ -349,7 +349,7 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 					<p className='text-xs text-gray-500'>Photo or PDF of the supplier&apos;s bill (large photos are shrunk automatically).</p>
 					{bill && (
 						<p className='text-xs text-green-700 flex items-center gap-1'>
-							<FileText className='h-3.5 w-3.5' /> {bill.name} — {(bill.size / 1024 / 1024).toFixed(2)} MB
+							<FileText className='h-3.5 w-3.5' /> {bill.name} ({(bill.size / 1024 / 1024).toFixed(2)} MB)
 						</p>
 					)}
 					{billError && <p className='text-sm text-red-500'>{billError}</p>}

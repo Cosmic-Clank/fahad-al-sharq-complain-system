@@ -117,16 +117,16 @@ export interface AllowanceChangeShape {
 	endMonth: string | null;
 }
 
-/** " — changed: amount 500 → 600, until — → 2027-03" (old → new for every field that changed); "" when nothing changed. */
+/** " (changed: amount 500 → 600, until - → 2027-03)" (old → new for every field that changed); "" when nothing changed. */
 export function describeAllowanceChange(before: AllowanceChangeShape, after: AllowanceChangeShape): string {
 	const parts: string[] = [];
 	if (before.type !== after.type) parts.push(`type ${ALLOWANCE_TYPE_LABELS[before.type]} → ${ALLOWANCE_TYPE_LABELS[after.type]}`);
-	if ((before.customName ?? "") !== (after.customName ?? "")) parts.push(`name ${before.customName ?? "—"} → ${after.customName ?? "—"}`);
+	if ((before.customName ?? "") !== (after.customName ?? "")) parts.push(`name ${before.customName ?? "-"} → ${after.customName ?? "-"}`);
 	if (toFils(before.amount) !== toFils(after.amount)) parts.push(`amount ${fromFils(toFils(before.amount)).toFixed(2)} → ${fromFils(toFils(after.amount)).toFixed(2)}`);
-	if ((before.details ?? "") !== (after.details ?? "")) parts.push(`details ${before.details ?? "—"} → ${after.details ?? "—"}`);
+	if ((before.details ?? "") !== (after.details ?? "")) parts.push(`details ${before.details ?? "-"} → ${after.details ?? "-"}`);
 	if (before.effectiveFrom !== after.effectiveFrom) parts.push(`from ${before.effectiveFrom} → ${after.effectiveFrom}`);
-	if ((before.endMonth ?? "") !== (after.endMonth ?? "")) parts.push(`until ${before.endMonth ?? "—"} → ${after.endMonth ?? "—"}`);
-	return parts.length ? ` — changed: ${parts.join(", ")}` : "";
+	if ((before.endMonth ?? "") !== (after.endMonth ?? "")) parts.push(`until ${before.endMonth ?? "-"} → ${after.endMonth ?? "-"}`);
+	return parts.length ? ` (changed: ${parts.join(", ")})` : "";
 }
 
 export interface PayChangeShape {
@@ -142,6 +142,6 @@ export function describePayChange(before: PayChangeShape, after: PayChangeShape)
 	if (before.kind !== after.kind) parts.push(`type ${PAY_KIND_LABELS[before.kind]} → ${PAY_KIND_LABELS[after.kind]}`);
 	if (toFils(before.amount) !== toFils(after.amount)) parts.push(`amount ${fromFils(toFils(before.amount)).toFixed(2)} → ${fromFils(toFils(after.amount)).toFixed(2)}`);
 	if (before.month !== after.month) parts.push(`month ${before.month} → ${after.month}`);
-	if ((before.note ?? "") !== (after.note ?? "")) parts.push(`details ${before.note ?? "—"} → ${after.note ?? "—"}`);
-	return parts.length ? ` — changed: ${parts.join(", ")}` : "";
+	if ((before.note ?? "") !== (after.note ?? "")) parts.push(`details ${before.note ?? "-"} → ${after.note ?? "-"}`);
+	return parts.length ? ` (changed: ${parts.join(", ")})` : "";
 }

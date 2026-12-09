@@ -288,13 +288,13 @@ export default function LeaveSalarySection({
 												<div className='text-xs text-gray-500'>{r.arrearsDays} days</div>
 											</>
 										) : (
-											"—"
+											"-"
 										)}
 									</TableCell>
 									<TableCell className='text-right font-medium'>{aed(r.due)}</TableCell>
 									<TableCell className='text-right text-green-700'>{aed(r.paidAmount)}</TableCell>
 									<TableCell className={`text-right font-medium ${r.outstanding > 0 ? "text-amber-700" : ""}`}>{aed(r.outstanding)}</TableCell>
-									<TableCell className='whitespace-nowrap'>{r.paymentDate ? formatLeaveDate(r.paymentDate) : "—"}</TableCell>
+									<TableCell className='whitespace-nowrap'>{r.paymentDate ? formatLeaveDate(r.paymentDate) : "-"}</TableCell>
 									<TableCell>
 										<span className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${LEAVE_SALARY_STATUS_STYLES[r.status]}`}>{LEAVE_SALARY_STATUS_LABELS[r.status]}</span>
 										{r.notes && <div className='text-xs text-gray-500 mt-1 max-w-48 truncate' title={r.notes}>{r.notes}</div>}
@@ -323,7 +323,7 @@ export default function LeaveSalarySection({
 													<AlertDialogHeader>
 														<AlertDialogTitle>Delete leave salary record?</AlertDialogTitle>
 														<AlertDialogDescription>
-															{r.entitlementYear} — AED {aed(r.due)} due, nothing paid. This cannot be undone.
+															{r.entitlementYear}: AED {aed(r.due)} due, nothing paid. This cannot be undone.
 														</AlertDialogDescription>
 													</AlertDialogHeader>
 													<AlertDialogFooter>
@@ -377,8 +377,8 @@ export default function LeaveSalarySection({
 										<TableCell className='whitespace-nowrap'>{formatLeaveDate(p.paidOn)}</TableCell>
 										<TableCell>{p.year}</TableCell>
 										<TableCell className='text-right font-medium text-green-700'>{aed(p.amount)}</TableCell>
-										<TableCell className='max-w-56 truncate' title={p.note ?? ""}>{p.note ?? "—"}</TableCell>
-										<TableCell className='text-xs text-gray-500'>{p.createdByName ?? "—"}</TableCell>
+										<TableCell className='max-w-56 truncate' title={p.note ?? ""}>{p.note ?? "-"}</TableCell>
+										<TableCell className='text-xs text-gray-500'>{p.createdByName ?? "-"}</TableCell>
 										<TableCell className='text-right'>
 											<AlertDialog>
 												<AlertDialogTrigger asChild>
@@ -482,7 +482,7 @@ export default function LeaveSalarySection({
 									/>
 								</div>
 							</div>
-							<p className='text-xs text-gray-500'>Leave salary still owed from previous years. Enter it here, or add a separate record for that year instead — not both.</p>
+							<p className='text-xs text-gray-500'>Leave salary still owed from previous years. Enter it here, or add a separate record for that year instead, not both.</p>
 						</div>
 
 						<div className='flex items-center justify-between rounded-md bg-blue-50 border border-blue-200 px-3 py-2 text-sm'>

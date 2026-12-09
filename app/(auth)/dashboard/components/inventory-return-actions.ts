@@ -196,7 +196,7 @@ async function assertQuantitiesFitUnits(tx: Prisma.TransactionClient, lines: { i
 
 /**
  * The technician hands items from their own stock back to the warehouse: creates a PENDING return, nothing moves
- * until the warehouse confirms. The check against their stock here is early feedback — confirming re-checks atomically.
+ * until the warehouse confirms. The check against their stock here is early feedback, confirming re-checks atomically.
  */
 export async function createInventoryReturn(input: CreateReturnInput): Promise<ReturnResult> {
 	const actor = await requireRole(["EMPLOYEE"]);
@@ -292,7 +292,7 @@ const RETURN_LIST_INCLUDE = {
 };
 
 /**
- * Returns (any technician), newest first — never unbounded: the newest `rowCap` returns plus every PENDING one (the
+ * Returns (any technician), newest first; never unbounded: the newest `rowCap` returns plus every PENDING one (the
  * warehouse must always see what is waiting). `total` = returns that exist. Approvers only.
  */
 export async function getInventoryReturnList(rowCap: number = LIST_PAGE_CAP) {

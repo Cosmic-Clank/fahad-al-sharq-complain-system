@@ -22,7 +22,7 @@ import { computeVat, vatModeField, vatRateField } from "@/lib/vat";
 import { checkLowStock } from "@/lib/low-stock";
 import { groupPath, ITEM_GROUP_MESSAGES } from "@/lib/item-groups";
 
-/** All groups (id, name, parent) — used to check a group exists and to write readable paths into the activity log. */
+/** All groups (id, name, parent), used to check a group exists and to write readable paths into the activity log. */
 async function loadGroupFlat() {
 	return prismaClient.itemGroup.findMany({ select: { id: true, name: true, parentId: true, sortOrder: true } });
 }
@@ -165,7 +165,7 @@ const serverInventoryUpdateSchemaFor = (units: Awaited<ReturnType<typeof listUni
 
 /**
  * Edits an item's descriptive fields (name, code, category, group, unit, price, supplier, location,
- * division, minimum, description, photo). The quantity is NOT editable here — stock changes go through
+ * division, minimum, description, photo). The quantity is NOT editable here, stock changes go through
  * `adjustInventoryStock` / restock / requests so that each one leaves a transaction. Any `quantity`
  * sent by an old client is ignored.
  */
@@ -345,7 +345,7 @@ export async function updateInventoryItem(formData: FormData) {
 const restockSchema = z.object({
 	itemId: z.string().min(1, "Item selection is required"),
 	quantityToAdd: z.coerce.number().finite().positive("Quantity must be greater than 0"),
-	// Total purchase cost of this restock (AED) — required, with the bill, for the restock cost report
+	// Total purchase cost of this restock (AED), required, with the bill, for the restock cost report
 	cost: z.preprocess(
 		(v) => (v === "" || v === null || v === undefined ? undefined : v),
 		z.coerce
@@ -445,7 +445,7 @@ export async function restockInventoryItem(formData: FormData) {
 			});
 			return after;
 		});
-		billPath = null; // saved — keep the file
+		billPath = null; // saved; keep the file
 		const newQuantity = Number(updated.quantity.toFixed(3));
 
 		await logActivity({
@@ -493,7 +493,7 @@ export async function restockInventoryItem(formData: FormData) {
 const ITEM_IN_PENDING_RETURN_MESSAGE = "This item is in a return from a technician that is still waiting. Confirm or reject that return first, then delete the item.";
 
 // Delete an inventory item (admin only). Related transactions, requests,
-// employee stock and complaint usages are removed by DB cascade — and so are the lines of returns, which is why an item in a
+// employee stock and complaint usages are removed by DB cascade, and so are the lines of returns, which is why an item in a
 // PENDING technician return is refused (that return would silently lose a line); finished returns are history, like the rest.
 export async function deleteInventoryItem(itemId: number) {
 	const admin = await requireRole(["ADMIN"]);

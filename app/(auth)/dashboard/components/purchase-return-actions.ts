@@ -68,7 +68,7 @@ export interface ReturnableLine {
 	remaining: number;
 	/** warehouse stock right now (only early feedback for the form; the server re-checks) */
 	stock: number;
-	/** the delivery row's VAT-inclusive cost and VAT, and what earlier live returns already took — for the live preview only */
+	/** the delivery row's VAT-inclusive cost and VAT, and what earlier live returns already took, for the live preview only */
 	cost: number;
 	vatRate: number | null;
 	vatAmount: number | null;
@@ -141,7 +141,7 @@ async function toViews(rows: ReturnRow[]): Promise<PurchaseReturnView[]> {
 			creditNoteUrl: r.creditNotePath ? (links.get(r.creditNotePath) ?? null) : null,
 			hasCreditNote: !!r.creditNotePath,
 			voided: !!r.voidedAt,
-			voidedBy: r.voidedAt ? `${dubaiStamp(r.voidedAt)} by ${r.voidedByName ?? "—"}` : null,
+			voidedBy: r.voidedAt ? `${dubaiStamp(r.voidedAt)} by ${r.voidedByName ?? "-"}` : null,
 			voidReason: r.voidReason,
 			items: r.items.map((i, idx) => ({ itemName: i.itemName, itemCode: i.itemCode, unit: returnItemUnit(i), quantity: i.quantity, cost: i.cost, vatRate: i.vatRate, vatAmount: i.vatAmount, net: parts[idx].net })),
 			total: t.total,
@@ -406,7 +406,7 @@ export async function createPurchaseReturn(formData: FormData): Promise<Result> 
 					inventoryId: p.row.inventoryId,
 					quantity: p.quantity,
 					transactionType: "PURCHASE_RETURN" as const,
-					notes: `Returned to supplier on ${number} — ${reason.data}`,
+					notes: `Returned to supplier on ${number}: ${reason.data}`,
 					cost: p.gross,
 					vatRate: p.vatRate,
 					vatAmount: p.vat,
@@ -419,7 +419,7 @@ export async function createPurchaseReturn(formData: FormData): Promise<Result> 
 			return { id: created.id, planned, state: returnState(poItems) };
 		}, TX_OPTIONS);
 
-		creditNotePath = null; // saved — keep the file
+		creditNotePath = null; // saved; keep the file
 		const total = outcome.planned.reduce((s, p) => s + Math.round(p.gross * 100), 0) / 100;
 		await logActivity({
 			actorId: actor.id,
@@ -428,7 +428,7 @@ export async function createPurchaseReturn(formData: FormData): Promise<Result> 
 			entityId: outcome.id,
 			details: `${actor.name} returned goods to "${order.supplier.name}" on ${number} (${purchaseReturnNumber(outcome.id)}, dated ${date.data}), ${aedText(total)} AED incl. VAT: ${outcome.planned
 				.map((p) => `${p.row.inventory.itemName} ${round3(p.quantity)} ${unitLabel(p.row.inventory)} (${aedText(p.gross)} AED${p.vat !== null ? `, VAT ${p.vatRate}% = ${aedText(p.vat)}` : ""})`)
-				.join(", ")}${outcome.state === "ALL" ? " — the whole order is back with the supplier" : ""}. Reason: ${reason.data}`,
+				.join(", ")}${outcome.state === "ALL" ? " (the whole order is back with the supplier)" : ""}. Reason: ${reason.data}`,
 		});
 		await checkLowStock([...new Set(outcome.planned.map((p) => p.row.inventoryId))]);
 		revalidateReturns();

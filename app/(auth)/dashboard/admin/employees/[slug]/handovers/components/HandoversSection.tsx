@@ -38,7 +38,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 const STATUS_LABELS: Record<string, string> = {
 	REQUESTED: "Requested",
-	APPROVED: "Approved — awaiting handover",
+	APPROVED: "Approved, awaiting handover",
 	HANDED_OVER: "Handed over (with employee)",
 	RETURNED: "Returned",
 	REJECTED: "Rejected",
@@ -218,7 +218,7 @@ export default function HandoversSection({ userId, employeeName, handovers }: { 
 			<Dialog open={signOpen} onOpenChange={setSignOpen}>
 				<DialogContent className='max-w-xl'>
 					<DialogHeader>
-						<DialogTitle>{signTarget?.stage === "HANDOVER" ? "Passport Handover — Signatures" : "Passport Return — Signatures"}</DialogTitle>
+						<DialogTitle>{signTarget?.stage === "HANDOVER" ? "Passport Handover - Signatures" : "Passport Return - Signatures"}</DialogTitle>
 						<DialogDescription>
 							{signTarget?.stage === "HANDOVER"
 								? `Both ${employeeName} and the admin sign to confirm the passport was handed to the employee.`

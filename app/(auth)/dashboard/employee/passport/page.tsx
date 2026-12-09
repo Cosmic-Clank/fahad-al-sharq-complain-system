@@ -16,8 +16,8 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 const STATUS_LABELS: Record<string, string> = {
-	REQUESTED: "Requested — awaiting approval",
-	APPROVED: "Approved — collect from admin",
+	REQUESTED: "Requested, awaiting approval",
+	APPROVED: "Approved, collect from admin",
 	HANDED_OVER: "With you",
 	RETURNED: "Returned",
 	REJECTED: "Rejected",
@@ -47,7 +47,7 @@ async function page() {
 
 			<Card className='p-6'>
 				<PassportRequestForm disabled={hasOpen} />
-				{hasOpen && <p className='text-xs text-amber-600 mt-2'>You have an open request or your passport is currently with you — a new request is not possible.</p>}
+				{hasOpen && <p className='text-xs text-amber-600 mt-2'>You have an open request or your passport is currently with you, so a new request is not possible.</p>}
 			</Card>
 
 			<div className='space-y-3'>

@@ -116,7 +116,7 @@ export default function UnitsClient({ units }: { units: CustomUnitRow[] }) {
 								return (
 									<TableRow key={u.id} className={u.isActive ? undefined : "text-gray-500"}>
 										<TableCell className='font-medium'>{u.name}</TableCell>
-										<TableCell dir='rtl' className='text-right'>{u.nameAr ?? "—"}</TableCell>
+										<TableCell dir='rtl' className='text-right'>{u.nameAr ?? "-"}</TableCell>
 										<TableCell>
 											{u.shortLabel}
 											{u.shortLabelAr ? (
@@ -151,7 +151,7 @@ export default function UnitsClient({ units }: { units: CustomUnitRow[] }) {
 						</TableBody>
 					</Table>
 				)}
-				<p className='text-xs text-gray-500 mt-3'>A unit that items use can&apos;t be deleted — deactivate it instead. A deactivated unit stays on the items that already use it but can&apos;t be picked for new ones.</p>
+				<p className='text-xs text-gray-500 mt-3'>A unit that items use can&apos;t be deleted. Deactivate it instead. A deactivated unit stays on the items that already use it but can&apos;t be picked for new ones.</p>
 			</Card>
 
 			<UnitDialog state={dialog} onClose={() => setDialog(null)} />

@@ -205,7 +205,7 @@ export async function addEndWorkTime(formData: FormData) {
 	return { success: false, message: "Both signatures are required." };
 }
 
-/** Technicians for the admin "assign complaint" picker — never return password hashes. */
+/** Technicians for the admin "assign complaint" picker; never return password hashes. */
 export async function fetchUsers() {
 	if (!(await requireRole(["ADMIN"]))) return [];
 	return prismaClient.user.findMany({ where: { role: "EMPLOYEE" }, select: { id: true, username: true, fullName: true }, orderBy: { fullName: "asc" } });
@@ -473,7 +473,7 @@ export async function getEmployeeInventoryForComplaint(_employeeId?: number) {
 	}
 }
 
-/** Logs items the logged-in employee used on a complaint. `_employeeId` is ignored — the session decides who. */
+/** Logs items the logged-in employee used on a complaint. `_employeeId` is ignored; the session decides who. */
 export async function addComplaintInventoryUsage(complaintId: number, _employeeId: number, inventoryId: number, quantityUsed: number, notes?: string) {
 	const actor = await requireRole(["EMPLOYEE"]);
 	if (!actor) return { success: false, message: "Unauthorized. Please log in." };

@@ -95,7 +95,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 	const [isAdjustOpen, setIsAdjustOpen] = useState(false);
 	const adjustments = item.transactions.filter((txn) => txn.transactionType === "ADJUST");
 
-	// Edit form state — rebuilt from the item each time the dialog opens, so it never edits stale values
+	// Edit form state, rebuilt from the item each time the dialog opens, so it never edits stale values
 	const formFromItem = () => ({
 		itemName: item.itemName,
 		itemCode: item.itemCode,
@@ -148,7 +148,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 	};
 
 	const handleEditSubmit = async () => {
-		// Every field is mandatory — same rules as the server, checked here first
+		// Every field is mandatory, same rules as the server, checked here first
 		const check = inventoryEditSchemaFor(units).safeParse(editedItem);
 		if (!check.success) {
 			setError(translateMessage(check.error.errors[0].message));
@@ -413,14 +413,14 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 										{txn.transactionType === "ADJUST" && txn.quantityBefore !== null && txn.quantityAfter !== null && (
 											<p className='text-sm text-gray-500'>
 												{formatQty(txn.quantityBefore, item.unit)} → {formatQty(txn.quantityAfter, item.unit)}
-												{txn.reason ? ` — ${txn.reason}` : ""}
+												{txn.reason ? `: ${txn.reason}` : ""}
 											</p>
 										)}
 										{txn.notes && <p className='text-sm text-gray-500'>{txn.notes}</p>}
 									{txn.requestLink && <TxnRequestLinkBlock link={txn.requestLink} role={role} />}
 										{txn.originalQuantity !== null && !txn.voided && <p className='text-xs text-amber-700'>Quantity corrected from {formatQty(txn.originalQuantity, item.unit)}</p>}
 										{txn.editedNote && !txn.voided && <p className='text-xs text-amber-700'>Restock {txn.editedNote}</p>}
-										{txn.voided && <p className='text-xs text-red-700'>Voided{txn.voidReason ? ` — ${txn.voidReason}` : ""}</p>}
+										{txn.voided && <p className='text-xs text-red-700'>Voided{txn.voidReason ? `: ${txn.voidReason}` : ""}</p>}
 									</div>
 								</div>
 								<span className='text-xs text-gray-500'>{txn.createdAt}</span>
@@ -486,7 +486,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 								<SelectContent>
 									{units.map((option) => (
 										<SelectItem key={option.key} value={option.key}>
-											{unitOptionLabel(option)} ({option.label}){option.active ? "" : " — deactivated"}
+											{unitOptionLabel(option)} ({option.label}){option.active ? "" : " (deactivated)"}
 										</SelectItem>
 									))}
 								</SelectContent>
@@ -570,7 +570,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 							</Label>
 							<Input id='itemImage' type='file' accept='image/jpeg,image/png' onChange={handleImageChange} disabled={isLoading} />
 							<p className='text-xs text-gray-500 mt-1'>
-								{newImage ? `New photo: ${newImage.name}` : item.imageUrl ? "Leave empty to keep the current photo." : "This item has no photo yet — please add one."}
+								{newImage ? `New photo: ${newImage.name}` : item.imageUrl ? "Leave empty to keep the current photo." : "This item has no photo yet. Please add one."}
 							</p>
 						</div>
 

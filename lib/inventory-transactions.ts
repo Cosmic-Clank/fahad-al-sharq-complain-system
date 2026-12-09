@@ -29,7 +29,7 @@ export function signedQtyText(type: string, qty: number, unit?: UnitRef): string
 
 // ─────────────── Link to the inventory request that caused a stock movement ───────────────
 // `InventoryTransaction.requestId` is set when a request (or one line of a multi-item request) is approved. Rows from
-// before the link existed have it null and show nothing extra — they are never matched to requests by guessing.
+// before the link existed have it null and show nothing extra; they are never matched to requests by guessing.
 
 /** What to select on `request` when loading transactions, to show where the stock went. Read-only display data. */
 export const TXN_REQUEST_SELECT = {
@@ -90,7 +90,7 @@ export function requestRefText(link: Pick<TxnRequestLink, "id" | "groupId">): st
 	return `Request #${link.id}${link.groupId ? ` (group #${link.groupId})` : ""}`;
 }
 
-/** "Building · Flat 12 · For: Name · Reason: … · Approved by Name" — only the parts that exist. */
+/** "Building · Flat 12 · For: Name · Reason: … · Approved by Name"; only the parts that exist. */
 export function requestDetailText(link: TxnRequestLink): string {
 	return [
 		link.building,
@@ -103,7 +103,7 @@ export function requestDetailText(link: TxnRequestLink): string {
 		.join(" · ");
 }
 
-/** Parses `?request=` (a positive whole number) — anything else means "no request filter". */
+/** Parses `?request=` (a positive whole number); anything else means "no request filter". */
 export function parseRequestFilter(raw: unknown): number | null {
 	const s = Array.isArray(raw) ? raw[0] : raw;
 	if (typeof s !== "string" || !/^\d{1,9}$/.test(s.trim())) return null;

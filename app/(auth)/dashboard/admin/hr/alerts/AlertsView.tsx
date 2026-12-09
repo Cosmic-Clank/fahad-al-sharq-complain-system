@@ -84,7 +84,7 @@ export default async function AlertsView({ employeesBase = "/dashboard/admin/emp
 										<div className='text-xs text-gray-500'>@{row.user.username}</div>
 									</TableCell>
 									<TableCell>{row.type === "OTHER" && row.title ? row.title : DOCUMENT_TYPE_LABELS[row.type] ?? row.type}</TableCell>
-									<TableCell className='text-sm text-gray-600'>{row.documentNumber ?? "—"}</TableCell>
+									<TableCell className='text-sm text-gray-600'>{row.documentNumber ?? "-"}</TableCell>
 									<TableCell className='font-medium'>{row.expiryDate}</TableCell>
 									<TableCell>
 										<span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${EXPIRY_LEVEL_STYLES[row.level]}`}>{EXPIRY_LEVEL_LABELS[row.level]}</span>

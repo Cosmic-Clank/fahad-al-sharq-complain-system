@@ -107,11 +107,11 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Net (before VAT)</p>
-					<p className='text-2xl font-bold' data-testid='total-net'>{report.vat.rows > 0 ? `AED ${aed(report.vat.net)}` : "—"}</p>
+					<p className='text-2xl font-bold' data-testid='total-net'>{report.vat.rows > 0 ? `AED ${aed(report.vat.net)}` : "-"}</p>
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>VAT</p>
-					<p className='text-2xl font-bold' data-testid='total-vat'>{report.vat.rows > 0 ? `AED ${aed(report.vat.vat)}` : "—"}</p>
+					<p className='text-2xl font-bold' data-testid='total-vat'>{report.vat.rows > 0 ? `AED ${aed(report.vat.vat)}` : "-"}</p>
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Restocks</p>
@@ -136,7 +136,7 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 			{report.withoutVat.count > 0 && (
 				<p className='rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900' data-testid='no-vat-note'>
 					{report.withoutVat.count} older restock{report.withoutVat.count === 1 ? "" : "s"} (AED {aed(report.withoutVat.total)}) {report.withoutVat.count === 1 ? "was" : "were"} recorded before VAT was added, so only their VAT-inclusive total is known. They are in the
-					total but not in Net or VAT (shown as &ldquo;—&rdquo;). Net + VAT = AED {aed(report.vat.total)} for the {report.vat.rows} row{report.vat.rows === 1 ? "" : "s"} that have a VAT breakdown.
+					total but not in Net or VAT (shown as &ldquo;-&rdquo;). Net + VAT = AED {aed(report.vat.total)} for the {report.vat.rows} row{report.vat.rows === 1 ? "" : "s"} that have a VAT breakdown.
 				</p>
 			)}
 
@@ -172,8 +172,8 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 													{m.restocks}
 													{m.returns > 0 && <span className='text-orange-700'> / {m.returns}</span>}
 												</TableCell>
-											<TableCell className='text-right'>{m.vatRows > 0 ? aed(m.net) : <span className='text-gray-400'>—</span>}</TableCell>
-											<TableCell className='text-right'>{m.vatRows > 0 ? aed(m.vat) : <span className='text-gray-400'>—</span>}</TableCell>
+											<TableCell className='text-right'>{m.vatRows > 0 ? aed(m.net) : <span className='text-gray-400'>-</span>}</TableCell>
+											<TableCell className='text-right'>{m.vatRows > 0 ? aed(m.vat) : <span className='text-gray-400'>-</span>}</TableCell>
 											<TableCell className='text-right font-medium'>
 												{aed(m.cost)}
 												{m.withoutVatCost !== 0 && <span className='block text-xs font-normal text-gray-500'>incl. {aed(m.withoutVatCost)} with no VAT breakdown</span>}
@@ -226,7 +226,7 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 												{formatQty(r.quantity, r.unit)}
 												{r.originalQuantity !== null && <span className='block text-xs text-gray-500'>was {formatQty(r.originalQuantity, r.unit)}</span>}
 											</TableCell>
-											<TableCell className='text-right text-sm' data-testid='row-net'>{r.net !== null ? aed(r.net) : <span className='text-gray-400' title='Recorded before VAT was added: only the total is known'>—</span>}</TableCell>
+											<TableCell className='text-right text-sm' data-testid='row-net'>{r.net !== null ? aed(r.net) : <span className='text-gray-400' title='Recorded before VAT was added: only the total is known'>-</span>}</TableCell>
 											<TableCell className='text-right text-sm' data-testid='row-vat'>
 												{r.vatAmount !== null ? (
 													<>
@@ -234,13 +234,13 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 														<span className='block text-xs text-gray-500'>{r.vatRate}%</span>
 													</>
 												) : (
-													<span className='text-gray-400' title='Recorded before VAT was added: only the total is known'>—</span>
+													<span className='text-gray-400' title='Recorded before VAT was added: only the total is known'>-</span>
 												)}
 											</TableCell>
-											<TableCell className='text-right font-medium' data-testid='row-total'>{r.cost !== null ? aed(r.cost) : <span className='text-gray-400'>—</span>}</TableCell>
-											<TableCell className='text-right text-sm text-gray-600'>{r.unitPrice !== null ? aed(r.unitPrice) : <span className='text-gray-400'>—</span>}</TableCell>
+											<TableCell className='text-right font-medium' data-testid='row-total'>{r.cost !== null ? aed(r.cost) : <span className='text-gray-400'>-</span>}</TableCell>
+											<TableCell className='text-right text-sm text-gray-600'>{r.unitPrice !== null ? aed(r.unitPrice) : <span className='text-gray-400'>-</span>}</TableCell>
 											<TableCell className='text-sm'>
-												{r.supplierName ?? <span className='text-gray-400'>—</span>}
+												{r.supplierName ?? <span className='text-gray-400'>-</span>}
 												{r.poNumber && (
 													<Link href={`${inventoryBasePath(role)}/purchase-orders/${r.purchaseOrderId}`} className='block text-xs text-primary hover:underline' translate='no'>
 														{r.poNumber}
@@ -248,7 +248,7 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 												)}
 											</TableCell>
 											<TableCell className='text-sm'>
-												{r.recordedBy ?? <span className='text-gray-400'>—</span>}
+												{r.recordedBy ?? <span className='text-gray-400'>-</span>}
 												{r.editedBy && <span className='block text-xs text-amber-700'>Corrected {r.editedBy}</span>}
 											</TableCell>
 											<TableCell>
@@ -329,7 +329,7 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 										<TableCell className='whitespace-nowrap text-sm'>{r.date}</TableCell>
 										<TableCell className='line-through'>{r.itemName}</TableCell>
 										<TableCell className='text-right whitespace-nowrap line-through'>{formatQty(r.quantity, r.unit)}</TableCell>
-										<TableCell className='text-right line-through'>{r.cost !== null ? aed(r.cost) : "—"}</TableCell>
+										<TableCell className='text-right line-through'>{r.cost !== null ? aed(r.cost) : "-"}</TableCell>
 										<TableCell className='text-sm'>{r.voidedBy}</TableCell>
 										<TableCell className='text-sm'>{r.voidReason}</TableCell>
 									</TableRow>

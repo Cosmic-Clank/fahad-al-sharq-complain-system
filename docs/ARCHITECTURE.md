@@ -18,7 +18,7 @@ inventory, and HR runs attendance/payroll paperwork. Live at `fahadalsharq.com`.
 | `HR_MANAGER` | `/dashboard/hr_manager` | HR only: employee profiles (read-only list), attendance, alerts, salary summary, leave, technician report |
 
 `/dashboard` redirects by role. Each role has its own `layout.tsx` (sidebar +
-header) and `components/app-sidebar.tsx` (the nav map — the quickest way to see a
+header) and `components/app-sidebar.tsx` (the nav map; the quickest way to see a
 role's features). HR_MANAGER pages re-use the admin HR pages through
 `ProfileShell` / `AlertsView` / `SalarySummaryView` with a role-aware base path.
 
@@ -33,13 +33,13 @@ forms) and `login/actions.ts`.
 
 **Intake (public, no login):**
 - `/complain` (normal) and `/private-complain` (private job, sets `isPrivate=true`)
-  post to `app/api/complaints/route.ts` — an API route, not a server action.
+  post to `app/api/complaints/route.ts`; an API route, not a server action.
 - Validation: Zod, UAE phone regex, inactive buildings refused, one complaint per
   building+apartment per 24h (429). The forms post `buildingId` (the picker shows names; `BuildingsCombobox` searches the
   name through cmdk `keywords`); the API also accepts a bare `buildingName` from a form opened before that change (resolved
   to the one active building with exactly that name, else refused). It stores `buildingId` + the name as a text snapshot.
 - **Private complaints may leave out the building, photos and video** (since
-  2026-11-29). With no building, `buildingId` is null and `buildingName` is stored as `""` (shown as "—"),
+  2026-11-29). With no building, `buildingId` is null and `buildingName` is stored as `""` (shown as "-"),
   and the 24h duplicate check uses the phone number instead. Anything a private
   complaint does attach is validated the same way. `isPrivate` comes from the form
   itself, so anyone posting to the API with `isPrivate=true` gets the relaxed rules.
@@ -59,7 +59,7 @@ react-data-table-component, URL-synced pagination/filters). It only loads
 complaints created **on/after 2026-01-01**. Employees see all complaints; the ones
 assigned to them sort first. The "Private Complaints" nav pages (`*IsPrivate`)
 intentionally list all complaints, same as the normal pages (client's choice,
-2026-11-01) — private rows carry a badge.
+2026-11-01), private rows carry a badge.
 
 **Working a complaint** (`ComplaintDetailPage.tsx`, actions in
 `dashboard/components/actions.ts`): admin assigns (`assignComplaintToUser`);
@@ -72,9 +72,9 @@ to customer" (`ComplaintChargeCard` / `complaint-charge-actions.ts`) feeding the
 completed, else filed). See "Private-job charges (labour + VAT)" below.
 
 **Reports:** `dashboard/components/reportActions.ts` builds complaint PDFs
-(by filter / id / date range). It is ~143 KB with embedded base64 assets —
+(by filter / id / date range). It is ~143 KB with embedded base64 assets,
 **never read it whole**; grep for the function and read line ranges.
-Only `generateComplaintPdfById` (one complaint, 2 pages) can contain a private complaint — the filter/date-range PDFs exclude
+Only `generateComplaintPdfById` (one complaint, 2 pages) can contain a private complaint; the filter/date-range PDFs exclude
 private ones (`buildWhere`). That action is also open to technicians, so it adds the "Amount charged to customer" panel (top of
 page 2) only when the caller is an ADMIN, from a separate query, and only for a private complaint that has an amount.
 Photos in the PDFs: **never fetch them one by one while drawing**. `prefetchPhotos(urls, include)` downloads + downscales (sharp, 900px, q72)
@@ -84,7 +84,7 @@ order. `includePhotos: false` (the report screen's "Include photos" checkbox, Zo
 `generateComplaintsPdfByDateRange`) skips every fetch and draws "Photos not included in this report." instead of the thumbnails. Supabase Storage
 image transformations were evaluated and rejected: Pro includes 100 origin images/month then $5 per 1,000, and one report already needs more than 100.
 
-**Private-job charges (labour + VAT)** — mirrors the restock VAT design (`lib/vat.ts`, `VatFields.tsx`):
+**Private-job charges (labour + VAT)**: mirrors the restock VAT design (`lib/vat.ts`, `VatFields.tsx`):
 - `Complaint.chargedAmount` is, and always was, the **VAT-inclusive total** (so nothing that read it changed); `chargedVatRate`
   (5 or 0) and `chargedVatAmount` (AED) are nullable and set together (DB check constraint; VAT ≤ total); labour = total − VAT, never stored.
   Both null = recorded before VAT existed: no breakdown, nothing estimates one. `chargedAt`/`chargedByName` are rewritten on each save.
@@ -98,8 +98,8 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
 - **Earnings** (`admin/private-earnings`): rows show Labour / VAT (rate) / Total; month and all-time cards show "Labour + VAT = total" plus a
   line for older amounts; the footer has a "Jobs without a VAT breakdown" row when there are any; the by-month table has Labour, VAT,
   "Without VAT breakdown" and Total columns (labour + VAT + without = total). `buildEarningsWorkbook` (Excel) has Labour, VAT rate, VAT, Total
-  columns, "—" for old amounts, numeric cells, and the same three total lines + a note. Totals are computed from the job rows (every private
-  complaint, uncapped — there are only a handful).
+  columns, "-" for old amounts, numeric cells, and the same three total lines + a note. Totals are computed from the job rows (every private
+  complaint, uncapped; there are only a handful).
 
 ## Inventory
 
@@ -109,7 +109,7 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
 - **Request → approve flow** (several items per request: see "Request groups" below): employee creates `InventoryRequest` (building
   dropdown, `location` = flat, `technicianName`) → admin/inventory manager
   approves in a transaction: conditional `updateMany` decrements stock (fails if
-  insufficient), writes a `REQUEST` transaction (with `requestId` — see "Movement ↔ request link" under Request groups), upserts `EmployeeInventory`
+  insufficient), writes a `REQUEST` transaction (with `requestId`; see "Movement ↔ request link" under Request groups), upserts `EmployeeInventory`
   (the technician's own stock) → technician logs usage per complaint.
 - In practice one storekeeper account makes nearly all requests on behalf of
   technicians. The form posts `buildingId` (or the stock option); the row stores `buildingId` + a text snapshot.
@@ -121,18 +121,18 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
   `lib/shrink-image.ts`). Bills go to the PRIVATE bucket `inventory-bills`, shown
   only via 1-hour signed links (`lib/inventory-bills.ts`). **Restock Costs**
   report lists them; restocks before 2026-11-07 have no cost/bill.
-- **Restock VAT** (`lib/vat.ts` = rates, maths, messages, Zod fields — client-safe; UI `VatFields.tsx` = the VAT select +
+- **Restock VAT** (`lib/vat.ts` = rates, maths, messages, Zod fields, client-safe; UI `VatFields.tsx` = the VAT select +
   Net/VAT/Total preview): `InventoryTransaction.cost` is, and always was, the **VAT-inclusive total**; `vatRate` (5 or 0,
   percent) and `vatAmount` (AED) are nullable and set together; net = cost − vatAmount (never stored). Rows recorded
   before VAT existed have both null = "no breakdown" and nothing estimates one. Every action that writes a restock cost
   (`restockInventoryItem`, `receivePurchaseOrderDelivery`, `updateRestock`, `updatePurchaseOrderDelivery`) takes the amount as
-  typed plus `vatRate` + `vatMode` (`INCL`/`EXCL`) and recomputes with `computeVat`/`priceAmount` — client numbers are
+  typed plus `vatRate` + `vatMode` (`INCL`/`EXCL`) and recomputes with `computeVat`/`priceAmount`, client numbers are
   never stored. Maths is integer fils: INCL vat = round(total × r ⁄ (100+r)), EXCL vat = round(net × r ⁄ 100), half-up, the
   other figure by subtraction, so net + VAT = total exactly. A PO delivery has one VAT setting for the whole delivery (one
   bill), applied per line. Editing: "Not recorded" is offered (and is the default) only for a restock/delivery that has no
   breakdown, so a plain edit doesn't invent one; a cost added to a restock that had none requires a VAT. Restock Costs
-  (`restock-cost-actions.ts`) and the Excel (`buildRestockCostWorkbook`) get Net/VAT/Total per row; rows without a breakdown show "—" and
-  are in the Total only, with a note of their count and amount (restocks only — a return of such a delivery is counted in its own note).
+  (`restock-cost-actions.ts`) and the Excel (`buildRestockCostWorkbook`) get Net/VAT/Total per row; rows without a breakdown show "-" and
+  are in the Total only, with a note of their count and amount (restocks only; a return of such a delivery is counted in its own note).
   **Period totals and the by-month table are database aggregates** (`loadAggregates`, one raw SQL query grouped by Dubai month and
   restock/return, in whole fils → `totalsFromAggregate` / `restockSummary` in `lib/vat.ts`), never computed from the listed rows: the list
   is capped (page 2,000 rows, PDF 5,000, Excel 20,000; `rowsShown`/`rowsTotal`/`capped`) and says so (`ListCapNotice`, `cappedNotice` in
@@ -146,14 +146,14 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
   `lib/building-link-server.ts` (`loadBuildingIndex`, `effectiveBuildingId`, `complaintBuildingWhere`, `findActiveBuilding` for writers).
   **Effective building** of a row (all filters/reports): its `buildingId`; else, for a row not linked yet, the building whose CURRENT name is
   exactly its text if only one building has that name (the old exact-name match, so rows written by the previous app version until the
-  backfill re-runs still count); else none — shown and grouped under its own text (e.g. buildings deleted before deactivation existed).
+  backfill re-runs still count); else none, shown and grouped under its own text (e.g. buildings deleted before deactivation existed).
   Where it is used: complaint lists (emirate/building buttons filter on ids), complaint detail, complaint report (building choices are keys:
   every building by current name + leftover unlinked texts; preview, apartments and all PDFs), Customers (raw SQL, same rule), Private
   Earnings + Excel, delete-complaint log, inventory request cards/lists/exports, transaction → request link, Usage by Building (grouped and
   filtered by key; a bare name in an old `?building=` link still works) + its Excel/PDF. Renaming a building (`renameBuilding`) therefore
   shows the new name on every linked record; the rename dialog warns with a count when the building still has rows stored only by name.
 - **Linking old rows: `scripts/backfill-building-links.ts`** (`pnpm exec tsx scripts/backfill-building-links.ts`, loads `.env`, uses
-  `DIRECT_URL`). Dry run by default; `--apply` links rows with `buildingId IS NULL` and a non-empty name — per distinct name: exactly one
+  `DIRECT_URL`). Dry run by default; `--apply` links rows with `buildingId IS NULL` and a non-empty name, per distinct name: exactly one
   building with that exact name, else exactly one equal ignoring case/extra spaces; several = ambiguous, none = unmatched, both left alone
   and listed on the console. `--apply` is refused while ambiguous/unmatched rows exist unless `--allow-partial`; `--only-name "<text>"`
   (repeatable) narrows it. It writes ONLY `buildingId`, with raw SQL (Prisma's `updateMany` would bump `Complaint.updatedAt`), in batches
@@ -163,7 +163,7 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
   Legacy inventory requests with `buildingName` null (building only in `reason`) are never touched.
 - **Legacy requests (text in `reason` only) follow renames, by id, in code.** `legacyBuildingId` (`lib/inventory-request-building.ts`) maps the name the
   `reason` text resolves to onto a building id: the one building whose CURRENT name it is (a current name wins), else the one still-existing building that
-  USED to have that name — former names come from the `BUILDING_RENAME` activity entries (`loadFormerBuildingNames`, parsed from `renamed building "old" to "new"`).
+  USED to have that name, former names come from the `BUILDING_RENAME` activity entries (`loadFormerBuildingNames`, parsed from `renamed building "old" to "new"`).
   Usage by Building groups/filters them under `b:<id>` (new name), and `countLegacyRequestsByBuilding` adds them to the rename dialog's "stored only by name" count
   (with a note that they still follow the building). No row is written. If neither a current nor a former name identifies exactly one building the request stays
   under its own text. (Production had 0 such requests on 2026-12-08, so this is a guard for rows that may appear from old data, not something visible today.)
@@ -186,7 +186,7 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
 `dashboard/components/inventory-unit-actions.ts`; page `…/units` for ADMIN and INVENTORY_MANAGER via `UnitsPage`/`UnitsClient`):
 - Storage: the Postgres enum `Unit` = `PIECES METERS GALLON CARTON ROLL BOX CUSTOM`. A built-in unit is just the enum value
   (name, Arabic name, short labels and the **decimals** rule live in `BUILT_IN_UNITS` in code: Piece/Carton/Box/Roll whole numbers
-  only, Meter/Gallon decimals — Roll is whole rolls, a part-used roll is counted in metres). A unit an admin adds is a row of
+  only, Meter/Gallon decimals. Roll is whole rolls, a part-used roll is counted in metres). A unit an admin adds is a row of
   `InventoryUnit` (name, `nameAr`, `shortLabel`, `shortLabelAr`, `allowsDecimals`, `isActive`; case-insensitive unique name via an
   expression index) and the item has `unit = CUSTOM` + `customUnitId` (FK Restrict; check constraint: set exactly when CUSTOM).
   `PurchaseOrderItem` snapshots the same pair. Existing items were not touched (all PIECES).
@@ -198,14 +198,14 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
 - Forms submit a unit **key** (`"BOX"` or `"CUSTOM:7"`); the server resolves it with `resolveUnitKey` (custom unit must exist and be
   active, unless it is the item's own current unit) and validates quantity/minimum with `isValidQtyForUnit`. Item schemas are built per
   unit list: `inventoryItemSchemaFor(units)` / `inventoryEditSchemaFor(units)`; pages pass `await listUnits()` to the forms.
-- Changing an item's unit (edit dialog): refused when the new unit has no decimals and any live quantity has some — stock, technicians'
+- Changing an item's unit (edit dialog): refused when the new unit has no decimals and any live quantity has some, stock, technicians'
   stock, pending requests/returns, open PO lines, the minimum (`hasFractionalQuantities`, inside the transaction). Past transactions just print
   in the new unit. A custom unit can't be switched to "no decimals" while items using it hold part quantities; a unit in use can't be deleted
   (only deactivated; deactivated units stay valid on the items that have them but can't be picked). Every unit change is logged
   (`INVENTORY_UNIT_*`).
 - When adding a new quantity path: validate with `isValidQtyForUnit(qty, itemRow)`, message `QTY_WHOLE_MESSAGE`, **inside the writing
   transaction after `lockInventoryItems(tx, [itemId])`** (`lib/inventory-lock.ts`, `SELECT … FOR NO KEY UPDATE`, ids in ascending order) with the
-  unit re-read there — an item edit / "decimals off" locks the same rows before it checks live quantities, so one of the two always sees
+  unit re-read there; an item edit / "decimals off" locks the same rows before it checks live quantities, so one of the two always sees
   the other's committed result (read the unit outside the transaction and a switch can slip a part quantity in). "Whole" checks use
   `QTY_EPSILON` (`hasFractionalQuantities`); PO delivery lines are checked against the item's *current* unit, not the line's snapshot.
 - Custom-unit name and short label are each unique ignoring case (indexes `InventoryUnit_name_lower_key`, `InventoryUnit_shortLabel_lower_key`);
@@ -277,7 +277,7 @@ via `ItemGroupsPage` → `ItemGroupsClient`; `GroupSelect.tsx` = tree-aware pick
 - `ItemGroup` (name, `parentId` self-relation, `sortOrder`) + nullable `Inventory.groupId`.
   Both foreign keys are `onDelete: Restrict`: a group with items or subgroups can't be
   deleted, so nothing is ever orphaned (the action checks first; the DB is the backstop).
-  `Inventory.category` stays as free text — it is **not** linked to groups.
+  `Inventory.category` stays as free text; it is **not** linked to groups.
 - Sibling names are unique ignoring case, enforced by a hand-written expression index
   `ItemGroup_parent_name_key` on `(COALESCE(parentId,0), lower(name))` plus a check that a
   group isn't its own parent. Prisma can't model either, so they exist only in the migration
@@ -343,7 +343,7 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
 - **Movement ↔ request link** (`InventoryTransaction.requestId`, nullable FK to `InventoryRequest`, `onDelete: SetNull`, indexed; relation names
   `InventoryTransaction.request` / `InventoryRequest.movements`): `approveLineInTx` and `approveGroupInTx` (incl. its `createMany`) set it to the **line's** request id,
   so a group's stock-outs each point at their own line (the group is reached through the line's `groupId`). Only `REQUEST` rows get it, and only approvals made
-  after the column existed (2026-12-07); every older row is NULL and is **never matched or guessed** — display code must treat NULL as "no link", not as an error.
+  after the column existed (2026-12-07); every older row is NULL and is **never matched or guessed**: display code must treat NULL as "no link", not as an error.
   Nothing else moves stock because of a request (complaint usage only decrements `EmployeeInventory` and writes no transaction; rejections move nothing), so these
   two writers are the only ones. Reading it: `TXN_REQUEST_SELECT` + `toTxnRequestLink` + `requestRefText` / `requestDetailText` / `parseRequestFilter`
   (`lib/inventory-transactions.ts`, client-safe) → `TxnRequestLinkBlock` on the item history (`InventoryItemCard`, rows have `id="txn-<id>"` so
@@ -354,7 +354,7 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
   lines of its group, independent of the list cap) and `RequestFilterClient` renders just that request with a "Show all requests" link. The technician's own request
   page is unchanged (the warehouse pages are not open to them). The Requests PDF/Excel are unchanged.
 - Date filter: `?range=today|yesterday|week|month|custom&from=YYYY-MM-DD&to=YYYY-MM-DD` (Dubai calendar days; week =
-  Monday–Sunday; custom with only one date = that single day; invalid → all time). Applied to the **request's
+  Monday-Sunday; custom with only one date = that single day; invalid → all time). Applied to the **request's
   submission time** (earliest line). Approver lists filter client-side (all rows are loaded) via
   `useRequestDateRange`; the technician page filters on the server from `searchParams`. The summary counts
   **requests** (a group counts once) per status and shows "Items in these requests" (lines) when different.
@@ -374,15 +374,15 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
 - `confirmInventoryReturn` (ADMIN / INVENTORY_MANAGER): one interactive transaction (`maxWait 5000, timeout 15000`): load, validate
   accepted quantities (0..handed back, whole for PIECES, at least one > 0), claim PENDING→RECEIVED with a conditional
   `updateMany` (two approvers racing: one wins), then `moveReturnStock`: conditional `updateMany` on `EmployeeInventory`
-  (`quantity >= accepted − QTY_EPSILON`, decrement only the **accepted quantity**) — any short item throws and rolls back the
-  whole return (nothing changes, the message names the item) — then `Inventory.quantity` += the same accepted quantity,
+  (`quantity >= accepted − QTY_EPSILON`, decrement only the **accepted quantity**); any short item throws and rolls back the
+  whole return (nothing changes, the message names the item); then `Inventory.quantity` += the same accepted quantity,
   `quantityReceived` per item, one `RETURN` transaction per item that moved. Afterwards `logActivity` (`INVENTORY_RETURN_CONFIRM`), `checkLowStock` for the items
   that came back, notify the technician (how much was accepted, and that the rest stays in their stock). **The not-accepted
-  remainder stays in the technician's `EmployeeInventory`** — nothing is written off — and the transaction note says so.
+  remainder stays in the technician's `EmployeeInventory`**; nothing is written off, and the transaction note says so.
 - `rejectInventoryReturn` (reason kept, nothing moves, technician notified), `cancelInventoryReturn` (EMPLOYEE, own PENDING only),
   `recordDirectInventoryReturn` (approvers; creates the return already RECEIVED, in full, same stock rules and refusals).
   Technician-side actions use `requireRole(["EMPLOYEE"])` and always act on the logged-in user.
-- Notifications: type `INVENTORY_RETURN` — "Item return from <technician>" to ADMIN + INVENTORY_MANAGER (link via
+- Notifications: type `INVENTORY_RETURN`, "Item return from <technician>" to ADMIN + INVENTORY_MANAGER (link via
   `returnsPathForRole`); the technician gets "Your return was received / rejected".
 - **Deleting an item** is refused while it is in a PENDING return (the cascade would drop the line); finished returns are history and go with it.
 - Lists: `getInventoryReturnList(cap)` / `getInventoryRequestList(cap)` load the newest 2,000 + every pending one (+ the rest of any multi-item request that was cut) and
@@ -390,7 +390,7 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
   tabs; the technician's `employee/returns` filters on the server. Reports: Restock Costs only reads `ADD`; Usage by Building reads
   requests, so a return does **not** reduce a building's usage figures.
 
-**Purchase returns** (goods received on a PO and sent back to the supplier — the client's "cancel a received PO"; `lib/purchase-returns.ts` =
+**Purchase returns** (goods received on a PO and sent back to the supplier; the client's "cancel a received PO"; `lib/purchase-returns.ts` =
 messages, Zod rules, value maths, client-safe; actions in `dashboard/components/purchase-return-actions.ts`; UI `PurchaseReturnButtons.tsx`
 (Return-to-supplier dialog + admin Void), list `PurchaseReturnsPage.tsx`, PO page `PurchaseOrderDetail.tsx`; pages `…/purchase-returns` for ADMIN and
 INVENTORY_MANAGER, "Purchase Returns" in both sidebars):
@@ -404,7 +404,7 @@ INVENTORY_MANAGER, "Purchase Returns" in both sidebars):
   optional `creditNote` file, same limits as bills): one interactive transaction (`maxWait 5000, timeout 15000`) that first locks the order row with a
   conditional `updateMany` on status (the same lock receiving / delivery corrections / PO edits use, so they serialize), re-reads the delivery rows
   (live ADD rows of this order), refuses more than `delivered − already returned` (live returns only), whole numbers unless the item's unit allows decimals (`isValidQtyForUnit` with the item row), a date before the
-  delivery, then a conditional `inventory.updateMany` (`quantity >= q − QTY_EPSILON`) per line — short stock rolls the whole return back and names the item.
+  delivery, then a conditional `inventory.updateMany` (`quantity >= q − QTY_EPSILON`) per line, short stock rolls the whole return back and names the item.
   Three concurrent returns of the same line: one wins. Afterwards `logActivity` (`PURCHASE_RETURN_CREATE`) and `checkLowStock`.
 - **Value is never taken from the browser**: `allocateReturn` shares the delivery row's *remaining* VAT-inclusive cost by the remaining quantity (BigInt
   half-up, whole fils), VAT = `computeVat(gross, "INCL", the delivery's own rate)`; the return that takes everything left of a row takes exactly the
@@ -428,23 +428,23 @@ INVENTORY_MANAGER, "Purchase Returns" in both sidebars):
 
 One shared path for "this list as a file" (`Download PDF` / `Download Excel` next to a list's filters):
 
-- `lib/table-export.ts` — the shared helper (server only). A list is described as an `ExportTable` (title, filter lines,
+- `lib/table-export.ts`: the shared helper (server only). A list is described as an `ExportTable` (title, filter lines,
   columns with weight / align / `money`, rows of plain values); `tableToXlsxBase64` and `tableToPdfBase64` render it. Excel: title,
   filter lines, generated-at (Dubai), frozen header, autofilter, real numbers for money columns (`#,##0.00`), Arabic as is. PDF
   (pdf-lib, Helvetica): wrapped cells (max 4 lines, then "..."), header row repeated on every page, "Page x of y", landscape for wide
-  tables. Helvetica cannot draw Arabic: each run of undrawable characters becomes one "?" and the PDF footer says so — the Excel file
+  tables. Helvetica cannot draw Arabic: each run of undrawable characters becomes one "?" and the PDF footer says so; the Excel file
   has the full text. Add a list by writing one builder in `lib/inventory-export-tables.ts` + one `kind` in `lib/inventory-export.ts`. An `ExportTable` may carry extra `sections` (heading + columns + rows): drawn under the main table in the PDF and as their own worksheets in Excel (used by the technician report's materials summary).
-- `lib/inventory-export.ts` (client-safe) — Zod schema of the request (`kind` + page filters + `format`), messages, caps.
-  `lib/inventory-export-tables.ts` — one builder per list: filters → `ExportTable`. Pages that filter in the browser (All Items search /
+- `lib/inventory-export.ts` (client-safe). Zod schema of the request (`kind` + page filters + `format`), messages, caps.
+  `lib/inventory-export-tables.ts`; one builder per list: filters → `ExportTable`. Pages that filter in the browser (All Items search /
   group, Requests / Returns status tab + date range) are filtered again on the server with the **same** helpers (`matchesItemSearch`,
   `descendantIds`, `resolveRange`/`isInRange`, `buildRequestEntries`), so the file holds every matching row, not just the visible page.
-- `exportInventoryList(input)` in `dashboard/components/inventory-export-actions.ts` — `requireRole(["ADMIN","INVENTORY_MANAGER"])`, Zod
+- `exportInventoryList(input)` in `dashboard/components/inventory-export-actions.ts`, `requireRole(["ADMIN","INVENTORY_MANAGER"])`, Zod
   parse (dates must be real calendar days), builder, then file. Returns the existing `PdfResult` (base64 + mime) that
   `DownloadPdfButton` downloads. `InventoryExportButtons` is the two-button client component; give it the page's current filters.
 - Lists that were capped (requests / returns: newest lines; purchase orders; purchase returns; Restock Costs) read at most what the chosen file can hold and
   put "Showing the newest N of M …" in the file's header lines; their totals are aggregates over everything.
 - Limits: Excel ≤ 20,000 rows, PDF ≤ 5,000 rows (a 5,000-row PDF takes ~15 s to build and is ~1.2 MB); over the limit the user gets a
-  message ("use Excel / narrow the filters"). Nothing is streamed — the file comes back in the action response (Vercel's 4.5 MB limit is
+  message ("use Excel / narrow the filters"). Nothing is streamed; the file comes back in the action response (Vercel's 4.5 MB limit is
   far above these sizes).
 - Covered: All Items, Low Stock (low tab), Transactions (type filter, incl. Return and Supplier return), Requests, Returns, Purchase Orders
   (status + supplier), Purchase Returns (return-date range; one row per returned line, voided ones marked and left out of the totals),
@@ -461,7 +461,7 @@ Models: `EmployeeProfile` (1:1 User), `AttendanceRecord`, `EmployeeDocument`,
 create/delete/credential edits stay admin-only.
 
 - **Dates/months are Dubai-local strings** (`"YYYY-MM-DD"`, `"YYYY-MM"`) via
-  `lib/hr-dates.ts` (`todayYmdDubai`) — never `toISOString().slice`.
+  `lib/hr-dates.ts` (`todayYmdDubai`); never `toISOString().slice`.
 - **Employee profile** = route-segment tabs under `admin/employees/[slug]/`
   (`layout.tsx` + `ProfileTabs.tsx`; there is no Radix Tabs component): Overview,
   HR, Documents, Attendance, Tickets, Penalties, Handovers, Payslips, Leave,
@@ -470,7 +470,7 @@ create/delete/credential edits stay admin-only.
   + bonuses/incentives/overtime(month) − SALARY_DEDUCTION penalties(effectiveMonth); TICKET_REMOVAL is
   informational. Leave salary = override ?? basic × completed years −
   LEAVE_SALARY_DEDUCTION penalties. Salary Summary (`lib/hr-salary-summary.ts`) is
-  computed on demand (no month-end close — client declined).
+  computed on demand (no month-end close, client declined).
 - **Allowances and monthly payments** (Allowances tab; `lib/hr-allowances.ts` client-safe types/validation/overlap/log text,
   `lib/hr-allowances-server.ts` reads, actions in `admin/employees/[slug]/allowances/actions.ts`; hr_manager re-exports the page). Two kinds of money
   sit on top of basic: **recurring allowances** = `EmployeeAllowance` rows (`type` HOUSING / TRANSPORTATION / PHONE / OTHER with `customName`, `amount`,
@@ -483,8 +483,8 @@ create/delete/credential edits stay admin-only.
   `phone`, `otherAllowances` = itemised OTHER + general, `bonuses`, `incentives`, `overtime`), the clearance PDF and the Excel all read the same maths.
   Log actions `ALLOWANCE_*` / `PAYMENT_*` with old → new. `saveEmployeeAllowance` does the overlap check and the write in one transaction under `pg_advisory_xact_lock(hashtext('employee-allowance'), userId)` (a unique index cannot express "no overlapping months"), so two simultaneous saves cannot both pass.
 - **Airline tickets** (`AirlineTicket`, Tickets tab): `year` + `destination` + `value` + notes, plus the **entitlement period** `periodStartYear`/
-  `periodEndYear` shown "2026–2027" (`lib/hr-ticket-period.ts`: format, default end = start + 1, `validateTicketPeriod`: whole years, 2000–2100,
-  end ≥ start, ≤ 5 years apart). The pair is required whenever a ticket is saved; pre-existing rows keep NULL/NULL and render "—" (never backfilled).
+  `periodEndYear` shown "2026-2027" (`lib/hr-ticket-period.ts`: format, default end = start + 1, `validateTicketPeriod`: whole years, 2000-2100,
+  end ≥ start, ≤ 5 years apart). The pair is required whenever a ticket is saved; pre-existing rows keep NULL/NULL and render "-" (never backfilled).
   A DB CHECK mirrors the rules.
 - **Leave salary records** (`LeaveSalaryPayment`; `lib/hr-leave-salary.ts` client-safe maths/validation,
   `lib/hr-leave-salary-server.ts` reads, actions in `admin/employees/[slug]/leave-salary/actions.ts`, tab component beside it, HR-wide page
@@ -498,7 +498,7 @@ create/delete/credential edits stay admin-only.
   `deleteLeaveSalaryInstalment` (a mistaken payment; logged `LEAVE_SALARY_PAYMENT_DELETE`), `saveLeaveSalaryPayment` (create may carry a first payment = first instalment; an edit never
   touches payments). Every change to one record runs under `pg_advisory_xact_lock(hashtext('leave-salary'), id)`. An edit form carries the row's `updatedAt` and is **refused if the row changed
   since it was opened** (also when a payment was added/removed); lowering the amount below what is paid is refused. Each change is in the activity log as old → new. Formula (UAE: leave pay on the **basic** wage only,
-  month = 30 days): daily rate = `EmployeeProfile.basicSalary` ÷ 30; suggested amount = basic ÷ 30 × days, in whole fils, half-up — the
+  month = 30 days): daily rate = `EmployeeProfile.basicSalary` ÷ 30; suggested amount = basic ÷ 30 × days, in whole fils, half-up; the
   amount is HR-typed and editable, `basicSalary` is snapshotted on the row. Days go in steps of 0.5. `arrearsDays/arrearsAmount` = leave
   salary owed from earlier years and settled with this row (enter it here **or** as its own older-year row, not both); total due = amount +
   arrears; **status is derived** (`leaveSalaryStatusOf`: paid 0 = ACCRUED, < due = PARTLY_PAID, ≥ due = PAID), so list filters by status run in
@@ -526,8 +526,8 @@ create/delete/credential edits stay admin-only.
   - *Attendance* (`attendanceFigures`): present = PRESENT or LATE entries (late shown separately), absent = ABSENT entries, leave = approved leave days **without** an attendance entry
     (an entry wins, as on the attendance sheet), no entry = days up to today with neither. Calendar days include Fridays; there is no working-day calendar. Year: days present, leave days,
     penalties (count + AED; ticket removals have no amount) and bonuses (BONUS + INCENTIVE + OVERTIME, AED, by payslip month) per month, money summed in whole fils.
-  - *Job title*: `EmployeeProfile.jobTitle` (nullable, trimmed, ≤ 100 chars, DB CHECK; edited on the HR Profile tab, logged as `HR_JOB_TITLE_UPDATE` old → new, shown in the profile header); the report prints it or "—" (`JOB_TITLE_FALLBACK`).
-  - *What real data looked like (2026-12-08)*: a visit is a Start/End tap pair; the median visit lasts about 3 minutes and about 1 in 7 (588 of 4,286) was never ended or ended days later, so "hours" only count visits ended within 12 h and the report states how many were not timed. Attendance entries (few), materials logged on complaints, penalties and bonuses were (almost) empty for technicians, so those columns show zeros/"—" until staff use them.
+  - *Job title*: `EmployeeProfile.jobTitle` (nullable, trimmed, ≤ 100 chars, DB CHECK; edited on the HR Profile tab, logged as `HR_JOB_TITLE_UPDATE` old → new, shown in the profile header); the report prints it or "-" (`JOB_TITLE_FALLBACK`).
+  - *What real data looked like (2026-12-08)*: a visit is a Start/End tap pair; the median visit lasts about 3 minutes and about 1 in 7 (588 of 4,286) was never ended or ended days later, so "hours" only count visits ended within 12 h and the report states how many were not timed. Attendance entries (few), materials logged on complaints, penalties and bonuses were (almost) empty for technicians, so those columns show zeros/"-" until staff use them.
   - Queries are batched, never per job: visits, then in parallel jobs (with all visits for the status), responses, usages, attendance, leave (7 for a month, 6 for a year, counting the technician lookup).
 - **OTHER×3 rule:** every 3rd "Other" early leave in a month auto-creates a
   penalty of `round2(basic/30*2)` with `autoKey` `OTHER3-{userId}-{month}-{n}`;
@@ -538,7 +538,7 @@ create/delete/credential edits stay admin-only.
   employee's behalf. Approved leave shows as "V" on attendance sheets. Overlap
   checks run under `withLeaveLock`.
   **Edit / delete** (added 2026-12-09): ADMIN / HR_MANAGER (`requireHrAccess`) can edit any request from the Leave tab and the Leave Requests list
-  (`updateLeave` in `admin/hr/leave/actions.ts`: type, dates (days recounted), reason, HR note, and — for an already decided request — status Approved / Rejected /
+  (`updateLeave` in `admin/hr/leave/actions.ts`: type, dates (days recounted), reason, HR note, and, for an already decided request, status Approved / Rejected /
   Cancelled) and delete any request (`deleteLeave`, `askConfirm`). Both run under `withLeaveLock`; the edit form sends the row's `updatedAt` and is refused if the row changed
   since (also under the lock, then a conditional `updateMany`). Rules: a waiting request is decided with Approve / Reject (signatures), never through the edit; a decided one cannot go
   back to waiting; the result may not overlap the employee's other waiting / approved leave; moving a request to Approved needs both signatures when it requires them (the admin's can be
@@ -566,7 +566,7 @@ create/delete/credential edits stay admin-only.
 In-app only (there is no email/SMS sending). Bell in every role's header
 (`NotificationBell`, in each `components/app-header.tsx`) with the unread count and
 the latest 8; full list at `/dashboard/<role>/notifications` (`NotificationsPage`).
-- **Sending:** `notify()` in `lib/notifications.ts` (server-only, never throws — call
+- **Sending:** `notify()` in `lib/notifications.ts` (server-only, never throws; call
   after the write it describes, like `logActivity`). Pass `roles` and/or `userIds`;
   one `Notification` row is written **per recipient user**, so each user only ever
   reads their own rows (who may see what is decided at send time; a later role change
@@ -580,7 +580,7 @@ the latest 8; full list at `/dashboard/<role>/notifications` (`NotificationsPage
   `NotificationParts.tsx`; `type` is plain text, no migration needed.
 - **Senders so far:** `LOW_STOCK` (`lib/low-stock.ts`) and `INVENTORY_REQUEST` (end of
   `createInventoryRequestBatch`, after the transaction and activity log: ADMIN + INVENTORY_MANAGER get
-  one "New inventory request" per submission — item name for one line, "N items" for several —
+  one "New inventory request" per submission, item name for one line, "N items" for several,
   linked via `inventoryRequestsPathForRole`; no dedupe key, so it is never resolved).
 - Reads: `notification-actions.ts` (any signed-in role, always filtered by the
   caller's own `userId`). The bell polls every 60 s while the tab is visible and
@@ -589,23 +589,34 @@ the latest 8; full list at `/dashboard/<role>/notifications` (`NotificationsPage
 
 ## Cross-cutting conventions
 
+- **Clickable table rows:** a row that leads somewhere is a `LinkRow` (`components/ui/link-row.tsx`;
+  `href` null = plain row) with a real `<a>` in the first cell. A click anywhere in the row
+  navigates; Ctrl/Cmd/Shift/middle click opens a new tab; clicks on buttons, inputs, links,
+  menus and anything with `data-no-row-nav` are left to the control. The three
+  react-data-table lists (complaints, employees, items) are wrapped in `DataTableRowNav`
+  instead of using `onRowClicked`, because the library only reports clicks on the bare cell.
+  Tables with no destination (transactions, minimum stock, buildings, units) stay plain.
+- **Text style:** no em or en dashes anywhere (UI, PDF/Excel, docs, comments). Empty values
+  show "-". Older stored notes may still contain an em dash: the PO delivery-note parsers
+  (`deliveryNote`, `deliveryNoteOf`) accept both it and the new colon.
+
 - **Activity log:** call `logActivity` (`lib/activity-log.ts`, never throws) after
   every successful HR / inventory / complaint write; put name snapshots in
   `details` so entries survive user deletion.
 - **Arabic:** the language toggle (`components/LanguageToggle.tsx`) uses the
   Google Translate cookie. On top of that, messages are translated
   deterministically: `lib/messages-ar.ts` (`translateMessage`, exact-match dict +
-  regex patterns). Use `toast` / `showAlert` / `askConfirm` from `lib/notify.ts` —
+  regex patterns). Use `toast` / `showAlert` / `askConfirm` from `lib/notify.ts`,
   never raw sonner / `alert` / `confirm`. **Every new user-facing server message
   needs its Arabic added to `MESSAGES_AR`.** Elements whose text depends on the
   language get `translate="no"` (Google Translate rewriting React-managed nodes
   crashes React).
 - **Signatures:** `components/SignaturePad.tsx` (responsive); validate server-side
   with `isValidSignature` (`lib/signature-server.ts`) before storing or embedding.
-- **PDF text:** Helvetica/WinAnsi only — `toWinAnsi` (`lib/pdf-text.ts`) strips
-  non-Latin (keeps — – ·).
+- **PDF text:** Helvetica/WinAnsi only, `toWinAnsi` (`lib/pdf-text.ts`) strips
+  non-Latin (keeps, - ·).
 - **Optional numeric form fields:** use
-  `z.preprocess(v => v === "" ? undefined : v, z.coerce.number().optional())` —
+  `z.preprocess(v => v === "" ? undefined : v, z.coerce.number().optional())`,
   `z.coerce.number().optional().or(z.literal(""))` turns `""` into 0.
 - **Dates on the server:** `lib/dubai-time.ts` (server runs in UTC).
 
@@ -615,20 +626,20 @@ Buckets: `complaint-images` (public), `complaint-videos` (public, 50 MB, video
 MIME only), `inventory-images`, `employee-documents` (public, full URL stored),
 `inventory-bills` (PRIVATE, 5 MB, jpeg/png/pdf, signed links only). Bucket
 definitions live in the database (`storage.buckets`), so a DB restore can erase
-them — after any restore, check `listBuckets()` and recreate missing ones.
+them; after any restore, check `listBuckets()` and recreate missing ones.
 The project-wide upload cap is 50 MB (Supabase spend cap is kept on).
 
 ## Gotchas found the hard way
 
 - **Never call `window.history.replaceState` while Next restores a back/forward
-  navigation** — it deadlocks the router's action queue. react-data-table-component
+  navigation**; it deadlocks the router's action queue. react-data-table-component
   echoes `onChangePage` on remount, so URL-sync handlers in `data-table.tsx` no-op
   when the value didn't change. RDT `onRowClicked` only fires on cells with
   `data-tag="allowRowEvents"`.
-- Folders starting with `_` under `app/` are not routable — handy for a throwaway
+- Folders starting with `_` under `app/` are not routable, handy for a throwaway
   debug page.
 - The running dev server (and stray `tsx`/`next` node processes) lock Prisma's
-  query-engine DLL on Windows — stop them before `prisma generate`.
+  query-engine DLL on Windows; stop them before `prisma generate`.
 - Login page in browser tests: Google Translate injects extra text inputs; target
   `input[name="username"]` / `input[name="password"]`. The form is
   react-hook-form, so set values with a real fill/type, not `.value =`.

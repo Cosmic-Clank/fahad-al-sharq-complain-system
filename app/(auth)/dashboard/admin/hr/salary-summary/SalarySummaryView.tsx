@@ -50,7 +50,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 			</div>
 
 			{isCurrentMonth && (
-				<p className='text-xs text-gray-500'>This month is still in progress — totals will change as bonuses, overtime, deductions and attendance are recorded.</p>
+				<p className='text-xs text-gray-500'>This month is still in progress, so totals will change as bonuses, overtime, deductions and attendance are recorded.</p>
 			)}
 
 			{profileless.length > 0 && (
@@ -114,7 +114,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 								<TableCell className='text-center'>{row.present}</TableCell>
 								<TableCell className='text-center'>{row.late}</TableCell>
 								<TableCell className='text-center'>{row.absent}</TableCell>
-								<TableCell className='text-right'>{row.leaveSalaryPaid ? aed(row.leaveSalaryPaid) : "—"}</TableCell>
+								<TableCell className='text-right'>{row.leaveSalaryPaid ? aed(row.leaveSalaryPaid) : "-"}</TableCell>
 							</LinkRow>
 						))}
 					</TableBody>
@@ -136,7 +136,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 								<TableCell className='text-center'>{totals.present}</TableCell>
 								<TableCell className='text-center'>{totals.late}</TableCell>
 								<TableCell className='text-center'>{totals.absent}</TableCell>
-								<TableCell className='text-right'>{totals.leaveSalaryPaid ? aed(totals.leaveSalaryPaid) : "—"}</TableCell>
+								<TableCell className='text-right'>{totals.leaveSalaryPaid ? aed(totals.leaveSalaryPaid) : "-"}</TableCell>
 							</TableRow>
 						</TableFooter>
 					)}

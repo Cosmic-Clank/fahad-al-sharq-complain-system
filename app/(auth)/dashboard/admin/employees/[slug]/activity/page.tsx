@@ -53,7 +53,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 									<span className='text-xs text-gray-400'>{log.entityType}</span>
 									{log.actorId === userId && <Badge className='bg-blue-100 text-blue-800 text-xs'>did this</Badge>}
 								</div>
-								<p className='text-sm text-gray-700'>{log.details ?? "—"}</p>
+								<p className='text-sm text-gray-700'>{log.details ?? "-"}</p>
 							</div>
 							<span className='text-xs text-gray-500 whitespace-nowrap shrink-0'>{formatDubaiDateTime(log.createdAt)}</span>
 						</Card>

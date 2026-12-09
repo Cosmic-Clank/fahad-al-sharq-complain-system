@@ -107,10 +107,10 @@ function Detail({ report, complaintBase }: { report: DetailedReport; complaintBa
 										<span className={`text-xs px-2 py-0.5 rounded-full ${j.status === "Completed" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>{j.status === "Completed" ? "Completed" : "In progress"}</span>
 									</TableCell>
 									<TableCell className='whitespace-normal text-sm' translate='no'>
-										{j.materials.length ? materialsText(j) : "—"}
+										{j.materials.length ? materialsText(j) : "-"}
 									</TableCell>
 									<TableCell className='whitespace-normal text-sm' translate='no'>
-										{j.notes || "—"}
+										{j.notes || "-"}
 									</TableCell>
 								</LinkRow>
 							))}
@@ -119,7 +119,7 @@ function Detail({ report, complaintBase }: { report: DetailedReport; complaintBa
 							<TableFooter>
 								<TableRow>
 									<TableCell colSpan={4} className='font-medium'>
-										Total — {t.jobs} {t.jobs === 1 ? "job" : "jobs"}
+										Total: {t.jobs} {t.jobs === 1 ? "job" : "jobs"}
 									</TableCell>
 									<TableCell className='font-medium'>{t.visits}</TableCell>
 									<TableCell className='text-right font-medium whitespace-nowrap'>{formatMinutes(t.minutes)}</TableCell>
@@ -274,7 +274,7 @@ export async function TechnicianReportBody({ searchParams, employeesBase, compla
 					<ClipboardList className='h-6 w-6 text-primary' />
 					<h1 className='text-3xl font-bold'>Technician Activity Report</h1>
 				</div>
-				<p className='text-gray-600 mt-1'>What a technician did in a day, week, month or year — compiled from the jobs they worked, their visit times, notes, materials and attendance. Nothing is typed in; it is read from what the system already records.</p>
+				<p className='text-gray-600 mt-1'>What a technician did in a day, week, month or year, compiled from the jobs they worked, their visit times, notes, materials and attendance. Nothing is typed in; it is read from what the system already records.</p>
 			</div>
 
 			<TechnicianReportForm technicians={technicians} initial={initial} years={years} />

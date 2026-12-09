@@ -25,7 +25,7 @@ export const UNIT_KEY_MESSAGES = {
 
 /**
  * Turns the unit a form submitted ("PIECES", "CUSTOM:7", …) into what is stored, checking that a custom
- * unit exists and is active — unless it is the unit the item already has (`keepCustomUnitId`), because a
+ * unit exists and is active, unless it is the unit the item already has (`keepCustomUnitId`), because a
  * deactivated unit stays valid on the items that use it.
  */
 export async function resolveUnitKey(key: unknown, opts: { keepCustomUnitId?: number | null } = {}): Promise<ResolvedUnitKey> {

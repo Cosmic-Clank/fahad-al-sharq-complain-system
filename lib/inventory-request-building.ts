@@ -2,7 +2,7 @@
 //
 // New requests store `buildingName` explicitly (null = technician stock).
 // Older requests only have free text in `reason`, typed by the storekeeper as
-// "<building> #<flat>" or "<building>\nFLAT NO-<flat>" — this maps that text
+// "<building> #<flat>" or "<building>\nFLAT NO-<flat>"; this maps that text
 // onto the official Buildings list as best it can. Pure, so it's node-testable.
 
 export const STOCK_LABEL = "Stock (no building)";
@@ -25,7 +25,7 @@ const ALIASES: Record<string, string> = {
 /**
  * Every building that has been on the official list (as of Oct 2026). Buildings
  * can be removed from the Buildings page later, but their old requests must
- * still group under one proper name — so matching also checks this list.
+ * still group under one proper name, so matching also checks this list.
  */
 const KNOWN_BUILDINGS = [
 	"AL BASHA-1",

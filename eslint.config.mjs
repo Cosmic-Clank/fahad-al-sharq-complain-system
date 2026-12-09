@@ -10,7 +10,7 @@ const compat = new FlatCompat({
 });
 
 const eslintConfig = [
-  // Flat config doesn't read .eslintignore — generated Prisma client and build output stay out of lint
+  // Flat config doesn't read .eslintignore, generated Prisma client and build output stay out of lint
   { ignores: [".next/**", "node_modules/**", "app/generated/**", "storage-backup/**", "next-env.d.ts", "*.tsbuildinfo"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {

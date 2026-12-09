@@ -1,5 +1,5 @@
 // Technician activity report as a file (server only): the report is described as one `ExportTable` (+ a materials section)
-// and rendered by the shared helper in lib/table-export.ts — PDF (landscape for the job list, page numbers, Helvetica via
+// and rendered by the shared helper in lib/table-export.ts, PDF (landscape for the job list, page numbers, Helvetica via
 // toWinAnsi) and Excel.
 import { exportFileName, tableToPdfBase64, tableToXlsxBase64, type ExportCell, type ExportTable } from "./table-export";
 import {
@@ -16,10 +16,10 @@ import {
 
 export const HOURS_NOTE = `Hours = time between Start and End of visits that lasted at most ${MAX_COUNTED_VISIT_HOURS} h, overlapping visits counted once. Visits never ended, or longer than ${MAX_COUNTED_VISIT_HOURS} h, are counted as visits but add no hours.`;
 
-/** "08/12/2026", "03/12/2026, 05/12/2026", "01/12 – 20/12/2026 (6 days)" */
+/** "08/12/2026", "03/12/2026, 05/12/2026", "01/12 - 20/12/2026 (6 days)" */
 export function visitDaysText(days: string[]): string {
 	if (days.length <= 3) return days.map(dmy).join(", ");
-	return `${dmy(days[0])} – ${dmy(days[days.length - 1])} (${days.length} days)`;
+	return `${dmy(days[0])} - ${dmy(days[days.length - 1])} (${days.length} days)`;
 }
 
 /** "2" or "2 (1 not ended, 1 over 12 h)" */
@@ -106,7 +106,7 @@ function yearTable(r: YearReport): ExportTable {
 	const rows: ExportCell[][] = r.months.map((m) => [monthName(m.month), m.jobs, m.visits, decimalHours(m.minutes), m.daysPresent, m.leaveDays, m.penaltyCount, m.penaltyAmount, m.bonusAmount]);
 	rows.push(["Year total", t.jobs, t.visits, decimalHours(t.minutes), t.daysPresent, t.leaveDays, t.penaltyCount, t.penaltyAmount, t.bonusAmount]);
 	return {
-		title: `Technician Activity Report — Yearly Summary`,
+		title: `Technician Activity Report - Yearly Summary`,
 		fileBase: `technician-report-${r.header.technicianId}-year-${r.header.from.slice(0, 4)}`,
 		filters: headerLines(r),
 		summary: [

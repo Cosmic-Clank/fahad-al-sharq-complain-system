@@ -21,7 +21,7 @@ function signed(n: number): string {
  * Sets the store quantity of an item to the quantity actually counted, and records why.
  * Atomic: the quantity only changes if it still equals what the user saw (`expectedQuantity`);
  * otherwise nothing is written and the user is told the stock moved meanwhile.
- * Only the store's stock is adjusted — technicians' own stock (EmployeeInventory) is untouched.
+ * Only the store's stock is adjusted, technicians' own stock (EmployeeInventory) is untouched.
  */
 export async function adjustInventoryStock(input: AdjustStockInput): Promise<AdjustStockResult> {
 	const actor = await requireRole(["ADMIN", "INVENTORY_MANAGER"]);

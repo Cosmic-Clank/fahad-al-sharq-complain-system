@@ -34,7 +34,7 @@ function requireInventoryAccess() {
 
 interface UsageEntry {
 	date: Date;
-	/** Which building (see UsageReportFilters.building) — entries are grouped and filtered by this */
+	/** Which building (see UsageReportFilters.building), entries are grouped and filtered by this */
 	buildingKey: string;
 	/** Its name to show: the building's CURRENT name, the stored text for rows not linked, STOCK_LABEL when not tied to a building */
 	building: string;
@@ -239,7 +239,7 @@ const green = rgb(0.13, 0.55, 0.28);
 
 
 /**
- * Detailed PDF: per building, an item summary table plus the full usage log —
+ * Detailed PDF: per building, an item summary table plus the full usage log:
  * every individual entry with date, quantity, employee, complaint and notes.
  */
 export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Promise<PdfResult> {
@@ -280,7 +280,7 @@ export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Pro
 	// ── Report header ──
 	text("Fahad Al Sharq AC Systems LLC", MARGIN, 14, { bold: true });
 	y -= 18;
-	text("Inventory Usage by Building — Detailed Report", MARGIN, 11, { bold: true, color: subt });
+	text("Inventory Usage by Building - Detailed Report", MARGIN, 11, { bold: true, color: subt });
 	y -= 14;
 	const rangeLabel = [
 		filters.from || filters.to ? `Period: ${filters.from ?? "beginning"} to ${filters.to ?? "today"}` : "Period: all time",
@@ -351,7 +351,7 @@ export async function exportUsageByBuildingPdf(filters: UsageReportFilters): Pro
 			const where = u.complaint
 				? `complaint #${u.complaint.id} (apt ${u.complaint.apartmentNumber}, ${u.complaint.customerName})`
 				: [u.location ? `flat/room ${u.location}` : null, u.technician ? `for ${u.technician}` : null, "issued from store"].filter(Boolean).join(", ");
-			const lineText = `${date}  —  ${u.inventory.itemName}: ${pdfQty(u.quantity, u.inventory.unit)}  ·  by ${u.by}  ·  ${where}`;
+			const lineText = `${date}  -  ${u.inventory.itemName}: ${pdfQty(u.quantity, u.inventory.unit)}  ·  by ${u.by}  ·  ${where}`;
 			text(lineText.length > 118 ? `${lineText.slice(0, 115)}...` : lineText, MARGIN + 10, 8.5);
 			y -= 12;
 			if (u.notes) {

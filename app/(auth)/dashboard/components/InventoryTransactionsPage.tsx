@@ -141,13 +141,13 @@ export default async function InventoryTransactionsPage({ searchParams, role = "
 										<TableCell className='text-sm text-gray-500'>
 											{txn.voidedAt && (
 												<div className='text-xs text-red-700'>
-													Voided {formatDubaiDateTime(txn.voidedAt)} by {txn.voidedByName ?? "—"}
-													{txn.voidReason ? ` — ${txn.voidReason}` : ""}
+													Voided {formatDubaiDateTime(txn.voidedAt)} by {txn.voidedByName ?? "-"}
+													{txn.voidReason ? `: ${txn.voidReason}` : ""}
 												</div>
 											)}
 											{txn.editedAt && !txn.voidedAt && (
 												<div className='text-xs text-amber-700'>
-													Corrected {formatDubaiDateTime(txn.editedAt)} by {txn.editedByName ?? "—"}
+													Corrected {formatDubaiDateTime(txn.editedAt)} by {txn.editedByName ?? "-"}
 													{txn.originalQuantity !== null ? ` (quantity was ${formatQty(txn.originalQuantity, txn.inventory)})` : ""}
 												</div>
 											)}

@@ -110,11 +110,11 @@ export default async function PurchaseReturnsPage({ filters, role }: { filters: 
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Net (before VAT)</p>
-					<p className='text-2xl font-bold'>{hasVat ? `AED ${aed(net)}` : "—"}</p>
+					<p className='text-2xl font-bold'>{hasVat ? `AED ${aed(net)}` : "-"}</p>
 				</Card>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>VAT</p>
-					<p className='text-2xl font-bold'>{hasVat ? `AED ${aed(vat)}` : "—"}</p>
+					<p className='text-2xl font-bold'>{hasVat ? `AED ${aed(vat)}` : "-"}</p>
 				</Card>
 			</div>
 
@@ -163,7 +163,7 @@ export default async function PurchaseReturnsPage({ filters, role }: { filters: 
 											{r.voided && (
 												<span className='block text-xs text-red-700 mt-1'>
 													Voided {r.voidedBy}
-													{r.voidReason ? ` — ${r.voidReason}` : ""}
+													{r.voidReason ? `: ${r.voidReason}` : ""}
 												</span>
 											)}
 										</TableCell>

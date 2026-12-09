@@ -10,7 +10,7 @@ export interface ActivityLogInput {
 }
 
 /**
- * Write an activity-log entry. Never throws — logging must not break the
+ * Write an activity-log entry. Never throws, logging must not break the
  * action being logged. Call from server actions after a successful write.
  */
 export async function logActivity(input: ActivityLogInput): Promise<void> {

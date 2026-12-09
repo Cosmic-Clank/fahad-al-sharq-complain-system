@@ -36,7 +36,7 @@ export function buildAttendanceWorkbook(month: string, employees: AttendanceXlsx
 	// Title + legend
 	ws.mergeCells(1, 1, 1, totalCols);
 	const title = ws.getCell(1, 1);
-	title.value = `Fahad Al Sharq AC Systems LLC — Attendance Sheet — ${monthLabel(month)}`;
+	title.value = `Fahad Al Sharq AC Systems LLC - Attendance Sheet - ${monthLabel(month)}`;
 	title.font = { bold: true, size: 13 };
 	ws.mergeCells(2, 1, 2, totalCols);
 	const legend = ws.getCell(2, 1);
@@ -128,7 +128,7 @@ export function buildUsageWorkbook(rows: UsageXlsxRow[], rangeLabel: string): Ex
 	const ws = wb.addWorksheet("Usage by Building", { views: [{ state: "frozen", ySplit: 4 }] });
 
 	ws.mergeCells("A1:G1");
-	ws.getCell("A1").value = `Fahad Al Sharq AC Systems LLC — Inventory Usage by Building`;
+	ws.getCell("A1").value = `Fahad Al Sharq AC Systems LLC - Inventory Usage by Building`;
 	ws.getCell("A1").font = { bold: true, size: 13 };
 	ws.mergeCells("A2:G2");
 	ws.getCell("A2").value = rangeLabel;
@@ -188,7 +188,7 @@ export function buildSalarySummaryWorkbook(summary: SalarySummary): ExcelJS.Work
 	const money = "#,##0.00";
 
 	ws.mergeCells(1, 1, 1, headers.length);
-	ws.getCell(1, 1).value = `Fahad Al Sharq AC Systems LLC — Monthly Salary Summary — ${monthLabel(summary.month)}`;
+	ws.getCell(1, 1).value = `Fahad Al Sharq AC Systems LLC - Monthly Salary Summary - ${monthLabel(summary.month)}`;
 	ws.getCell(1, 1).font = { bold: true, size: 13 };
 	ws.mergeCells(2, 1, 2, headers.length);
 	ws.getCell(2, 1).value = "Amounts in AED. Net = basic + allowances (housing, transportation, phone, other & general) + bonuses + incentives + overtime − salary deductions. Other & general = itemised 'Other' allowances plus the older general (not itemised) allowance. Gross = Basic + Housing + Transportation + Phone + Other & general + Bonuses + Incentives + Overtime (there is no separate total-allowances column, so the row adds up exactly). Attendance = days recorded this month. Leave salary paid = leave salary paid with a payment date in this month (not part of Net Pay).";
@@ -282,7 +282,7 @@ export function buildRestockCostWorkbook(rows: RestockCostXlsxRow[], rangeLabel:
 	const ws = wb.addWorksheet("Restock Costs", { views: [{ state: "frozen", ySplit: 4 }] });
 
 	ws.mergeCells("A1:I1");
-	ws.getCell("A1").value = "Fahad Al Sharq AC Systems LLC — Restock Costs (material purchases)";
+	ws.getCell("A1").value = "Fahad Al Sharq AC Systems LLC - Restock Costs (material purchases)";
 	ws.getCell("A1").font = { bold: true, size: 13 };
 	ws.mergeCells("A2:I2");
 	ws.getCell("A2").value = rangeLabel;
@@ -399,7 +399,7 @@ export function buildEarningsWorkbook(rows: EarningsXlsxRow[], title: string): E
 	const MONEY = "#,##0.00";
 
 	ws.mergeCells(1, 1, 1, LAST);
-	ws.getCell("A1").value = "Fahad Al Sharq AC Systems LLC — Private Job Earnings";
+	ws.getCell("A1").value = "Fahad Al Sharq AC Systems LLC - Private Job Earnings";
 	ws.getCell("A1").font = { bold: true, size: 13 };
 	ws.mergeCells(2, 1, 2, LAST);
 	ws.getCell("A2").value = title;
@@ -435,7 +435,7 @@ export function buildEarningsWorkbook(rows: EarningsXlsxRow[], title: string): E
 			wsRow.getCell(9).numFmt = MONEY;
 		} else {
 			// recorded before VAT was added: only the total is known
-			for (const c of [7, 8, 9]) wsRow.getCell(c).value = "—";
+			for (const c of [7, 8, 9]) wsRow.getCell(c).value = "-";
 		}
 		wsRow.getCell(10).value = row.total;
 		wsRow.getCell(10).numFmt = MONEY;
@@ -466,7 +466,7 @@ export function buildEarningsWorkbook(rows: EarningsXlsxRow[], title: string): E
 		totalLine("Total earned (incl. VAT):", null, null, t.total);
 		r += 1;
 		ws.mergeCells(r, 1, r, LAST);
-		ws.getCell(r, 1).value = "Jobs without a VAT breakdown were recorded before VAT was added to this report: only their total is known (shown as —), so they are in the Total only, never in Labour or VAT.";
+		ws.getCell(r, 1).value = "Jobs without a VAT breakdown were recorded before VAT was added to this report: only their total is known (shown as -), so they are in the Total only, never in Labour or VAT.";
 		ws.getCell(r, 1).font = { size: 9, italic: true, color: { argb: "FF6B7280" } };
 	}
 
@@ -492,7 +492,7 @@ export function buildLeaveSalaryWorkbook(rows: LeaveSalaryRow[], filterLabel: st
 	const headers = ["Employee", "Year", "Leave days", "Basic salary", "Daily rate", "Leave salary", "Arrears days", "Arrears amount", "Total due", "Paid", "Unpaid", "Last payment date", "Status", "Notes", "Payments (amount on date)"];
 
 	ws.mergeCells(1, 1, 1, headers.length);
-	ws.getCell(1, 1).value = "Fahad Al Sharq AC Systems LLC — Leave Salary";
+	ws.getCell(1, 1).value = "Fahad Al Sharq AC Systems LLC - Leave Salary";
 	ws.getCell(1, 1).font = { bold: true, size: 13 };
 	ws.mergeCells(2, 1, 2, headers.length);
 	ws.getCell(2, 1).value = `${filterLabel}. Amounts in AED. Leave salary = basic / 30 x days (editable); total due = leave salary + arrears; unpaid = total due - paid.`;

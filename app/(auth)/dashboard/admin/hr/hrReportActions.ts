@@ -130,7 +130,7 @@ export async function exportAttendanceSheetPdf(month: string): Promise<PdfResult
 
 	for (let start = 0; start < Math.max(users.length, 1); start += perPage) {
 		const page = doc.addPage([W, H]);
-		drawHeader(page, fontBold, font, `Attendance Sheet — ${monthLabel(month)}`, `Generated ${todayYmdDubai()} by ${admin.name} · P = Present, L = Late, A = Absent, V = On leave, * = early leave`, W);
+		drawHeader(page, fontBold, font, `Attendance Sheet - ${monthLabel(month)}`, `Generated ${todayYmdDubai()} by ${admin.name} · P = Present, L = Late, A = Absent, V = On leave, * = early leave`, W);
 
 		let y = H - M - 76;
 		// Day header row
@@ -183,7 +183,7 @@ export async function exportPayslipPdf(userId: number, month: string): Promise<P
 	const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
 	const page = doc.addPage([A4W, A4H]);
 
-	drawHeader(page, fontBold, font, `Payslip — ${monthLabel(month)}`, `Employee: ${user.fullName} (@${user.username}) · Generated ${todayYmdDubai()}`, A4W);
+	drawHeader(page, fontBold, font, `Payslip - ${monthLabel(month)}`, `Employee: ${user.fullName} (@${user.username}) · Generated ${todayYmdDubai()}`, A4W);
 
 	let y = A4H - M - 90;
 	const amountX = A4W - M - 90;
@@ -294,7 +294,7 @@ export async function exportSalarySummaryPdf(month: string): Promise<PdfResult> 
 	const pageCount = Math.max(1, Math.ceil(summary.rows.length / perPage));
 	for (let p = 0; p < pageCount; p++) {
 		const page = doc.addPage([W, H]);
-		drawHeader(page, fontBold, font, `Monthly Salary Summary — ${monthLabel(month)}`, `Generated ${todayYmdDubai()} by ${actor.name} · Amounts in AED · Page ${p + 1} of ${pageCount}`, W);
+		drawHeader(page, fontBold, font, `Monthly Salary Summary - ${monthLabel(month)}`, `Generated ${todayYmdDubai()} by ${actor.name} · Amounts in AED · Page ${p + 1} of ${pageCount}`, W);
 
 		let y = H - M - 80;
 		drawRow(page, y, cols.map((c) => c.label), true, cols.map(() => subt));
@@ -312,7 +312,7 @@ export async function exportSalarySummaryPdf(month: string): Promise<PdfResult> 
 			page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: rowH, color: rgb(0.95, 0.96, 0.97) });
 			drawRow(page, y, cellsFor(`TOTAL (${summary.rows.length})`, summary.totals), true, colorsFor(summary.totals));
 			if (summary.rows.some((r) => !r.hasProfile)) {
-				page.drawText("* No HR profile — salary fields are 0.", { x: M, y: y - 28, size: 8, font, color: subt });
+				page.drawText("* No HR profile, so salary fields are 0.", { x: M, y: y - 28, size: 8, font, color: subt });
 			}
 			page.drawText("Other/gen. = itemised 'Other' allowances plus the older general (not itemised) allowance. Gross = basic + allowances (housing, transport, phone, other/gen.) + bonuses + incentives + overtime.", { x: M, y: y - 40, size: 8, font, color: subt });
 			page.drawText("Leave paid = leave salary paid with a payment date in this month; it is not part of Net Pay.", { x: M, y: y - 52, size: 8, font, color: subt });
@@ -684,7 +684,7 @@ export async function exportJointLetterPdf(letterId: number): Promise<PdfResult>
 	if (letter.penalty) field("Penalty:", describePenalty(letter.penalty));
 	y -= 14;
 
-	// Body — paragraphs kept, long lines wrapped, continues onto new pages
+	// Body, paragraphs kept, long lines wrapped, continues onto new pages
 	const size = 10.5;
 	const leading = 15;
 	for (const paragraph of letter.body.replace(/\r\n/g, "\n").split("\n")) {
@@ -722,8 +722,8 @@ export async function exportJointLetterPdf(letterId: number): Promise<PdfResult>
 			page.drawText("(signature could not be rendered)", { x: x + 8, y: y - boxH / 2, size: 8, font, color: subt });
 		}
 	};
-	await drawSignature(`Employee — ${toWinAnsi(letter.user.fullName).slice(0, 28)}`, letter.employeeSignatureBase64, M);
-	await drawSignature(`For the company — ${toWinAnsi(letter.signedByAdminName ?? letter.createdByName).slice(0, 22)}`, letter.adminSignatureBase64, M + boxW + 20);
+	await drawSignature(`Employee: ${toWinAnsi(letter.user.fullName).slice(0, 28)}`, letter.employeeSignatureBase64, M);
+	await drawSignature(`For the company: ${toWinAnsi(letter.signedByAdminName ?? letter.createdByName).slice(0, 22)}`, letter.adminSignatureBase64, M + boxW + 20);
 
 	return finish(doc, `joint-letter-${letter.id}-${letter.user.username}.pdf`);
 }

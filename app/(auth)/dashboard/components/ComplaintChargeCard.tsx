@@ -121,7 +121,7 @@ function ChargeForm({ complaintId, charge }: { complaintId: number; charge: Comp
 				<p className='text-xs text-gray-700 mt-1' data-testid='charge-saved'>
 					{saved
 						? `Saved: labour AED ${aed(saved.net)} + VAT ${saved.rate}% AED ${aed(saved.vat)} = total AED ${aed(saved.gross)}`
-						: `Saved: total AED ${aed(charge.amount)} (recorded before VAT was added — no labour / VAT split)`}
+						: `Saved: total AED ${aed(charge.amount)} (recorded before VAT was added, so no labour / VAT split)`}
 				</p>
 			)}
 		</div>

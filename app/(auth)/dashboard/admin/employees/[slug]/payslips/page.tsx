@@ -42,7 +42,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 		<div className='space-y-4 max-w-3xl'>
 			<div className='flex items-center justify-between flex-wrap gap-3'>
 				<h2 className='text-lg font-semibold flex items-center gap-2'>
-					<Receipt className='w-5 h-5 text-primary' /> Payslip — {monthLabel(month)}
+					<Receipt className='w-5 h-5 text-primary' /> Payslip - {monthLabel(month)}
 				</h2>
 				<div className='flex items-center gap-2'>
 					<Button variant='outline' size='sm' asChild>
@@ -62,7 +62,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 			{!profile && (
 				<div className='flex items-start gap-2 text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-md p-3'>
 					<AlertTriangle className='w-4 h-4 mt-0.5 shrink-0' />
-					<span>No HR profile — salary fields are 0. Set basic salary in the HR Profile tab and allowances in the Allowances tab.</span>
+					<span>No HR profile, so salary fields are 0. Set basic salary in the HR Profile tab and allowances in the Allowances tab.</span>
 				</div>
 			)}
 
@@ -107,7 +107,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 						{infoPenalties.map((p, i) => (
 							<li key={i}>
 								{p.type === "LEAVE_SALARY_DEDUCTION" ? `Leave salary deduction${p.amount ? ` of AED ${p.amount.toFixed(2)}` : ""}` : "Ticket removal"}
-								{p.details ? ` — ${p.details}` : ""}
+								{p.details ? `: ${p.details}` : ""}
 							</li>
 						))}
 					</ul>

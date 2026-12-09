@@ -282,7 +282,7 @@ function GroupDialog({ state, groups, onClose }: { state: DialogState; groups: I
 							render={({ field }) => (
 								<FormItem>
 									<FormLabel>Parent group</FormLabel>
-									<GroupSelect options={options} value={field.value} onChange={field.onChange} excludeIds={excluded} extra={[{ value: ROOT, label: "None — main group" }]} disabled={saving} />
+									<GroupSelect options={options} value={field.value} onChange={field.onChange} excludeIds={excluded} extra={[{ value: ROOT, label: "None (main group)" }]} disabled={saving} />
 									<FormMessage />
 								</FormItem>
 							)}

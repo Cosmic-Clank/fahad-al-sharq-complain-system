@@ -8,7 +8,7 @@ const ONE_YEAR = 60 * 60 * 24 * 365;
 
 function setArabicCookies() {
 	const hostname = window.location.hostname;
-	// Persistent, like the stored preference — session cookies vanished on browser restart
+	// Persistent, like the stored preference, session cookies vanished on browser restart
 	document.cookie = `googtrans=/en/ar; path=/; max-age=${ONE_YEAR}; SameSite=Lax`;
 	document.cookie = `googtrans=/en/ar; path=/; domain=${hostname}; max-age=${ONE_YEAR}; SameSite=Lax`;
 }

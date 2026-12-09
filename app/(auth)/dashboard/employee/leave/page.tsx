@@ -35,7 +35,7 @@ async function page() {
 					<CalendarHeart className='h-6 w-6 text-primary' />
 					<h1 className='text-3xl font-bold'>My Leave</h1>
 				</div>
-				<p className='text-gray-600 mt-1'>Ask for time off here. The admin will approve or reject your request — you can see the answer below.</p>
+				<p className='text-gray-600 mt-1'>Ask for time off here. The admin will approve or reject your request. You can see the answer below.</p>
 			</div>
 
 			<Card className='p-6'>

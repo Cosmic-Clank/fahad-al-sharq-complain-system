@@ -52,7 +52,7 @@ export interface RestockCostRow extends RestockCostXlsxRow {
 }
 
 export interface RestockCostReport {
-	/** Restocks and purchase returns (negative rows), newest first — at most the row cap. Every figure below covers ALL matching rows, not just these. */
+	/** Restocks and purchase returns (negative rows), newest first, at most the row cap. Every figure below covers ALL matching rows, not just these. */
 	rows: RestockCostRow[];
 	/** Rows (restocks + returns) matching the filters, and how many of them `rows` holds; `capped` when some are left out */
 	rowsTotal: number;
@@ -81,12 +81,12 @@ function requireInventoryAccess() {
 	return requireRole(["ADMIN", "INVENTORY_MANAGER"]);
 }
 
-/** "Received on PO-00012 — note" → "note" (a plain delivery has no note). Other notes are returned as they are. */
+/** "Received on PO-00012: note" (older rows used an em dash instead of the colon) → "note" (a plain delivery has no note). Other notes are returned as they are. */
 function deliveryNoteOf(notes: string | null, purchaseOrderId: number): string | null {
 	if (!notes) return null;
 	const prefix = `Received on ${poNumber(purchaseOrderId)}`;
 	if (!notes.startsWith(prefix)) return notes;
-	return notes.slice(prefix.length).replace(/^\s*—\s*/, "").trim() || null;
+	return notes.slice(prefix.length).replace(/^\s*[\u2014:]\s*/, "").trim() || null;
 }
 
 function dubaiStamp(d: Date): string {
@@ -194,7 +194,7 @@ async function loadRestocks(range: { from?: Date; to?: Date }, cap: number, with
 			vatAmount: t.vatAmount !== null ? 0 - t.vatAmount : null,
 			net: net !== null ? 0 - net : null,
 			recordedBy: t.recordedByName,
-			notes: t.purchaseReturn ? `Returned to supplier — ${t.purchaseReturn.reason}` : "Returned to supplier",
+			notes: t.purchaseReturn ? `Returned to supplier: ${t.purchaseReturn.reason}` : "Returned to supplier",
 			day: dubaiDayOf(t.createdAt),
 			userNote: "",
 			supplierName: t.purchaseOrder?.supplier.name ?? null,
@@ -233,10 +233,10 @@ async function loadRestocks(range: { from?: Date; to?: Date }, cap: number, with
 			supplierName: t.purchaseOrder?.supplier.name ?? t.supplierName,
 			purchaseOrderId: t.purchaseOrderId,
 			poNumber: t.purchaseOrderId !== null ? poNumber(t.purchaseOrderId) : null,
-			editedBy: t.editedAt ? `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "—"}` : null,
+			editedBy: t.editedAt ? `${dubaiStamp(t.editedAt)} by ${t.editedByName ?? "-"}` : null,
 			originalQuantity: t.originalQuantity,
 			unitPrice: t.cost !== null && t.quantity > 0 ? round2(t.cost / t.quantity) : null,
-			voidedBy: t.voidedAt ? `${dubaiStamp(t.voidedAt)} by ${t.voidedByName ?? "—"}` : null,
+			voidedBy: t.voidedAt ? `${dubaiStamp(t.voidedAt)} by ${t.voidedByName ?? "-"}` : null,
 			voidReason: t.voidReason,
 			hasBill: !!t.billPath,
 			billUrl: t.billPath ? (links.get(t.billPath) ?? null) : null,
@@ -401,7 +401,7 @@ async function buildReport(filters: RestockCostFilters, cap: number, withBillLin
 /**
  * The newest restocks (and returns) in the range with their cost and bill, and the totals per month.
  * At most `rowCap` rows are returned (the page's default, or up to the export limit); every total is a database
- * aggregate over ALL matching rows, so a capped list never changes a figure — `capped` says it was cut.
+ * aggregate over ALL matching rows, so a capped list never changes a figure, `capped` says it was cut.
  */
 export async function getRestockCostReport(filters: RestockCostFilters, rowCap?: number, withBillLinks = true): Promise<RestockCostReport> {
 	if (!(await requireInventoryAccess())) return emptyReport();

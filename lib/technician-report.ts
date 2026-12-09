@@ -10,7 +10,7 @@ export type PeriodMode = (typeof PERIOD_MODES)[number];
 
 export const PERIOD_MODE_LABELS: Record<PeriodMode, string> = {
 	DAY: "Day",
-	WEEK: "Week (Mon–Sun)",
+	WEEK: "Week (Mon-Sun)",
 	MONTH: "Month",
 	CUSTOM: "Custom range",
 	YEAR: "Year",
@@ -56,7 +56,7 @@ export interface ReportPeriod {
 	days: number;
 	/** The year, for YEAR */
 	year?: number;
-	/** "Week 07/12/2026 – 13/12/2026" */
+	/** "Week 07/12/2026 - 13/12/2026" */
 	label: string;
 }
 
@@ -91,26 +91,26 @@ export function resolvePeriod(input: ReportInput): { ok: true; period: ReportPer
 			const dow = new Date(`${input.date}T00:00:00Z`).getUTCDay(); // 0 = Sunday
 			const monday = addDaysYmd(input.date, -((dow + 6) % 7));
 			const sunday = addDaysYmd(monday, 6);
-			return { ok: true, period: build("WEEK", monday, sunday, `Week ${dmy(monday)} – ${dmy(sunday)}`) };
+			return { ok: true, period: build("WEEK", monday, sunday, `Week ${dmy(monday)} - ${dmy(sunday)}`) };
 		}
 		case "MONTH": {
 			if (!input.month) return { ok: false, message: "Choose a month." };
 			const first = `${input.month}-01`;
 			const last = addDaysYmd(`${addDaysYmd(first, 31).slice(0, 8)}01`, -1);
-			return { ok: true, period: build("MONTH", first, last, `${monthName(input.month)} (${dmy(first)} – ${dmy(last)})`) };
+			return { ok: true, period: build("MONTH", first, last, `${monthName(input.month)} (${dmy(first)} - ${dmy(last)})`) };
 		}
 		case "CUSTOM": {
 			if (!input.from || !input.to) return { ok: false, message: "Choose both dates of the range." };
 			let { from, to } = input;
 			if (from > to) [from, to] = [to, from];
 			if (daysBetween(from, to) > MAX_DETAIL_DAYS) return { ok: false, message: "The range is longer than one year. Choose a shorter range, or use the Year report." };
-			return { ok: true, period: build("CUSTOM", from, to, from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`) };
+			return { ok: true, period: build("CUSTOM", from, to, from === to ? dmy(from) : `${dmy(from)} - ${dmy(to)}`) };
 		}
 		case "YEAR": {
 			if (!input.year) return { ok: false, message: "Choose a year." };
 			const from = `${input.year}-01-01`;
 			const to = `${input.year}-12-31`;
-			return { ok: true, period: build("YEAR", from, to, `Year ${input.year} (${dmy(from)} – ${dmy(to)})`, input.year) };
+			return { ok: true, period: build("YEAR", from, to, `Year ${input.year} (${dmy(from)} - ${dmy(to)})`, input.year) };
 		}
 	}
 }
@@ -328,4 +328,4 @@ export function sumAed(values: number[]): number {
 }
 
 /** Printed when the HR profile has no job title */
-export const JOB_TITLE_FALLBACK = "—";
+export const JOB_TITLE_FALLBACK = "-";

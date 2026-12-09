@@ -113,7 +113,7 @@ export default function ReportGenerator() {
 					return;
 				}
 
-				// Building flow — send all chosen filters together
+				// Building flow; send all chosen filters together
 				const payload: any = {
 					criterion: "buildingName",
 					value: selected?.value ?? "",
@@ -492,7 +492,7 @@ export default function ReportGenerator() {
 											<td className='font-medium'>{r.customerName}</td>
 											<td>{r.customerPhone}</td>
 											<td>{r.buildingName}</td>
-											<td>{r.apartmentNumber ?? "—"}</td>
+											<td>{r.apartmentNumber ?? "-"}</td>
 											<td>{formatDateTime(r.createdAt)}</td>
 										</tr>
 									))

@@ -69,7 +69,7 @@ export async function getInventoryRequestList(rowCap: number = LIST_PAGE_CAP): P
 }
 
 /**
- * One request by id — the line itself, or every line of its multi-item request — for the `?request=<id>` view that the
+ * One request by id (the line itself, or every line of its multi-item request) for the `?request=<id>` view that the
  * stock-movement links open. Independent of the list cap (an old request still opens). Approvers only; [] when it does not exist.
  */
 export async function getInventoryRequestFocus(requestId: number): Promise<Awaited<ReturnType<typeof findLines>>> {
@@ -235,7 +235,7 @@ function withRejectionNote(notes: string | null, reason: string): string | null 
  * employee's stock. Runs in one transaction and only claims the request while it is still
  * PENDING, so a double click or two approvers can't approve twice, and stock is only
  * decremented while enough remains. Works for single requests and for one line of a group.
- * `_approverId` is ignored — the logged-in user is the approver.
+ * `_approverId` is ignored; the logged-in user is the approver.
  */
 export async function approveInventoryRequest(requestId: number, _approverId?: number): Promise<ApprovalResult> {
 	const actor = await requireRole([...APPROVER_ROLES]);
@@ -259,7 +259,7 @@ export async function approveInventoryRequest(requestId: number, _approverId?: n
 }
 
 /**
- * Approve every still-pending line of a grouped request — all or nothing. One transaction: if any
+ * Approve every still-pending line of a grouped request; all or nothing. One transaction: if any
  * line lacks stock (or was approved/rejected in the meantime and nothing is left), nothing changes,
  * and the message names the short items so the approver can approve/reject lines one by one instead.
  */

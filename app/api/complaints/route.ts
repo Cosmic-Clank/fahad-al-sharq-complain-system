@@ -164,7 +164,7 @@ export async function POST(req: NextRequest) {
 		);
 	}
 
-	// Random folder per complaint (photo URLs are public — don't put the customer's email in them)
+	// Random folder per complaint (photo URLs are public; don't put the customer's email in them)
 	const directoryName = nanoid();
 	const discardImages = async () => {
 		if (uploadedImagePaths.length) await supabaseAdminClient.storage.from(IMAGE_BUCKET).remove(uploadedImagePaths).catch(() => undefined);

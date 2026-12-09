@@ -1,6 +1,6 @@
 // Records (Complaint, InventoryRequest) point to their building by id (`buildingId` → Buildings). Their `buildingName` text is a
 // snapshot taken when the record was made; it is read only for rows that are not linked yet (old rows the backfill could not
-// match, or rows the previous app version wrote before the backfill was re-run). Client-safe: no database access here —
+// match, or rows the previous app version wrote before the backfill was re-run). Client-safe: no database access here,
 // the database side is lib/building-link-server.ts. See docs/ARCHITECTURE.md → "Buildings".
 
 /** Select / include this as `building` wherever a record's building name is shown. */

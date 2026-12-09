@@ -168,13 +168,13 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 												{PENALTY_TYPE_LABELS[p.type] ?? p.type}
 											</span>
 										</TableCell>
-										<TableCell className='font-medium'>{p.amount !== null ? `AED ${p.amount.toFixed(2)}` : "—"}</TableCell>
+										<TableCell className='font-medium'>{p.amount !== null ? `AED ${p.amount.toFixed(2)}` : "-"}</TableCell>
 										<TableCell>{p.effectiveMonth}</TableCell>
 										<TableCell className='text-sm'>{p.decidedBy}</TableCell>
 										<TableCell className='text-sm text-gray-600 max-w-56'>
-											<div className='truncate' title={`${p.details ?? ""}${p.note ? ` — ${p.note}` : ""}`}>
-												{p.details ?? "—"}
-												{p.note && <span className='text-gray-400'> — {p.note}</span>}
+											<div className='truncate' title={`${p.details ?? ""}${p.note ? ` - ${p.note}` : ""}`}>
+												{p.details ?? "-"}
+												{p.note && <span className='text-gray-400'> - {p.note}</span>}
 											</div>
 										</TableCell>
 										<TableCell>
@@ -187,13 +187,13 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 												{p.jointLetters.map((l) => (
 													<DownloadPdfButton key={l.id} getPdf={() => exportJointLetterPdf(l.id)} label={`Letter #${l.id}${l.signed ? "" : " (unsigned)"}`} variant='ghost' />
 												))}
-												{!p.letterFileUrl && p.jointLetters.length === 0 && "—"}
+												{!p.letterFileUrl && p.jointLetters.length === 0 && "-"}
 											</div>
 										</TableCell>
 										<TableCell className='text-right'>
 											<AlertDialog>
 												<AlertDialogTrigger asChild>
-													<Button variant='ghost' size='sm' className='text-red-600' title={p.isAutomatic ? "Automatic — edit the attendance reason instead" : "Delete penalty"}>
+													<Button variant='ghost' size='sm' className='text-red-600' title={p.isAutomatic ? "Automatic: edit the attendance reason instead" : "Delete penalty"}>
 														<Trash2 className='w-3.5 h-3.5' />
 													</Button>
 												</AlertDialogTrigger>
@@ -202,7 +202,7 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 														<AlertDialogTitle>Delete penalty?</AlertDialogTitle>
 														<AlertDialogDescription>
 															{p.isAutomatic
-																? "This deduction was created automatically from attendance (3 'Other' early leaves). It cannot be deleted here — change the attendance early-leave reasons instead."
+																? "This deduction was created automatically from attendance (3 'Other' early leaves). It cannot be deleted here. Change the attendance early-leave reasons instead."
 																: "This will remove the penalty from the employee's record and payslip. This cannot be undone."}
 														</AlertDialogDescription>
 													</AlertDialogHeader>
@@ -257,7 +257,7 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 									<TableRow key={b.id}>
 										<TableCell className='font-medium text-green-700'>AED {b.amount.toFixed(2)}</TableCell>
 										<TableCell>{b.month}</TableCell>
-										<TableCell className='text-sm text-gray-600'>{b.note ?? "—"}</TableCell>
+										<TableCell className='text-sm text-gray-600'>{b.note ?? "-"}</TableCell>
 										<TableCell className='text-sm text-gray-500'>{b.createdAt}</TableCell>
 										<TableCell className='text-right'>
 											<AlertDialog>

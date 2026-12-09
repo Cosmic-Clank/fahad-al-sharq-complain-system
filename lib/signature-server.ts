@@ -10,7 +10,7 @@ const PNG_CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 /**
  * True only for a structurally sound PNG. pdf-lib loops forever on a PNG whose
  * header is fine but whose pixel data is corrupt, which would freeze the server
- * when the leave form PDF is exported — so signatures are fully checked before
+ * when the leave form PDF is exported, so signatures are fully checked before
  * they are stored: sane dimensions, and the compressed data must inflate to
  * exactly the size the header promises.
  */
@@ -36,7 +36,7 @@ export function isValidSignature(dataUrl: string | null | undefined): dataUrl is
 				height = data.readUInt32BE(4);
 				bitDepth = data[8];
 				channels = PNG_CHANNELS[data[9]] ?? 0;
-				if (data[12] !== 0) return false; // interlaced — canvas never produces it
+				if (data[12] !== 0) return false; // interlaced, canvas never produces it
 			} else if (type === "IDAT") {
 				idat.push(data);
 			} else if (type === "IEND") {

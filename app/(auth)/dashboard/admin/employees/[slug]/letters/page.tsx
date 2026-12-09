@@ -13,7 +13,7 @@ async function page({ params }: { params: Promise<{ slug: string }> }) {
 		prismaClient.jointLetter.findMany({
 			where: { userId },
 			orderBy: [{ letterDate: "desc" }, { id: "desc" }],
-			// Signatures are large images — not needed for the list
+			// Signatures are large images, not needed for the list
 			select: {
 				id: true,
 				type: true,

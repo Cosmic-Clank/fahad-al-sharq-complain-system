@@ -114,8 +114,8 @@ export default function HrProfileForm({ userId, initial }: HrProfileFormProps) {
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value='true'>Yes — kept by company</SelectItem>
-							<SelectItem value='false'>No — with employee</SelectItem>
+							<SelectItem value='true'>Yes, kept by company</SelectItem>
+							<SelectItem value='false'>No, with employee</SelectItem>
 						</SelectContent>
 					</Select>
 				</div>

@@ -107,7 +107,7 @@ export async function tableToXlsxBase64(table: ExportTable, now: Date = new Date
 	const ws = wb.addWorksheet(table.title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Export");
 
 	let r = 1;
-	ws.getCell(r, 1).value = `${COMPANY} — ${table.title}`;
+	ws.getCell(r, 1).value = `${COMPANY} - ${table.title}`;
 	ws.getCell(r, 1).font = { bold: true, size: 13 };
 	r++;
 	for (const line of [...table.filters, ...(table.summary ?? []), generatedLine(now), `Rows: ${table.rows.length}`]) {
@@ -125,7 +125,7 @@ export async function tableToXlsxBase64(table: ExportTable, now: Date = new Date
 		for (let n = 2; used.has(name); n++) name = `${name.slice(0, 28)} ${n}`;
 		used.add(name);
 		const sw = wb.addWorksheet(name);
-		sw.getCell(1, 1).value = `${COMPANY} — ${section.heading}`;
+		sw.getCell(1, 1).value = `${COMPANY} - ${section.heading}`;
 		sw.getCell(1, 1).font = { bold: true, size: 13 };
 		sw.getCell(2, 1).value = `Rows: ${section.rows.length}`;
 		sw.getCell(2, 1).font = { size: 9, color: { argb: "FF6B7280" } };
@@ -325,7 +325,7 @@ export async function tableToPdfBase64(table: ExportTable, now: Date = new Date(
 
 	// ── Footer on every page: note (if text was replaced), title and "Page x of y" ──
 	pages.forEach((p, i) => {
-		p.drawText(safe(`${COMPANY} — ${table.title}`), { x: MARGIN, y: MARGIN - 4, size: 7, font, color: subt });
+		p.drawText(safe(`${COMPANY} - ${table.title}`), { x: MARGIN, y: MARGIN - 4, size: 7, font, color: subt });
 		const label = `Page ${i + 1} of ${pages.length}`;
 		p.drawText(label, { x: pageW - MARGIN - font.widthOfTextAtSize(label, 7), y: MARGIN - 4, size: 7, font, color: subt });
 		if (replaced) p.drawText("? = text this PDF cannot show (e.g. Arabic). The Excel download has the full text.", { x: MARGIN, y: MARGIN + 6, size: 7, font, color: subt });

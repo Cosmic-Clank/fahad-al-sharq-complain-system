@@ -120,7 +120,7 @@ export default function AttendanceDayDialog({ open, onOpenChange, employee, date
 			<DialogContent className='max-w-lg'>
 				<DialogHeader>
 					<DialogTitle>
-						{employee.fullName} — {date}
+						{employee.fullName} - {date}
 					</DialogTitle>
 					<DialogDescription>Scheduled start: {employee.workStartTime}. Four daily sign-ins; leave times empty if not applicable.</DialogDescription>
 				</DialogHeader>

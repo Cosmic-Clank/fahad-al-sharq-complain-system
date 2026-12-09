@@ -185,7 +185,7 @@ export function RequestGroupCard({ lines, groupId, role, highlightLineId = null,
 								</p>
 								<p className={short ? "text-red-600" : "text-gray-500"}>
 									In stock: {formatQty(line.inventory.quantity, line.inventory)}
-									{short ? " — not enough" : ""}
+									{short ? " (not enough)" : ""}
 								</p>
 							</div>
 							<div className='text-xs space-y-1 min-w-[8rem]'>

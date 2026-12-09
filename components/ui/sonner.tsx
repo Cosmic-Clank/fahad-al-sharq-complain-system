@@ -11,7 +11,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      // Toast text is already translated by lib/notify — keep Google Translate out
+      // Toast text is already translated by lib/notify; keep Google Translate out
       className="toaster group notranslate"
       dir={language === "ar" ? "rtl" : "ltr"}
       style={

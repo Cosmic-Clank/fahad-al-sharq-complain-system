@@ -73,7 +73,7 @@ export default function LowStockTable({ rows: allRows, role }: { rows: LowStockR
 				<ItemSearchBox value={query} onSearch={setQuery} className='w-full sm:w-96' />
 				{query && (
 					<span className='text-sm text-gray-600' aria-live='polite'>
-						<span translate='no'>{rows.length}</span> item(s) match “<span translate='no'>{query}</span>” — only the items shown go into the order
+						<span translate='no'>{rows.length}</span> item(s) match “<span translate='no'>{query}</span>”, only the items shown go into the order
 					</span>
 				)}
 			</div>
@@ -116,10 +116,10 @@ export default function LowStockTable({ rows: allRows, role }: { rows: LowStockR
 								</TableCell>
 								<TableCell className={r.quantity <= 0 ? "text-right font-semibold text-red-600" : "text-right font-semibold text-amber-700"}>{formatQty(r.quantity, r.unit)}</TableCell>
 								<TableCell className='text-right'>{formatQty(r.minQuantity, r.unit)}</TableCell>
-								<TableCell className='text-right'>{r.shortfall > 0 ? formatQty(r.shortfall, r.unit) : "—"}</TableCell>
+								<TableCell className='text-right'>{r.shortfall > 0 ? formatQty(r.shortfall, r.unit) : "-"}</TableCell>
 								<TableCell>
 									{r.openOrders.length === 0 ? (
-										<span className='text-gray-400'>—</span>
+										<span className='text-gray-400'>-</span>
 									) : (
 										<div className='space-y-0.5 text-sm'>
 											{r.openOrders.map((o) => (

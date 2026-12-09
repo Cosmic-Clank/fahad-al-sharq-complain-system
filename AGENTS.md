@@ -1,6 +1,6 @@
 # Agent instructions
 
-All project instructions live in [CLAUDE.md](CLAUDE.md) — read it first, then
+All project instructions live in [CLAUDE.md](CLAUDE.md); read it first, then
 [docs/STATE.md](docs/STATE.md) and the relevant part of
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Don't copy their content here;
 this file only points to them so the two can't drift apart.

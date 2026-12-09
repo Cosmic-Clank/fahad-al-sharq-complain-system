@@ -70,7 +70,7 @@ export default async function EmployeeDetails({ slug }: { slug: string }) {
 							<div className='bg-white/60 backdrop-blur-sm rounded-lg shadow-sm p-4 border border-gray-200'>
 								<div className='flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 sm:gap-2 mb-2 text-sm'>
 									<span className='font-semibold text-primary'>
-										{formatDubaiLong(new Date(wt.date))} • {formatDubaiTime(wt.startTime)} – {wt.endTime ? formatDubaiTime(wt.endTime) : "N/A"}
+										{formatDubaiLong(new Date(wt.date))} • {formatDubaiTime(wt.startTime)} - {wt.endTime ? formatDubaiTime(wt.endTime) : "N/A"}
 									</span>
 									<span className='text-xs text-gray-500'>Logged: {formatDubaiLong(new Date(wt.createdAt), true)}</span>
 								</div>

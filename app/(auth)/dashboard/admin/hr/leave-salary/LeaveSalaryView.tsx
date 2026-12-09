@@ -133,13 +133,13 @@ export default async function LeaveSalaryView({ searchParams, employeesBase }: {
 											<div className='text-xs text-gray-500'>{r.arrearsDays} days</div>
 										</>
 									) : (
-										"—"
+										"-"
 									)}
 								</TableCell>
 								<TableCell className='text-right font-medium'>{aed(r.due)}</TableCell>
 								<TableCell className='text-right text-green-700'>{aed(r.paidAmount)}</TableCell>
 								<TableCell className={`text-right font-medium ${r.outstanding > 0 ? "text-amber-700" : ""}`}>{aed(r.outstanding)}</TableCell>
-								<TableCell className='whitespace-nowrap'>{r.paymentDate ? formatLeaveDate(r.paymentDate) : "—"}</TableCell>
+								<TableCell className='whitespace-nowrap'>{r.paymentDate ? formatLeaveDate(r.paymentDate) : "-"}</TableCell>
 								<TableCell>
 									<span className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${LEAVE_SALARY_STATUS_STYLES[r.status]}`}>{LEAVE_SALARY_STATUS_LABELS[r.status]}</span>
 								</TableCell>

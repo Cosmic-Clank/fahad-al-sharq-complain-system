@@ -77,7 +77,7 @@ export async function getLeaveRows(where: { userId?: number; status?: "PENDING" 
 			user: { select: { fullName: true } },
 		},
 	});
-	// Signatures are large base64 images — only fetch which rows have them
+	// Signatures are large base64 images; only fetch which rows have them
 	const ids = rows.map((r) => r.id);
 	const [empSigned, adminSigned] = await Promise.all([
 		prismaClient.leaveRequest.findMany({ where: { id: { in: ids }, employeeSignatureBase64: { not: null } }, select: { id: true } }),

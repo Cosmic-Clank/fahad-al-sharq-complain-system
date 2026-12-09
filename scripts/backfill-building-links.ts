@@ -15,19 +15,19 @@
 // deploying the version that writes buildingId: rows the previous version filed meanwhile have only the text.
 // Matching, per distinct name: 1) exactly one building (active or not) with exactly that name; 2) else exactly one building
 // whose name is equal after trimming, collapsing spaces and ignoring case. Several buildings = ambiguous, none = unmatched:
-// both are left unlinked and only reported here (on the console — never commit names or the output file).
+// both are left unlinked and only reported here (on the console; never commit names or the output file).
 // --apply writes ONLY buildingId, with raw SQL (Prisma's updateMany would also bump Complaint.updatedAt), in batches, each
 // in a transaction, and saves the ids it linked to scripts/backfill-output/ (gitignored) so --undo can reverse exactly them.
 //
 // PLAN MODE (--plan <file>): for names the automatic matching leaves alone (buildings removed from the list long ago, spelling
-// variants, ...). The file is JSON a person has reviewed — it holds real names, so keep it in scripts/backfill-output/ (gitignored):
+// variants, ...). The file is JSON a person has reviewed; it holds real names, so keep it in scripts/backfill-output/ (gitignored):
 //   { "version": 1,
 //     "buildings": [ { "key": "new01", "name": "Some Building", "emirate": "Dubai" } ],          // buildings to make sure exist
 //     "links": [ { "text": "SOME BUILDING ", "tables": ["Complaint"], "target": { "key": "new01" } },   // stored text -> plan building
 //                { "text": "AL BASHA 5", "target": { "buildingId": 16, "name": "AL BASHA-5" } } ] }  // stored text -> existing building
 // A plan building is created ONLY if no building has that name (equal ignoring case/extra spaces), always inactive (hidden from
 // the forms, kept in history); one that already exists is reused. A link sets buildingId on rows of the listed tables
-// ("Complaint", "InventoryRequest"; default both) where buildingId IS NULL and buildingName is EXACTLY that text — nothing else is
+// ("Complaint", "InventoryRequest"; default both) where buildingId IS NULL and buildingName is EXACTLY that text; nothing else is
 // ever written, the same raw-SQL, batched, transactional UPDATE as above. Idempotent (a second run finds nothing to do). The undo
 // file lists the buildings created and the [rowId, buildingId] pairs linked. Names in the plan that are not listed are untouched.
 // Uses DIRECT_URL (the non-pooled database URL) from .env, which it loads itself.
@@ -391,7 +391,7 @@ async function main() {
 		}
 
 		const buildings = await prisma.buildings.findMany({ select: { id: true, buildingName: true, isActive: true } });
-		console.log(`${apply ? "APPLY" : "DRY RUN (nothing is written; add --apply)"} — ${buildings.length} buildings${onlyNames.length ? ` — only ${onlyNames.length} name(s)` : ""}`);
+		console.log(`${apply ? "APPLY" : "DRY RUN (nothing is written; add --apply)"}: ${buildings.length} buildings${onlyNames.length ? `, only ${onlyNames.length} name(s)` : ""}`);
 		const analysed = new Map<Table, Awaited<ReturnType<typeof analyse>>>();
 		for (const table of TABLES) {
 			const a = await analyse(prisma, table, buildings, onlyNames.length ? new Set(onlyNames) : null);

@@ -59,7 +59,7 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 
 	const handlePageChange = (page: number) => {
 		// The table echoes back the page we passed via paginationDefaultPage when it
-		// (re)mounts — e.g. right after back-navigation. Only persist real changes.
+		// (re)mounts, e.g. right after back-navigation. Only persist real changes.
 		if (page === currentPage) return;
 		updateParams({ page: page === 1 ? null : String(page) });
 	};
@@ -173,7 +173,7 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 		{ name: "Cust Name", selector: (row: RowData) => row.customerName, sortable: true },
 		{ name: "Cust Email", selector: (row: RowData) => row.customerEmail, sortable: true },
 		{ name: "Cust Phone", selector: (row: RowData) => row.customerPhone, sortable: true },
-		{ name: "Bldg Name", selector: (row: RowData) => row.buildingName || "—", sortable: true },
+		{ name: "Bldg Name", selector: (row: RowData) => row.buildingName || "-", sortable: true },
 		{ name: "Apt Number", selector: (row: RowData) => row.apartmentNumber, sortable: true },
 		{ name: "Convenient Time", selector: (row: RowData) => row.convenientTime, sortable: true },
 		{

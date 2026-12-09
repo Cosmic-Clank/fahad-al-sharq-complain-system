@@ -60,7 +60,7 @@ export async function createJointLetter(formData: FormData) {
 
 	const hasEmp = !!d.employeeSignature;
 	const hasAdmin = !!d.adminSignature;
-	if (hasEmp !== hasAdmin) return { success: false, message: "Both signatures are needed to sign the letter — or leave both empty to sign later." };
+	if (hasEmp !== hasAdmin) return { success: false, message: "Both signatures are needed to sign the letter, or leave both empty to sign later." };
 	const signed = hasEmp && hasAdmin;
 	if (signed && (!isValidSignature(d.employeeSignature) || !isValidSignature(d.adminSignature))) {
 		return { success: false, message: "Invalid signatures provided." };
@@ -91,7 +91,7 @@ export async function createJointLetter(formData: FormData) {
 			details: `${admin.name} created a ${JOINT_LETTER_TYPE_LABELS[d.type]} for ${employee.fullName}: "${d.subject}"${signed ? " (signed by both)" : ""}`,
 		});
 		revalidateLetters(d.userId);
-		return { success: true, message: signed ? "Joint letter created and signed." : "Joint letter saved — sign it when the employee is present." };
+		return { success: true, message: signed ? "Joint letter created and signed." : "Joint letter saved. Sign it when the employee is present." };
 	} catch (error) {
 		console.error("Error creating joint letter:", error);
 		return { success: false, message: "Failed to create the joint letter. Please try again." };
@@ -104,7 +104,7 @@ const signSchema = z.object({
 	adminSignature: z.string(),
 });
 
-/** Sign a saved letter later — employee and admin together. */
+/** Sign a saved letter later, employee and admin together. */
 export async function signJointLetter(formData: FormData) {
 	const admin = await requireHrAccess();
 	if (!admin) return { success: false, message: "Only admins can create joint letters." };

@@ -4,6 +4,7 @@ import { BadgeDollarSign } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { formatLeaveDate } from "@/lib/hr-leave";
 import { LEAVE_SALARY_STATUSES, LEAVE_SALARY_STATUS_LABELS, LEAVE_SALARY_STATUS_STYLES, totalsOf } from "@/lib/hr-leave-salary";
 import { getLeaveSalaryRows, getLeaveSalaryYears, parseLeaveSalaryFilter } from "@/lib/hr-leave-salary-server";
@@ -114,7 +115,7 @@ export default async function LeaveSalaryView({ searchParams, employeesBase }: {
 							</TableRow>
 						)}
 						{rows.map((r) => (
-							<TableRow key={r.id}>
+							<LinkRow href={`${employeesBase}/${r.userId}/leave-salary`} key={r.id}>
 								<TableCell>
 									<Link href={`${employeesBase}/${r.userId}/leave-salary`} className='text-primary hover:underline font-medium'>
 										{r.fullName}
@@ -142,7 +143,7 @@ export default async function LeaveSalaryView({ searchParams, employeesBase }: {
 								<TableCell>
 									<span className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${LEAVE_SALARY_STATUS_STYLES[r.status]}`}>{LEAVE_SALARY_STATUS_LABELS[r.status]}</span>
 								</TableCell>
-							</TableRow>
+							</LinkRow>
 						))}
 					</TableBody>
 					{rows.length > 0 && (

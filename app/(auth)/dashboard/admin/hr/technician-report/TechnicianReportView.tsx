@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { requireHrAccess } from "@/lib/authz";
 import { currentMonthDubai, todayYmdDubai } from "@/lib/hr-dates";
 import { compileTechnicianReport, listTechnicians } from "@/lib/technician-report-server";
@@ -83,7 +84,7 @@ function Detail({ report, complaintBase }: { report: DetailedReport; complaintBa
 								</TableRow>
 							)}
 							{report.jobs.map((j) => (
-								<TableRow key={j.complaintId} className='align-top'>
+								<LinkRow href={complaintBase ? `${complaintBase}/${j.complaintId}` : null} key={j.complaintId} className='align-top'>
 									<TableCell className='font-medium'>
 										{complaintBase ? (
 											<Link href={`${complaintBase}/${j.complaintId}`} className='text-primary hover:underline'>
@@ -111,7 +112,7 @@ function Detail({ report, complaintBase }: { report: DetailedReport; complaintBa
 									<TableCell className='whitespace-normal text-sm' translate='no'>
 										{j.notes || "—"}
 									</TableCell>
-								</TableRow>
+								</LinkRow>
 							))}
 						</TableBody>
 						{report.jobs.length > 0 && (

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import DataTable from "react-data-table-component";
+import { DataTableRowNav } from "@/components/ui/link-row";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -126,9 +127,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 		}
 	};
 
-	const handleRowClick = (row: InventoryRowData) => {
-		router.push(`${inventoryBasePath(role)}/item/${row.id}`);
-	};
+	const rowHref = (id: string) => `${inventoryBasePath(role)}/item/${id}`;
 
 	const handleRestockClick = (e: React.MouseEvent, itemId: string) => {
 		e.stopPropagation(); // Prevent row click
@@ -289,6 +288,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 				</div>
 			)}
 
+			<DataTableRowNav hrefForRow={rowHref}>
 			<DataTable
 				columns={columns}
 				data={visibleData}
@@ -296,7 +296,6 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 				highlightOnHover
 				pointerOnHover
 				customStyles={customStyles}
-				onRowClicked={handleRowClick}
 				selectableRows
 				onSelectedRowsChange={({ selectedRows }) => setSelected(selectedRows)}
 				clearSelectedRows={clearToggle}
@@ -317,6 +316,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 					)
 				}
 			/>
+			</DataTableRowNav>
 
 			<AdjustStockDialog item={adjusting} open={adjustOpen} onOpenChange={setAdjustOpen} />
 		</div>

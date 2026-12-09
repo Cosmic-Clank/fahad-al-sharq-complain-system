@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import DataTable from "react-data-table-component";
-import { useRouter, useSearchParams } from "next/navigation";
+import { DataTableRowNav } from "@/components/ui/link-row";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -32,7 +33,6 @@ type RowData = {
 };
 
 export default function CustomDataTable({ data, role, currentUser }: { data: RowData[]; role: "admin" | "employee"; currentUser: { fullName: string; role: string; username: string } }) {
-	const router = useRouter();
 
 	// Page and date filters live in the URL so the browser back button restores them.
 	// useSearchParams stays in sync with native history.replaceState (Next 14.1+),
@@ -201,9 +201,7 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 		{ name: "Worked On", selector: (row: RowData) => row.completedOn || "-", sortable: true },
 	];
 
-	const handleRowClick = (row: RowData) => {
-		router.push(`/dashboard/${role}/complaint/${row.id}`);
-	};
+	const rowHref = (id: string) => `/dashboard/${role}/complaint/${id}`;
 
 	// Status counts (based on currently filtered data)
 	const { completedCount, pendingCount, incompleteCount, totalCount } = React.useMemo(() => {
@@ -332,7 +330,9 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 			</div>
 
 			{/* Table */}
-			<DataTable columns={columns} data={filteredData} pagination paginationDefaultPage={currentPage} onChangePage={handlePageChange} onChangeRowsPerPage={(n) => setPerPage(n)} sortIcon={<SortDescIcon />} striped highlightOnHover pointerOnHover onRowClicked={handleRowClick} />
+			<DataTableRowNav hrefForRow={rowHref}>
+			<DataTable columns={columns} data={filteredData} pagination paginationDefaultPage={currentPage} onChangePage={handlePageChange} onChangeRowsPerPage={(n) => setPerPage(n)} sortIcon={<SortDescIcon />} striped highlightOnHover pointerOnHover />
+			</DataTableRowNav>
 		</div>
 	);
 }

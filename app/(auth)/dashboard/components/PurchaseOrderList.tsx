@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { cn } from "@/lib/utils";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { PO_FILTERS, PO_STATUS_LABELS, PO_STATUS_STYLES, type PoFilter } from "@/lib/purchase-orders";
@@ -127,7 +128,7 @@ export default async function PurchaseOrderList({ filter, supplierId, role }: { 
 								</TableRow>
 							) : (
 								list.rows.map((r) => (
-									<TableRow key={r.id}>
+									<LinkRow href={`${base}/${r.id}`} key={r.id}>
 										<TableCell>
 											<Link href={`${base}/${r.id}`} className='font-semibold text-primary hover:underline' translate='no'>
 												{r.number}
@@ -155,7 +156,7 @@ export default async function PurchaseOrderList({ filter, supplierId, role }: { 
 											)}
 										</TableCell>
 										<TableCell className='text-sm text-gray-600 whitespace-nowrap'>{r.createdAt.slice(0, 10)}</TableCell>
-									</TableRow>
+									</LinkRow>
 								))
 							)}
 						</TableBody>

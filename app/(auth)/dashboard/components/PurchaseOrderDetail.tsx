@@ -4,6 +4,7 @@ import { ArrowLeft, ExternalLink, Truck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { cn } from "@/lib/utils";
 import { formatQty } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
@@ -153,7 +154,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 						</TableHeader>
 						<TableBody>
 							{po.items.map((i) => (
-								<TableRow key={i.id}>
+								<LinkRow href={i.inventoryId !== null ? `${base}/item/${i.inventoryId}` : null} key={i.id}>
 									<TableCell>
 										{i.inventoryId !== null ? (
 											<Link href={`${base}/item/${i.inventoryId}`} className='font-medium hover:underline'>
@@ -176,7 +177,7 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 									)}
 									<TableCell className='text-right'>{i.unitPrice !== null ? aed(i.unitPrice) : <span className='text-gray-400'>—</span>}</TableCell>
 									<TableCell className='text-right font-medium'>{i.lineTotal !== null ? aed(i.lineTotal) : <span className='text-gray-400'>—</span>}</TableCell>
-								</TableRow>
+								</LinkRow>
 							))}
 							<TableRow className='bg-gray-50'>
 								<TableCell colSpan={showReceived ? (showReturned ? 6 : 5) : 3} className='text-right font-semibold'>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { AlertTriangle, ChevronLeft, ChevronRight, Wallet } from "lucide-react";
 import { currentMonthDubai, monthLabel, shiftMonth } from "@/lib/hr-dates";
 import { getSalarySummary } from "@/lib/hr-salary-summary";
@@ -92,7 +93,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 							</TableRow>
 						)}
 						{rows.map((row) => (
-							<TableRow key={row.userId} className={row.hasProfile ? "" : "bg-amber-50/50"}>
+							<LinkRow href={`${employeesBase}/${row.userId}/payslips?month=${month}`} key={row.userId} className={row.hasProfile ? "" : "bg-amber-50/50"}>
 								<TableCell>
 									<Link href={`${employeesBase}/${row.userId}/payslips?month=${month}`} className='text-primary hover:underline font-medium'>
 										{row.fullName}
@@ -114,7 +115,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 								<TableCell className='text-center'>{row.late}</TableCell>
 								<TableCell className='text-center'>{row.absent}</TableCell>
 								<TableCell className='text-right'>{row.leaveSalaryPaid ? aed(row.leaveSalaryPaid) : "—"}</TableCell>
-							</TableRow>
+							</LinkRow>
 						))}
 					</TableBody>
 					{rows.length > 0 && (

@@ -3,6 +3,7 @@ import Link from "next/link";
 import prismaClient from "@/lib/prisma";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { BellRing, BookUser } from "lucide-react";
 import { expiryLevel, todayYmdDubai, type ExpiryLevel } from "@/lib/hr-dates";
 import { DOCUMENT_TYPE_LABELS, EXPIRY_LEVEL_LABELS, EXPIRY_LEVEL_STYLES } from "@/lib/hr-documents";
@@ -75,7 +76,7 @@ export default async function AlertsView({ employeesBase = "/dashboard/admin/emp
 						</TableHeader>
 						<TableBody>
 							{rows.map((row) => (
-								<TableRow key={row.id}>
+								<LinkRow href={`${employeesBase}/${row.userId}/documents`} key={row.id}>
 									<TableCell>
 										<Link href={`${employeesBase}/${row.userId}/documents`} className='text-primary hover:underline font-medium'>
 											{row.user.fullName}
@@ -88,7 +89,7 @@ export default async function AlertsView({ employeesBase = "/dashboard/admin/emp
 									<TableCell>
 										<span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${EXPIRY_LEVEL_STYLES[row.level]}`}>{EXPIRY_LEVEL_LABELS[row.level]}</span>
 									</TableCell>
-								</TableRow>
+								</LinkRow>
 							))}
 						</TableBody>
 					</Table>

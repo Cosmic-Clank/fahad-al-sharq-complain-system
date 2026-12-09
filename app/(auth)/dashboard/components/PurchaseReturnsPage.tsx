@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { cn } from "@/lib/utils";
 import { formatQty } from "@/lib/inventory-units";
 import { currentMonthDubai, daysInMonth, todayYmdDubai } from "@/lib/hr-dates";
@@ -139,7 +140,7 @@ export default async function PurchaseReturnsPage({ filters, role }: { filters: 
 							</TableHeader>
 							<TableBody>
 								{returns.map((r) => (
-									<TableRow key={r.id} className={cn(r.voided && "text-gray-400 bg-gray-50")} data-testid='return-row'>
+									<LinkRow href={`${base}/purchase-orders/${r.purchaseOrderId}`} key={r.id} className={cn(r.voided && "text-gray-400 bg-gray-50")} data-testid='return-row'>
 										<TableCell className='whitespace-nowrap text-sm align-top'>
 											<span className='font-medium' translate='no'>
 												{r.number}
@@ -189,7 +190,7 @@ export default async function PurchaseReturnsPage({ filters, role }: { filters: 
 											<span className='block text-xs text-gray-500'>{r.recordedAt}</span>
 										</TableCell>
 										{isAdmin && <TableCell className='align-top'>{!r.voided && <VoidPurchaseReturnButton id={r.id} number={r.number} />}</TableCell>}
-									</TableRow>
+									</LinkRow>
 								))}
 							</TableBody>
 						</Table>

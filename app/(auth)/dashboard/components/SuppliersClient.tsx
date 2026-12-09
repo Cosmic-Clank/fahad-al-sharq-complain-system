@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Loading } from "@/components/ui/loading";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { inventoryBasePath } from "@/lib/inventory-paths";
@@ -62,7 +63,7 @@ export default function SuppliersClient({ suppliers, role }: { suppliers: Suppli
 								</TableRow>
 							) : (
 								suppliers.map((s) => (
-									<TableRow key={s.id} className={s.isActive ? undefined : "text-muted-foreground"}>
+									<LinkRow href={s.totalOrders > 0 ? `${base}/purchase-orders?supplier=${s.id}` : null} key={s.id} className={s.isActive ? undefined : "text-muted-foreground"}>
 										<TableCell>
 											<span className='font-medium'>{s.name}</span>
 											{s.address && <span className='block text-xs text-gray-500 max-w-64 truncate'>{s.address}</span>}
@@ -96,7 +97,7 @@ export default function SuppliersClient({ suppliers, role }: { suppliers: Suppli
 												<ActiveToggleButton supplier={s} />
 											</div>
 										</TableCell>
-									</TableRow>
+									</LinkRow>
 								))
 							)}
 						</TableBody>

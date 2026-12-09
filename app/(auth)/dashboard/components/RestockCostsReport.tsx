@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { ExternalLink, Receipt } from "lucide-react";
 import DownloadPdfButton from "@/app/(auth)/dashboard/admin/hr/components/DownloadPdfButton";
 import { exportRestockCostsXlsx, getRestockCostReport, getVoidedRestocks, type RestockCostFilters, type RestockCostRow } from "./restock-cost-actions";
@@ -207,7 +208,7 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 								</TableHeader>
 								<TableBody>
 									{report.rows.map((r) => (
-										<TableRow key={`${r.kind}-${r.id}`} className={r.kind === "RETURN" ? "bg-orange-50/60 text-orange-900" : undefined} data-testid={r.kind === "RETURN" ? "return-row" : "restock-row"}>
+										<LinkRow href={`${inventoryBasePath(role)}/item/${r.inventoryId}`} key={`${r.kind}-${r.id}`} className={r.kind === "RETURN" ? "bg-orange-50/60 text-orange-900" : undefined} data-testid={r.kind === "RETURN" ? "return-row" : "restock-row"}>
 											<TableCell className='whitespace-nowrap text-sm'>{r.date}</TableCell>
 											<TableCell>
 												{r.kind === "RETURN" && (
@@ -289,7 +290,7 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 													/>
 												</TableCell>
 											)}
-										</TableRow>
+										</LinkRow>
 									))}
 								</TableBody>
 							</Table>

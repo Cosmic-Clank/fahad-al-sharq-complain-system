@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { Banknote } from "lucide-react";
 import { withRole } from "@/lib/page-guard";
 import { currentMonthDubai, monthLabel } from "@/lib/hr-dates";
@@ -111,7 +112,7 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 							</TableHeader>
 							<TableBody>
 								{report.rows.map((r) => (
-									<TableRow key={r.complaintId}>
+									<LinkRow href={`/dashboard/admin/complaint/${r.complaintId}`} key={r.complaintId}>
 										<TableCell>
 											<Link href={`/dashboard/admin/complaint/${r.complaintId}`} className='font-medium text-primary hover:underline'>
 												#{r.complaintId}
@@ -138,7 +139,7 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 												<TableCell className='text-right font-medium'>{aed(r.total)}</TableCell>
 											</>
 										)}
-									</TableRow>
+									</LinkRow>
 								))}
 									{report.totals.withoutVat.jobs === 0 ? (
 										<TableRow className='bg-gray-50'>
@@ -199,7 +200,7 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 						</TableHeader>
 						<TableBody>
 							{report.months.map((m) => (
-								<TableRow key={m.month} className={m.month === month ? "bg-primary/5" : undefined}>
+								<LinkRow href={`/dashboard/admin/private-earnings?month=${m.month}`} key={m.month} className={m.month === month ? "bg-primary/5" : undefined}>
 									<TableCell>
 										<Link href={`/dashboard/admin/private-earnings?month=${m.month}`} className='hover:underline'>
 											{monthLabel(m.month)}
@@ -211,7 +212,7 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 										<TableCell className='text-right'>{aed(m.vat)}</TableCell>
 										<TableCell className='text-right'>{m.withoutVat.jobs > 0 ? `${aed(m.withoutVat.total)} (${m.withoutVat.jobs})` : <span className='text-gray-400'>—</span>}</TableCell>
 										<TableCell className='text-right font-medium'>{aed(m.total)}</TableCell>
-								</TableRow>
+								</LinkRow>
 							))}
 						</TableBody>
 					</Table>

@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
 import { toast } from "@/lib/notify";
 import { formatQty } from "@/lib/inventory-units";
 import { inventoryBasePath } from "@/lib/inventory-paths";
@@ -103,7 +104,7 @@ export default function LowStockTable({ rows: allRows, role }: { rows: LowStockR
 					</TableHeader>
 					<TableBody>
 						{rows.map((r) => (
-							<TableRow key={r.id} className={selected.has(r.id) ? "bg-amber-50/50" : undefined}>
+							<LinkRow href={`${base}/item/${r.id}`} key={r.id} className={selected.has(r.id) ? "bg-amber-50/50" : undefined}>
 								<TableCell>
 									<input type='checkbox' className='h-4 w-4 accent-primary' checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.itemName}`} />
 								</TableCell>
@@ -135,7 +136,7 @@ export default function LowStockTable({ rows: allRows, role }: { rows: LowStockR
 								<TableCell className='text-right'>
 									{r.suggested > 0 ? <span className='font-semibold'>{formatQty(r.suggested, r.unit)}</span> : <span className='text-xs text-green-700'>Covered by open orders</span>}
 								</TableCell>
-							</TableRow>
+							</LinkRow>
 						))}
 					</TableBody>
 				</Table>

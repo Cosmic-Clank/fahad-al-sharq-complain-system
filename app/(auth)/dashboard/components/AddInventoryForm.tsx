@@ -11,7 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { createInventoryItem } from "./inventory-actions";
 import { Loading } from "@/components/ui/loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -29,7 +29,7 @@ function AddInventoryForm({ role = "inventory_manager", groups = [], units }: { 
 	const [images, setImages] = React.useState<File[]>([]);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
-	const router = useRouter();
+	const router = useNavRouter();
 
 	const form = useForm<InventoryFormValues>({
 		resolver: zodResolver(inventoryFormSchema),

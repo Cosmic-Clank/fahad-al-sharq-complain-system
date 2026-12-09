@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { Ban, CheckCircle2, Lock, Pencil, Send, Trash2 } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ type ActionResult = { success: boolean; message: string };
 
 /** Buttons at the top of an order: PDF, edit, and the status changes allowed in its current status. */
 export default function PurchaseOrderButtons({ id, number, status, role }: { id: number; number: string; status: PurchaseOrderStatus; role: "admin" | "inventory_manager" }) {
-	const router = useRouter();
+	const router = useNavRouter();
 	const base = `${inventoryBasePath(role)}/purchase-orders`;
 
 	const run = async (action: () => Promise<ActionResult>, after?: () => void) => {

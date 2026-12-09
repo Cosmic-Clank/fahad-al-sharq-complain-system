@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { z } from "zod";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { Loading } from "@/components/ui/loading";
 
 // Client-side Zod schema for login (should match server-side)
@@ -19,7 +19,7 @@ const loginFormSchema = z.object({
 });
 
 function LoginForm() {
-	const router = useRouter();
+	const router = useNavRouter();
 	const [loginError, setLoginError] = React.useState<string | null>(null);
 
 	const form = useForm<z.infer<typeof loginFormSchema>>({

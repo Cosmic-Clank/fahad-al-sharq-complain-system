@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { Package, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,7 +41,7 @@ const emptyLine: Line = { inventoryId: "", quantity: "" };
  *  - `mode="direct"`: admin / inventory manager records a return at the counter for a chosen technician (received at once).
  */
 export function ReturnForm({ mode, technicians, doneHref }: { mode: "technician" | "direct"; technicians: ReturnTechnician[]; doneHref: string }) {
-	const router = useRouter();
+	const router = useNavRouter();
 	const [technicianId, setTechnicianId] = useState<string>(mode === "technician" && technicians[0] ? String(technicians[0].id) : "");
 	const [lines, setLines] = useState<Line[]>([{ ...emptyLine }]);
 	const [note, setNote] = useState("");

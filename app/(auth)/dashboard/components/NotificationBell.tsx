@@ -2,73 +2,53 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Bell, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import { getNotificationSummary, markAllNotificationsRead, markNotificationRead, type NotificationRow } from "./notification-actions";
-import { NOTIFICATIONS_CHANGED_EVENT, NotificationIcon, timeAgo } from "./NotificationParts";
-
-/** How often the bell checks for new notifications while the page is visible. */
-const POLL_MS = 60_000;
+import { useNavRouter } from "@/lib/use-nav-router";
+import { allNotificationsReadSaved, markNotificationReadLocally, notificationReadSaved, refreshDashboardStatus, useDashboardStatus, useDashboardStatusPolling } from "@/lib/dashboard-status-client";
+import { markAllNotificationsRead, markNotificationRead, type NotificationRow } from "./notification-actions";
+import { NotificationIcon, timeAgo } from "./NotificationParts";
 
 /** Bell in the dashboard header: unread count, latest notifications, link to the full list. */
 export default function NotificationBell({ base }: { base: string }) {
-	const router = useRouter();
+	const router = useNavRouter();
 	const [open, setOpen] = React.useState(false);
-	const [unread, setUnread] = React.useState(0);
-	const [latest, setLatest] = React.useState<NotificationRow[]>([]);
-	const [loaded, setLoaded] = React.useState(false);
-
-	const refresh = React.useCallback(async () => {
-		try {
-			const s = await getNotificationSummary();
-			setUnread(s.unread);
-			setLatest(s.latest);
-			setLoaded(true);
-		} catch {
-			// offline or signed out — keep what we have
-		}
-	}, []);
+	// Also keeps the warehouse sidebar badges fresh (same request).
+	useDashboardStatusPolling();
+	const status = useDashboardStatus();
+	const unread = status?.unread ?? 0;
+	const latest = status?.latest ?? [];
+	const loaded = status !== null;
 
 	React.useEffect(() => {
-		refresh();
-		const timer = setInterval(() => {
-			if (document.visibilityState === "visible") refresh();
-		}, POLL_MS);
-		const onFocus = () => refresh();
-		window.addEventListener("focus", onFocus);
-		window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, onFocus);
-		return () => {
-			clearInterval(timer);
-			window.removeEventListener("focus", onFocus);
-			window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, onFocus);
-		};
-	}, [refresh]);
+		if (open) refreshDashboardStatus();
+	}, [open]);
 
-	React.useEffect(() => {
-		if (open) refresh();
-	}, [open, refresh]);
-
-	const openNotification = async (n: NotificationRow) => {
-		if (!n.read) {
-			setLatest((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
-			setUnread((u) => Math.max(0, u - 1));
-			await markNotificationRead(n.id);
-		}
+	// Open the page at once; mark the notification read in the background (the bell
+	// already shows it read). Waiting for the server first made the click look ignored.
+	// The action is started after the navigation, so Next runs it once the page is shown.
+	const openNotification = (n: NotificationRow) => {
+		if (!n.read) markNotificationReadLocally(n.id);
 		if (n.link) {
 			setOpen(false);
 			router.push(n.link);
+		}
+		if (!n.read) {
+			markNotificationRead(n.id)
+				.catch(() => {
+					// the refresh below shows the true state
+				})
+				.finally(() => notificationReadSaved(n.id));
 		}
 	};
 
 	const markAll = async () => {
 		const result = await markAllNotificationsRead();
 		if (result.success) {
-			setUnread(0);
-			setLatest((list) => list.map((x) => ({ ...x, read: true })));
+			allNotificationsReadSaved();
 		} else {
 			toast.error(result.message);
 		}

@@ -9,7 +9,7 @@ import { z } from "zod";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { createInventoryRequestBatch, getAvailableInventoryItems } from "./inventory-request-actions";
 import { Loading } from "@/components/ui/loading";
 import { ItemsCombobox } from "@/components/ItemsCombobox";
@@ -48,7 +48,7 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 	const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
 	const [lineErrors, setLineErrors] = useState<Record<number, string>>({});
 	const [isLoading, setIsLoading] = useState(true);
-	const router = useRouter();
+	const router = useNavRouter();
 
 	const form = useForm<RequestFormInput, unknown, RequestFormValues>({
 		resolver: zodResolver(requestBatchSchema),

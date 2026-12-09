@@ -4,6 +4,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import Script from "next/script";
 import LanguageToggle from "@/components/LanguageToggle";
+import NavigationProgress from "@/components/NavigationProgress";
 
 const geistSans = Geist({
 	variable: "--font-geist-sans",
@@ -28,6 +29,7 @@ export default function RootLayout({
 	return (
 		<html lang='en' suppressHydrationWarning>
 			<body className={`${geistSans.variable} ${geistMono.variable} antialiased`} suppressHydrationWarning>
+				<NavigationProgress />
 				{children}
 				<Toaster />
 				<div id="google_translate_element" className="notranslate" style={{ display: "none" }} />

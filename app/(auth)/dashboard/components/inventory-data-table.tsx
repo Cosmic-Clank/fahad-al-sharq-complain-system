@@ -4,7 +4,8 @@ import * as React from "react";
 import DataTable from "react-data-table-component";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
+import { useOpeningRow } from "@/lib/use-opening-row";
 import { FolderInput, Plus, Scale, X } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { descendantIds, groupOptions, NO_GROUP, type ItemGroupRow } from "@/lib/item-groups";
@@ -55,7 +56,7 @@ function syncUrl(params: Record<string, string | undefined>) {
 }
 
 export default function CustomInventoryDataTable({ data, role = "inventory_manager", groups = [], initialGroup, initialQuery = "" }: { data: InventoryRowData[]; role?: string; groups?: ItemGroupRow[]; initialGroup?: string; /** ?q= from the URL */ initialQuery?: string }) {
-	const router = useRouter();
+	const router = useNavRouter();
 	// Search text applied to name / code (across all items, not just the current page)
 	const [query, setQuery] = React.useState(initialQuery);
 	// Follow ?q= when the server sends a new one (a link click); our own URL updates never change this prop
@@ -126,7 +127,9 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 		}
 	};
 
+	const opening = useOpeningRow<InventoryRowData>();
 	const handleRowClick = (row: InventoryRowData) => {
+		opening.markOpening(row);
 		router.push(`${inventoryBasePath(role)}/item/${row.id}`);
 	};
 
@@ -297,6 +300,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 				pointerOnHover
 				customStyles={customStyles}
 				onRowClicked={handleRowClick}
+				conditionalRowStyles={opening.rowStyles}
 				selectableRows
 				onSelectedRowsChange={({ selectedRows }) => setSelected(selectedRows)}
 				clearSelectedRows={clearToggle}

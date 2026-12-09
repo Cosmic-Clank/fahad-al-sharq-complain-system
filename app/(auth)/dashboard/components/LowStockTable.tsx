@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,7 +18,7 @@ import { matchesItemSearch } from "@/lib/item-search";
 
 /** Items at/below their minimum. Tick items and start a purchase order pre-filled with the suggested quantities. */
 export default function LowStockTable({ rows: allRows, role }: { rows: LowStockRow[]; role: "admin" | "inventory_manager" }) {
-	const router = useRouter();
+	const router = useNavRouter();
 	const [query, setQuery] = React.useState("");
 	const rows = React.useMemo(() => (query ? allRows.filter((r) => matchesItemSearch(query, r.itemName, r.itemCode)) : allRows), [allRows, query]);
 	const base = inventoryBasePath(role);

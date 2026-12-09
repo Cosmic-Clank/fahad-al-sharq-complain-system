@@ -8,7 +8,8 @@ import React, { useState } from "react"; // Added useState
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading"; // Import the loading component
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { useRouter } from "next/navigation"; // Use next/navigation for client-side navigation
+import { useNavRouter } from "@/lib/use-nav-router";
+import { useOpeningRow } from "@/lib/use-opening-row"; // Use next/navigation for client-side navigation
 
 import { deleteEmployees } from "../actions"; // Import the delete action
 
@@ -58,7 +59,8 @@ function CustomDataTable({ data, basePath = "/dashboard/admin/employees", canMan
 	const [selectedRows, setSelectedRows] = useState<RowData[]>([]);
 	const [isDeleting, setIsDeleting] = useState(false); // State for delete button loading
 	const [deleteMessage, setDeleteMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-	const router = useRouter(); // Use Next.js router for navigation
+	const router = useNavRouter(); // Use Next.js router for navigation
+	const opening = useOpeningRow<RowData>();
 
 	// Handler for row selection changes
 	function handleRowSelected(selected: { allSelected: boolean; selectedCount: number; selectedRows: RowData[] }) {
@@ -104,7 +106,11 @@ function CustomDataTable({ data, basePath = "/dashboard/admin/employees", canMan
 				selectableRows={canManage} // Row selection only where deletion is allowed
 				onSelectedRowsChange={handleRowSelected}
 				className='rounded-lg overflow-hidden' // Apply some styling to the table container
-				onRowClicked={(row) => router.push(`${basePath}/${row.id}`)} // Navigate to employee details on row click
+				onRowClicked={(row) => {
+					opening.markOpening(row);
+					router.push(`${basePath}/${row.id}`);
+				}} // Navigate to employee details on row click
+				conditionalRowStyles={opening.rowStyles}
 			/>
 
 			{deleteMessage && <div className={`mt-4 p-3 rounded-md text-sm ${deleteMessage.type === "success" ? "bg-green-50 text-green-700 border border-green-200" : "bg-red-50 text-red-700 border border-red-200"}`}>{deleteMessage.text}</div>}
@@ -115,7 +121,7 @@ function CustomDataTable({ data, basePath = "/dashboard/admin/employees", canMan
 				{/* Adjust gap and add border-top */}
 				<Button
 					className='min-w-[100px] bg-green-500 hover:bg-green-400 hover:cursor-pointer' // Professional styling
-					onClick={() => (window.location.href = "/dashboard/admin/employees/create")} // Changed to 'new' for consistency
+					onClick={() => router.push("/dashboard/admin/employees/create")}
 				>
 					Create New
 				</Button>

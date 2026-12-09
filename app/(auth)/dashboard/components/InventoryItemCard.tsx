@@ -2,7 +2,7 @@
 
 import { translateMessage } from "@/lib/messages-ar";
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -87,7 +87,7 @@ interface InventoryItemCardProps {
 }
 
 const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inventory_manager", groups = [], units }) => {
-	const router = useRouter();
+	const router = useNavRouter();
 	const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);

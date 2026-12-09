@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NavLink } from "@/components/NavLink";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Users, CalendarCheck, BellRing, Wallet, CalendarHeart, BadgeDollarSign, FileBarChart } from "lucide-react";
 import { LogoutForm } from "./LogoutForm";
@@ -65,10 +66,10 @@ export function AppSidebar() {
 							{hrItems.map((item) => (
 								<SidebarMenuItem key={item.title}>
 									<SidebarMenuButton asChild>
-										<a href={item.url}>
+										<NavLink href={item.url}>
 											<item.icon />
 											<span>{item.title}</span>
-										</a>
+										</NavLink>
 									</SidebarMenuButton>
 								</SidebarMenuItem>
 							))}

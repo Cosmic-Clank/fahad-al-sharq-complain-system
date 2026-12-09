@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import DataTable from "react-data-table-component";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useNavRouter } from "@/lib/use-nav-router";
+import { useOpeningRow } from "@/lib/use-opening-row";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -32,7 +34,7 @@ type RowData = {
 };
 
 export default function CustomDataTable({ data, role, currentUser }: { data: RowData[]; role: "admin" | "employee"; currentUser: { fullName: string; role: string; username: string } }) {
-	const router = useRouter();
+	const router = useNavRouter();
 
 	// Page and date filters live in the URL so the browser back button restores them.
 	// useSearchParams stays in sync with native history.replaceState (Next 14.1+),
@@ -201,7 +203,9 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 		{ name: "Worked On", selector: (row: RowData) => row.completedOn || "-", sortable: true },
 	];
 
+	const opening = useOpeningRow<RowData>();
 	const handleRowClick = (row: RowData) => {
+		opening.markOpening(row);
 		router.push(`/dashboard/${role}/complaint/${row.id}`);
 	};
 
@@ -332,7 +336,7 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 			</div>
 
 			{/* Table */}
-			<DataTable columns={columns} data={filteredData} pagination paginationDefaultPage={currentPage} onChangePage={handlePageChange} onChangeRowsPerPage={(n) => setPerPage(n)} sortIcon={<SortDescIcon />} striped highlightOnHover pointerOnHover onRowClicked={handleRowClick} />
+			<DataTable columns={columns} data={filteredData} pagination paginationDefaultPage={currentPage} onChangePage={handlePageChange} onChangeRowsPerPage={(n) => setPerPage(n)} sortIcon={<SortDescIcon />} striped highlightOnHover pointerOnHover onRowClicked={handleRowClick} conditionalRowStyles={opening.rowStyles} />
 		</div>
 	);
 }

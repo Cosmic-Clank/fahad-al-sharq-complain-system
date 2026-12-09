@@ -2,6 +2,7 @@
 
 import { translateMessage } from "@/lib/messages-ar";
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -20,6 +21,7 @@ interface EmployeeEditDialogProps {
 }
 
 export default function EmployeeEditDialog({ employee }: EmployeeEditDialogProps) {
+	const router = useRouter();
 	const [isOpen, setIsOpen] = useState(false);
 	const [fullName, setFullName] = useState(employee.fullName);
 	const [username, setUsername] = useState(employee.username);
@@ -64,7 +66,7 @@ export default function EmployeeEditDialog({ employee }: EmployeeEditDialogProps
 				setIsOpen(false);
 				setPassword("");
 				setConfirmPassword("");
-				window.location.reload();
+				router.refresh(); // new name/username on the page, without reloading the browser page
 			} else {
 				setError(translateMessage(result.message || "Failed to update employee details."));
 			}

@@ -27,6 +27,7 @@ _Last updated: 2026-12-09_
 
 ## Recently shipped (newest first)
 
+- 2026-12-10: **Pictures fixed**: every `next/image` picture was broken because Vercel's Hobby image-optimization allowance ran out (402 `OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED`); `images.unoptimized` in `next.config.ts` now serves them straight from Supabase / `public/` (full-size files, no resizing).
 - 2026-12-09: **Speed: server in Mumbai + instant click feedback**: functions moved to `bom1` next to the database; sidebars use `<Link>` (no more full page reloads), a top progress bar and dimmed row on every click, 22 more `loading.tsx` screens, notifications open at once (read saved in the background), bell + sidebar badges share `GET /api/dashboard/status`, complaint-page saves refresh in place. See ARCHITECTURE, "Navigation and loading". Not yet measured on Vercel itself.
 - 2026-12-09: **Whole-row links in tables + no em/en dashes**: a row that leads somewhere opens on a click anywhere in it (Ctrl/Cmd/middle click = new tab; buttons, checkboxes and links inside the row still work on their own), via `LinkRow` / `DataTableRowNav` in `components/ui/link-row.tsx`. All em and en dashes were removed from UI text, PDFs, Excel, docs and comments (empty values show "-"); old stored notes keep their dash and are still parsed.
 - 2026-12-09: **Leave requests: edit and delete**: HR/admin can edit or delete any request (stale-edit and overlap guards, logged); employees can edit their own waiting one; an edited signed request is marked "Edited after signing".

@@ -643,6 +643,10 @@ sidebars were plain `<a href>` links, so every click reloaded the whole app with
 
 ## Storage (Supabase)
 
+Pictures are shown with `next/image` but **unoptimized** (`next.config.ts`): the browser loads the Supabase file itself. Vercel's image
+optimizer is off because the Hobby plan's monthly allowance runs out (it then answers 402 and every picture breaks). Photos are not
+resized for display, so keep uploads shrunk in the browser (`lib/shrink-image.ts`) where possible.
+
 Buckets: `complaint-images` (public), `complaint-videos` (public, 50 MB, video
 MIME only), `inventory-images`, `employee-documents` (public, full URL stored),
 `inventory-bills` (PRIVATE, 5 MB, jpeg/png/pdf, signed links only). Bucket

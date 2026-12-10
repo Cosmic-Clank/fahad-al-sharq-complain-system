@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
 		return [{ source: "/dashboard/hr_manager", destination: "/dashboard/hr_manager/employees", permanent: false }];
 	},
 	images: {
+		// Serve pictures as they are (straight from Supabase / public/), not through Vercel's image
+		// optimizer: the Hobby plan's monthly optimization allowance ran out on 2026-12-10 and every
+		// <Image> then failed with 402 OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED (broken pictures).
+		unoptimized: true,
 		remotePatterns: [
 			{
 				protocol: "https",

@@ -152,6 +152,8 @@ model ComplaintResponse {
 
   responder User @relation(fields: [responderId], references: [id])
   complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
 }
 
 model WorkTimes {
@@ -170,6 +172,8 @@ model WorkTimes {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
 }
 
 model Buildings {
@@ -834,6 +838,8 @@ model ComplaintInventoryUsage {
   complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
   employee  User      @relation("EmployeeInventoryUsages", fields: [employeeId], references: [id], onDelete: Cascade)
   inventory Inventory @relation("InventoryUsages", fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
 }
 
 // ───────────────────────── Leave requests ─────────────────────────

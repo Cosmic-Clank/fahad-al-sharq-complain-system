@@ -53,16 +53,28 @@ forms) and `login/actions.ts`.
   (`lib/upload-complaint-video.ts`, XHR progress); only the path is posted, the
   API checks it exists and deletes it if the complaint is rejected.
 
-**Status is computed, never stored** (`components/ComplaintsTable.tsx`):
-no `WorkTimes` → Incomplete; latest work time has `endTime` → Completed;
-otherwise In Progress (labelled **"Pending"** in the nav).
+**Status is computed, never stored**: no `WorkTimes` → Incomplete; the LATEST work time (by `date`, then `id`) has
+`endTime` → Completed; otherwise In Progress (labelled **"Pending"** in the nav). In the lists this rule is SQL
+(`lib/complaints-list-server.ts`, a `DISTINCT ON` of each complaint's latest work time); elsewhere it is computed in code.
 
-**Lists:** `ComplaintsTable` (server) → `data-table.tsx` (client,
-react-data-table-component, URL-synced pagination/filters). It only loads
-complaints created **on/after 2026-01-01**. Employees see all complaints; the ones
-assigned to them sort first. The "Private Complaints" nav pages (`*IsPrivate`)
-intentionally list all complaints, same as the normal pages (client's choice,
-2026-11-01), private rows carry a badge.
+**Lists (paged in the database since 2026-12-16):** the 16 list routes (admin + technician, normal + `*IsPrivate`)
+render `ComplaintsTable` (server) with the page's `searchParams` → `getComplaintsPage` (`lib/complaints-list-server.ts`)
+→ `data-table.tsx` (client, `DataGrid` in server mode). Only ONE page of rows reaches the browser (it used to be every
+complaint, about 2.8 MB of row data). Everything is in the URL: `page`, `size` (10-50), `sort` (`id` / `-id`, any column),
+`emirate`, `building` (building id), `from` / `to` (Dubai days), `type` (`public` / `private`), `q` (id, customer, phone,
+email, building, apartment, description, assigned username); `parseComplaintListParams` (`lib/complaints-list.ts`) validates
+them. Filter changes go back to page 1 and navigate with `router.replace` (no history entry), so the back button from a
+complaint returns to the same page, sort and filters. Rules kept from the old browser-side list (an old-vs-new compare
+script matched ids, order and counts on 444 cases, 2026-12-16):
+- only complaints created **on/after 2026-01-01** (`COMPLAINTS_LIST_CUTOFF`);
+- the viewer comes from `requireRole` (never the URL); admins and technicians both see every complaint, the ones assigned
+  to the viewer sort first (default order: mine first, then newest; a column sort keeps that only as the tie-break);
+- emirate / building filters match the complaint's **effective building** (its `buildingId`, else the one building whose
+  current name is exactly its text), emirate compared case-insensitively; the building buttons come from the server for
+  the emirate in the URL;
+- the Status Summary counts are for the current filters (and the list's own status), from one `GROUP BY status` query.
+The "Private Complaints" nav pages (`*IsPrivate`) intentionally list all complaints, same as the normal pages (client's
+choice, 2026-11-01), private rows carry a badge; the `type` filter narrows to one kind.
 
 **Working a complaint** (`ComplaintDetailPage.tsx`, actions in
 `dashboard/components/actions.ts`): admin assigns (`assignComplaintToUser`);
@@ -610,7 +622,7 @@ sidebars were plain `<a href>` links, so every click reloaded the whole app with
   `lib/dashboard-status-client.ts` (driven by `NotificationBell`: on load, after each page change, every 60 s while visible, on focus).
   `SidebarCountBadge` shows the server-rendered count first, then the live one (the sidebar no longer re-renders on each page).
   Data a page needs from the start comes with the server render instead of an action called on mount: the complaints table's emirate
-  list (`listEmirates`) and the technician's own stock on the complaint page (`getEmployeeStock`, `lib/employee-stock-server.ts`,
+  list (`listEmirates`) and the buildings of the emirate in its URL, the complaints page itself (`getComplaintsPage`), and the technician's own stock on the complaint page (`getEmployeeStock`, `lib/employee-stock-server.ts`,
   refreshed by `router.refresh()` after logging materials).
 - **Notifications** open their link first and save "read" in the background; the store shows it read until a request started after the save returns.
 
@@ -619,9 +631,8 @@ sidebars were plain `<a href>` links, so every click reloaded the whole app with
 - **Clickable table rows:** a row that leads somewhere is a `LinkRow` (`components/ui/link-row.tsx`;
   `href` null = plain row) with a real `<a>` in the first cell. A click anywhere in the row
   navigates; Ctrl/Cmd/Shift/middle click opens a new tab; clicks on buttons, inputs, links,
-  menus and anything with `data-no-row-nav` are left to the control. The three
-  react-data-table lists (complaints, employees, items) are wrapped in `DataTableRowNav`
-  instead of using `onRowClicked`, because the library only reports clicks on the bare cell.
+  menus and anything with `data-no-row-nav` are left to the control. `DataGrid` rows are
+  `LinkRow`s too (its `rowHref` prop), and it wraps the first column's content in the `<a>`.
   Tables with no destination (transactions, minimum stock, buildings, units) stay plain.
 - **Text style:** no em or en dashes anywhere (UI, PDF/Excel, docs, comments). Empty values
   show "-". Older stored notes may still contain an em dash: the PO delivery-note parsers
@@ -696,32 +707,33 @@ codebase really splits in two; they are not settled until the client/owner picks
 
 ### Tables
 
-- **DECIDED (2026-12-16): table kind = Option B, built on TanStack Table.** One shared client grid
-  (shadcn `Table` markup + `@tanstack/react-table` for sort / paging / selection, the pattern shadcn calls "Data Table")
-  replaces react-data-table-component on the four lists, and the dependency is dropped. The complaints list moves to
-  server-side paging and filtering at the same time. Bounded tables stay plain shadcn `Table`. Background (the app before):
-  - **shadcn `Table`** (`components/ui/table.tsx`): 22 files, about 35 tables, on about 40 routes (all inventory reports, suppliers,
-    buildings, units, purchase orders, HR views, every HR profile tab, private earnings). Server-renderable, semantic HTML, the card
-    look above, works with `LinkRow`. No sorting, no paging, no row selection.
-  - **react-data-table-component (RDT)** (`data-table.tsx`, `inventory-data-table.tsx`, `admin/employees/components/data-table.tsx`,
-    `admin/customers/components/CustomersTable.tsx`): 4 lists on 21 routes (16 complaint lists across admin and technician, employees
-    x2 roles, customers, items x2 roles). Gives click-to-sort headers, 10-per-page paging with a rows-per-page picker, row
-    selection (employees bulk delete, items bulk move), page/date state kept in the URL (complaints). Client-only, its own grey
-    styling, `DataTableRowNav` for whole-row links, and the complaints list ships every complaint to the browser.
-  - **Option A (recommended): two tiers by rule.** RDT only for long lists the user must sort / page / select (complaints,
-    employees, customers, items); shadcn `Table` for everything bounded (reports, ledgers, profile tabs, settings lists).
-    Put every RDT list inside `<Card className='p-0 overflow-hidden'>`, give them the header strip and one shared `customStyles`
-    theme (`components/ui/rdt-theme.ts`, header font, row height and stripe colours matching `Table`). Smallest change, keeps every
-    existing behaviour, makes both look the same. Cons: two systems stay.
-  - **Option B: everything shadcn `Table`.** Build one shared client `DataGrid` (sort, page size, selection) on top of `Table` and
-    move the four RDT lists to it, then drop the `react-data-table-component` dependency. Pros: one look and one a11y story,
-    smaller bundle, server paging becomes possible later. Cons: the largest change in the sweep, risks the URL-synced paging, the
-    back-button fix and `DataTableRowNav` (see Gotchas), needs full re-testing of four core lists.
-  - **Option C: everything RDT.** Not recommended: loses server rendering, `LinkRow` and the existing card look on about 40 routes.
+- **DECIDED (2026-12-16) and DONE (Batch T): one shared grid, `DataGrid`** (`components/ui/data-grid.tsx`: shadcn `Table`
+  markup + `@tanstack/react-table` v9 for sort / paging / selection). It replaced react-data-table-component (removed with
+  `DataTableRowNav` and `styled-components`) on the four long lists: complaints (16 routes, server-paged), employees (admin + HR
+  manager), customers, items (admin `/inventory` + inventory-manager root). **Bounded tables stay plain shadcn `Table`**
+  (reports, ledgers, profile tabs, settings lists); use `DataGrid` only for lists the user must sort / page / select.
+- **`DataGrid` usage** (for wave 2 and new lists):
+  - `columns: GridColumn<T>[]`, defined at module scope or in `useMemo` (a new array each render rebuilds the table):
+    `{ id, header, value?(row), cell?(row), sortable?, align?: "right", className?, cellClassName?(row) }`. `value` is what the
+    column sorts on (numbers, ISO dates, strings; empty / "-" always last) and shows when there is no `cell`; show a formatted
+    date in `cell` and sort on the ISO string in `value`. Client columns with a `value` are sortable by default.
+  - `data`, `getRowId` (a stable id, also a module-scope function), `rowHref?(row)` for whole-row links (`LinkRow`; the first
+    column, or `linkColumn`, becomes the `<a>`), `emptyMessage` (the standard's empty row, shown under the header so filters stay).
+  - Paging: `pageSizeOptions` (default 10, 15, 20, 25, 30), `defaultPageSize`, `defaultSort`. Header click cycles ascending,
+    descending, back to the default order.
+  - Selection: `selectable`, controlled `selectedIds` / `onSelectedIdsChange` (clear them after a bulk action or a filter change);
+    `selectAllScope` `"page"` (default; employees delete) or `"all"` (every row in `data`; items move).
+  - URL state: client lists pass `urlSync` (page / size / sort in the URL via `history.replaceState(null, ...)`, no server
+    round trip, back button restores them). `mode='server'` + `rowCount`: `data` is one page the server already sorted and
+    sliced from the same params (`parseGridParams` in `lib/data-grid-params.ts`); changes navigate with `router.replace`.
+    Filters of a page use `useGridUrl().setParams({...}, { navigate })` and reset `page` (see the complaints and items lists).
+  - Wrap it in the table card; on a phone the table scrolls sideways inside the card and the footer wraps.
+- Background (the app before Batch T): about 35 plain shadcn tables on about 40 routes, plus four react-data-table lists
+  (own grey styling, client-only, `DataTableRowNav` for row links, the complaints list shipped every complaint to the browser).
 - **Columns:** numbers and money are `text-right` (header too); the actions column is last, `text-right`, header "Actions".
   Row actions are `Button size='sm' variant='outline'` with an icon `h-3.5 w-3.5` or `h-4 w-4` (not text-only unless one word),
   destructive ones `variant='outline'` with red text, confirm through an `AlertDialog`.
-- **Rows that lead somewhere** use `LinkRow` / `DataTableRowNav` with a real `<a>` in the first cell (see conventions above).
+- **Rows that lead somewhere** use `LinkRow` (or the `rowHref` of `DataGrid`) with a real `<a>` in the first cell (see conventions above).
 - **Empty cells show "-"** (`<span className='text-gray-400'>-</span>` when it sits next to real values). Money is `AED 1,234.50`
   (two decimals), via the helper of the area (`aed()`), never raw `toFixed` strings in new code.
 - **Status** is a `Badge`: green `bg-green-100 text-green-800` (done / active / paid), amber `bg-amber-100 text-amber-800`
@@ -800,7 +812,7 @@ codebase really splits in two; they are not settled until the client/owner picks
   a third.
 - **Text:** no em/en dashes (see conventions), `&ldquo; &rdquo;` for quoted button names, "-" for empty.
 - **Mobile (375 px):** the wrapper's `p-4` is the only horizontal padding; nothing may force the page wider than the screen. Tables
-  scroll inside their own card (shadcn `Table` does this itself; RDT scrolls its own body). Header strip, filters bar and card
+  scroll inside their own card (shadcn `Table`, and so `DataGrid`, does this itself). Header strip, filters bar and card
   toolbars use `flex-wrap`; stat tiles start at 1 or 2 columns (`grid-cols-2 sm:grid-cols-... `, never a bare `grid-cols-3+`);
   fixed widths use `w-full sm:w-<n>` or `max-w-full`; dialogs are `sm:max-w-*` so they fill the phone. The attendance month grid
   is the one allowed wide table (it scrolls with a sticky first column).
@@ -828,10 +840,14 @@ The project-wide upload cap is 50 MB (Supabase spend cap is kept on).
 ## Gotchas found the hard way
 
 - **Never call `window.history.replaceState` while Next restores a back/forward
-  navigation**; it deadlocks the router's action queue. react-data-table-component
-  echoes `onChangePage` on remount, so URL-sync handlers in `data-table.tsx` no-op
-  when the value didn't change. RDT `onRowClicked` only fires on cells with
-  `data-tag="allowRowEvents"`.
+  navigation**; it deadlocks the router's action queue. `DataGrid` / `useGridUrl` write
+  the URL only on a user action and never when nothing changed; keep it that way. Pass
+  `null` as the state (`replaceState(null, "", url)`): with `window.history.state` Next
+  skips its URL sync and `useSearchParams` would not follow.
+- **Nested `Prisma.sql` fragments inside a `$queryRaw` tagged template** become `$1`
+  parameters in the Next bundle (Postgres syntax error), although they work under tsx.
+  Compose the whole query with the `Prisma.sql` tag and pass that one object to
+  `$queryRaw(...)` (see `lib/complaints-list-server.ts`).
 - Folders starting with `_` under `app/` are not routable, handy for a throwaway
   debug page.
 - The running dev server (and stray `tsx`/`next` node processes) lock Prisma's

@@ -2,8 +2,8 @@ import React from "react";
 import ComplaintsTable from "../components/ComplaintsTable";
 import { withRole } from "@/lib/page-guard";
 
-async function page() {
-	return <ComplaintsTable role='employee' />;
+async function page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+	return <ComplaintsTable role='employee' searchParams={await searchParams} />;
 }
 
 export default withRole(["EMPLOYEE"], page);

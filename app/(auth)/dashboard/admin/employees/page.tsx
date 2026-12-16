@@ -23,6 +23,7 @@ async function page() {
 		...item,
 		id: String(item.id),
 		createdAt: dubaiDateString(item.createdAt),
+		createdAtISO: item.createdAt.toISOString(),
 	}));
 	return (
 		<>

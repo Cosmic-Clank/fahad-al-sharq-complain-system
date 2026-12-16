@@ -647,6 +647,167 @@ sidebars were plain `<a href>` links, so every click reloaded the whole app with
   `z.coerce.number().optional().or(z.literal(""))` turns `""` into 0.
 - **Dates on the server:** `lib/dubai-time.ts` (server runs in UTC).
 
+## UI standard
+
+How a dashboard page must look and behave so the app reads as one product. Written on
+2026-12-16 from the pattern the newest pages already share (Suppliers, Low Stock,
+Item Groups, Purchase Returns, Restock Costs, Buildings, Purchase Orders, Usage by
+Building, Document Alerts, Salary Summary). `docs/UI-AUDIT.md` lists every page against
+this standard and the fix batches. Items marked **DECISION NEEDED** are places where the
+codebase really splits in two; they are not settled until the client/owner picks.
+
+### Page wrapper and header strip
+
+- **Wrapper:** `<div className='p-4 space-y-4'>`, full width. No `max-w-*`, no `mx-auto`
+  (the dashboard layout already provides the page area). Do not add your own `min-h-screen`
+  or background.
+- **Header strip (first child, every list/report/detail-less page):**
+  `<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>` with
+  - a title row `flex items-center gap-2`: lucide icon `h-6 w-6 text-primary` + `<h1 className='text-3xl font-bold'>`;
+  - one line `<p className='text-gray-600 mt-1'>` saying what the page is (links inside it use `underline text-primary`);
+  - a main action on the right: add `flex flex-wrap items-center justify-between gap-3` to the strip and put the primary
+    `Button` (`className='gap-2'`, icon `h-4 w-4`, text) as the second child. Only ONE primary action lives here; other
+    actions (exports, PDFs) go in the filters bar or the card toolbar.
+- **Headings:** page title is the only `h1` (`text-3xl font-bold`). Section titles inside a page are `h2`
+  `text-lg font-semibold` (optionally with a `h-5 w-5 text-primary` icon). Card-internal titles are `h3 font-semibold`
+  (`text-sm` when small). Never use `h2`/`CardTitle text-2xl` as the page title, and never `text-2xl` for a page title.
+  `text-2xl font-bold` is for big numbers in stat cards only.
+- A page must not render anything above the strip (alerts, banners go below it).
+
+### Cards, stat tiles and sections
+
+- **Table card:** `<Card className='p-0 overflow-hidden'>` directly around the table (shadcn `Table` already scrolls
+  sideways, so no extra `overflow-x-auto` wrapper is needed; existing ones are harmless). No `p-6` around a table.
+- **Stat tiles** (totals above a report): `grid gap-3 sm:grid-cols-2 lg:grid-cols-4` (or 5) of `<Card className='p-4'>` with a
+  `text-xs text-gray-500` label and a `text-2xl font-bold` value; "-" when there is no figure.
+- **Content cards** (forms, detail text, lists of items): `<Card className='p-6'>`; a list of small items inside
+  uses `p-4` cards with `space-y-3` between them.
+- Cards never nest a Card. A section = optional `h2` + one card; spacing between sections is the wrapper's `space-y-4`.
+
+### Filters bar
+
+- One `<Card className='p-4'>` under the strip, containing `flex flex-wrap items-end gap-3`.
+- Each field is `space-y-1`: label `text-xs font-medium text-gray-600 block`, control `h-9 rounded-md border border-input bg-white px-3 text-sm`.
+- Server-rendered filters are a `<form method='get'>` with native `<select>` / `<input type='date|month'>` and an `Apply` button
+  (`Button size='sm'`), so the filter lives in the URL and works without JS. Client-side filters (instant) use the shadcn
+  `Input` / `Select` with the same label style. Quick presets are plain links `underline text-primary text-sm`; a
+  `ml-auto` block at the end holds the export buttons (`InventoryExportButtons` / `DownloadPdfButton`).
+- Pill filters (type chips) are `rounded-full border px-3 py-1 text-sm`, active = `border-primary bg-primary text-primary-foreground`.
+
+### Tables
+
+- **DECISION NEEDED: table kind.** The app uses two table systems today.
+  - **shadcn `Table`** (`components/ui/table.tsx`): 22 files, about 35 tables, on about 40 routes (all inventory reports, suppliers,
+    buildings, units, purchase orders, HR views, every HR profile tab, private earnings). Server-renderable, semantic HTML, the card
+    look above, works with `LinkRow`. No sorting, no paging, no row selection.
+  - **react-data-table-component (RDT)** (`data-table.tsx`, `inventory-data-table.tsx`, `admin/employees/components/data-table.tsx`,
+    `admin/customers/components/CustomersTable.tsx`): 4 lists on 21 routes (16 complaint lists across admin and technician, employees
+    x2 roles, customers, items x2 roles). Gives click-to-sort headers, 10-per-page paging with a rows-per-page picker, row
+    selection (employees bulk delete, items bulk move), page/date state kept in the URL (complaints). Client-only, its own grey
+    styling, `DataTableRowNav` for whole-row links, and the complaints list ships every complaint to the browser.
+  - **Option A (recommended): two tiers by rule.** RDT only for long lists the user must sort / page / select (complaints,
+    employees, customers, items); shadcn `Table` for everything bounded (reports, ledgers, profile tabs, settings lists).
+    Put every RDT list inside `<Card className='p-0 overflow-hidden'>`, give them the header strip and one shared `customStyles`
+    theme (`components/ui/rdt-theme.ts`, header font, row height and stripe colours matching `Table`). Smallest change, keeps every
+    existing behaviour, makes both look the same. Cons: two systems stay.
+  - **Option B: everything shadcn `Table`.** Build one shared client `DataGrid` (sort, page size, selection) on top of `Table` and
+    move the four RDT lists to it, then drop the `react-data-table-component` dependency. Pros: one look and one a11y story,
+    smaller bundle, server paging becomes possible later. Cons: the largest change in the sweep, risks the URL-synced paging, the
+    back-button fix and `DataTableRowNav` (see Gotchas), needs full re-testing of four core lists.
+  - **Option C: everything RDT.** Not recommended: loses server rendering, `LinkRow` and the existing card look on about 40 routes.
+- **Columns:** numbers and money are `text-right` (header too); the actions column is last, `text-right`, header "Actions".
+  Row actions are `Button size='sm' variant='outline'` with an icon `h-3.5 w-3.5` or `h-4 w-4` (not text-only unless one word),
+  destructive ones `variant='outline'` with red text, confirm through an `AlertDialog`.
+- **Rows that lead somewhere** use `LinkRow` / `DataTableRowNav` with a real `<a>` in the first cell (see conventions above).
+- **Empty cells show "-"** (`<span className='text-gray-400'>-</span>` when it sits next to real values). Money is `AED 1,234.50`
+  (two decimals), via the helper of the area (`aed()`), never raw `toFixed` strings in new code.
+- **Status** is a `Badge`: green `bg-green-100 text-green-800` (done / active / paid), amber `bg-amber-100 text-amber-800`
+  (waiting / low), red `bg-red-100 text-red-700` (late / failed / out), blue `bg-blue-100 text-blue-800` (open / info), grey
+  `variant='secondary'` (inactive / draft). Put `hover:bg-<same>` on coloured badges inside rows so they do not flicker.
+
+### Empty, loading and error states
+
+- **DECISION NEEDED (small): empty state.** Two forms exist. (1) The list is empty at all: a standalone
+  `<Card className='p-8 text-center text-gray-500 text-sm'>No suppliers yet. Click &ldquo;Add Supplier&rdquo;.</Card>` in place of the
+  table (about 30 uses, including all the HR tabs). (2) A table whose filter matches nothing: one `TableRow` with
+  `<TableCell colSpan={n} className='text-center text-muted-foreground py-8'>` (about 11 uses). Recommendation: use (1) when
+  the page has no data at all (and say what to click), (2) when filters are active (keep the header and the filters visible).
+  First-use screens with a call to action may add a `h-12 w-12 text-gray-300` icon above the sentence (technician stock, requests).
+- **Loading:** every dashboard section has a `loading.tsx` that returns `<PageLoading />` (`components/PageLoading.tsx`,
+  centred spinner with "Loading..."). A folder whose child pages link to each other needs one in the parent folder (see
+  "Navigation and loading"). `components/ui/skeleton.tsx` is not used by any page; do not introduce skeletons piecemeal.
+  Buttons that save show `disabled` + a label like "Saving..." (never leave a button clickable during a request).
+- **Error:** no `error.tsx` exists anywhere today, so a failing server query shows Next's blank error page. Standard: one
+  `app/(auth)/dashboard/error.tsx` (client component, `Card p-8 text-center`, message + "Try again" calling `reset()`).
+  Action failures use `toast.error(result.message)` from `lib/notify.ts` (never an inline banner, never `alert`).
+  Forbidden-access uses the existing `NotAuthorized` component.
+- Messages: success `toast.success`, failure `toast.error`, destructive confirm `AlertDialog` (or `askConfirm` for a one-liner);
+  every string needs its Arabic in `MESSAGES_AR`.
+
+### Buttons, icons, dialogs
+
+- Buttons: shadcn `Button`. Primary action = default variant (`gap-2`, icon first). Secondary / row actions = `variant='outline'`
+  (`size='sm'` inside tables and filter bars). Icon-only buttons = `variant='ghost' size='icon'` with `aria-label`. Destructive
+  confirm button = `bg-red-600 hover:bg-red-700` inside an `AlertDialog`. Do not hand-colour buttons green/red in a page
+  (the employees list does; the standard is the default variant for "Create", red only in the confirm dialog).
+- Icons: lucide only; `h-6 w-6 text-primary` in the strip, `h-4 w-4` in buttons, `h-3.5 w-3.5` in small buttons.
+- Dialogs: `Dialog` for a form (`DialogContent className='sm:max-w-md'`; `sm:max-w-lg` when more than about six fields; `max-w-2xl`
+  only for read-only detail). Always `DialogHeader` (title + one-line description), body `space-y-3 py-2`, `DialogFooter`
+  with Cancel (outline) then the primary button; Escape and the outside click must not lose typed data silently while saving
+  (keep `onOpenChange` ignoring close when `busy`). `AlertDialog` is only for confirm/destructive questions.
+
+### Form pages (create / edit / request screens)
+
+- **DECISION NEEDED: form width.** Eight create/request/restock/return/PO forms use a narrow centred column:
+  `<form className='max-w-2xl mx-auto space-y-3 p-4'>` (PO form `max-w-4xl`), a header strip with the title as `h2 text-2xl`,
+  then one `FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'` card per field. Everything
+  else is full width. Recommendation: keep the narrow centred column for forms (a 6-field form stretched over a 27-inch screen
+  is harder to use), write it down as the **form-page variant** of this standard, and fix only the title (`h1 text-3xl font-bold`,
+  same icon + description as the strip). The alternative is full-width forms with a two-column grid, which means redesigning
+  eight forms.
+- Same decision applies to the single-column pages that cap their width but are left-aligned (notifications `max-w-3xl`,
+  technician My Leave `max-w-2xl`, My Passport `max-w-3xl`, HR Leave Requests `max-w-4xl`, PO detail `max-w-6xl`): recommendation is
+  full width (the strip is full width on every other page, so these look broken beside it); keep the cap only inside forms.
+
+### Employee profile (HR) pages
+
+- **DECISION NEEDED: profile shell.** `ProfileShell` (used by admin and HR manager) is a separate design: `w-full px-4 sm:px-6 lg:px-12
+  py-8 space-y-6`, a frosted `bg-white/60 backdrop-blur-md rounded-xl border-primary/20` card, `h1 text-2xl sm:text-3xl font-semibold
+  text-primary`, then tab links, then each tab's content. Recommendation: move the shell to the standard wrapper and strip
+  (`p-4 space-y-4`, `border-t-4` strip with the name as `h1 text-3xl font-bold`, job title and badges inside it), keep the tab bar, and
+  make every tab use the standard card look (`h2 text-lg font-semibold` + `Card p-0 overflow-hidden` tables). The alternative is to
+  keep the shell as a deliberate "profile" look and only align the tab contents; that leaves one page family looking different.
+  Inside the tabs, today's pattern (`h2 text-lg font-semibold`, `rounded-md border bg-white overflow-x-auto` around tables, `Card p-8
+  text-center text-gray-500 text-sm` for empty) is already close; the table wrapper should become the standard table card.
+
+### Complaint detail
+
+- **DECISION NEEDED: complaint detail layout.** `ComplaintCard` is one 700-line bespoke card (`bg-gray-100` page, `shadow-md` card,
+  `h3 text-xl`, tiny `text-xs` rows, dialogs `max-w-2xl`) with signatures, photos, charges and stock usage. Recommendation: wrap it
+  in the standard wrapper + header strip ("Complaint #id", customer name, public/private badge, back link) and leave the inside
+  alone; do not restyle the internals in this sweep (high risk, no behaviour gain). The alternative is a full re-layout into
+  standard cards (summary card, work log, stock, charge).
+
+### Dates, text, mobile
+
+- **Dates:** server-rendered dates go through `lib/dubai-time.ts` (`dubaiDateString`, `formatDubaiDate`, `formatDubaiDateTime`,
+  `formatDubaiLong`); HR calendar strings through `lib/hr-dates.ts`. Never `toLocaleDateString()` without `timeZone`. Two display
+  styles exist on purpose: numeric `10/19/2026` in tables, long `19 Oct 2026` in profile headers and notifications; do not invent
+  a third.
+- **Text:** no em/en dashes (see conventions), `&ldquo; &rdquo;` for quoted button names, "-" for empty.
+- **Mobile (375 px):** the wrapper's `p-4` is the only horizontal padding; nothing may force the page wider than the screen. Tables
+  scroll inside their own card (shadcn `Table` does this itself; RDT scrolls its own body). Header strip, filters bar and card
+  toolbars use `flex-wrap`; stat tiles start at 1 or 2 columns (`grid-cols-2 sm:grid-cols-... `, never a bare `grid-cols-3+`);
+  fixed widths use `w-full sm:w-<n>` or `max-w-full`; dialogs are `sm:max-w-*` so they fill the phone. The attendance month grid
+  is the one allowed wide table (it scrolls with a sticky first column).
+- **No page changes behaviour** when brought to this standard: same data, same actions, same guards, same Arabic strings.
+
+### New-page checklist
+
+Wrapper `p-4 space-y-4` + strip with `h1 text-3xl` + icon + description + one primary action; filters in one `Card p-4`; tables in
+`Card p-0 overflow-hidden` with right-aligned numbers and actions; "-" for empty; badge colours from the list above; empty state
+text; a `loading.tsx`; toasts via `lib/notify.ts`; dates via `lib/dubai-time.ts`; Arabic strings; checked at 375 px.
+
 ## Storage (Supabase)
 
 Pictures are shown with `next/image` but **unoptimized** (`next.config.ts`): the browser loads the Supabase file itself. Vercel's image

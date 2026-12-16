@@ -120,11 +120,12 @@ A change here shows on many pages, so it is Batch 0 (alone, before the others st
 | Component | Used by | Why it must be first |
 |---|---|---|
 | NEW `components/PageHeader.tsx` (strip: icon, title, description, optional action) | every page in every batch | Once it exists, every batch swaps its copy-pasted strip for it; creating it inside a batch would conflict. |
-| NEW `components/EmptyState.tsx`, NEW `components/ui/rdt-theme.ts` (shared RDT `customStyles`), NEW `app/(auth)/dashboard/error.tsx`, unify the hand-written `loading.tsx` copies onto `PageLoading` | all batches | Decides empty/loading/error once. |
+| NEW `components/EmptyState.tsx`, NEW `app/(auth)/dashboard/error.tsx`, unify the hand-written `loading.tsx` copies onto `PageLoading` | all batches | Decides empty/loading/error once. |
 | `components/ui/card.tsx`, `table.tsx`, `dialog.tsx`, `button.tsx`, `badge.tsx`, `link-row.tsx` | every page | Only touch for a standard-wide reason; any edit moves every page. Avoid unless needed. |
-| `components/data-table.tsx` (complaints RDT) | 16 routes (admin + EMP) | Single owner: Batch 1. |
-| `employees/components/data-table.tsx` | admin + HR employees list | Single owner: Batch 4. |
-| `components/inventory-data-table.tsx`, `InventoryTable.tsx` | admin `/inventory`, IM `/` | Single owner: Batch 2. |
+| `components/data-table.tsx` (complaints RDT), `ComplaintsTable.tsx` | 16 routes (admin + EMP) | Batch T (grid migration + server paging), then Batch 1 for the page chrome. |
+| `employees/components/data-table.tsx` | admin + HR employees list | Batch T, then Batch 4. |
+| `components/inventory-data-table.tsx`, `InventoryTable.tsx` | admin `/inventory`, IM `/` | Batch T, then Batch 2. |
+| `admin/customers/components/CustomersTable.tsx` | admin customers | Batch T, then Batch 1. |
 | `components/NotificationsPage.tsx` | 4 role routes | Single owner: Batch 6. |
 | `components/ReportGenerator.tsx` | admin + EMP reports | Single owner: Batch 1. |
 | `admin/hr/components/DownloadPdfButton.tsx` | HR views, profile tabs, private earnings | Single owner: Batch 4; do not change its props. |
@@ -133,13 +134,21 @@ A change here shows on many pages, so it is Batch 0 (alone, before the others st
 
 ## 3. Fix batches (disjoint files)
 
-Order: **Batch 0 first**, then 1 to 6 in parallel (no file appears in two batches). Sizes: S under 5 files, M 5 to 12, L more.
+Order (updated 2026-12-16 after the table decision): **wave 1 = Batch 0 and Batch T in parallel** (disjoint files), then
+**wave 2 = Batches 1 to 6 in parallel**, cut from master after wave 1 is merged (no file appears in two batches of the same wave).
+Sizes: S under 5 files, M 5 to 12, L more.
+
+**Batch T (tables, wave 1):** NEW shared grid on shadcn `Table` + `@tanstack/react-table` (sort, paging, page size, selection,
+URL-synced state, whole-row links); migrate the four react-data-table lists (complaints, employees, customers, items) onto it;
+complaints list paged and filtered on the server; remove `react-data-table-component`. Owns the four list components, their
+data loading, and the complaint list route files only as far as data fetching needs. No page chrome (strips, wrappers): that is
+wave 2. Size L.
 
 | # | Batch | Files owned | Work | Size |
 |---|---|---|---|---|
-| 0 | **Shared foundations** | NEW `components/PageHeader.tsx`, `components/EmptyState.tsx`, `components/ui/rdt-theme.ts`, NEW `app/(auth)/dashboard/error.tsx`; every `loading.tsx` (`admin/loading.tsx`, `admin/complaint/loading.tsx`, `employee/loading.tsx`, `employee/complaint/loading.tsx`, IM/HR roots) | Create the shared pieces from the standard, port 2 reference pages to prove them (Suppliers, Buildings), unify loading files. No other page touched. | S to M |
+| 0 | **Shared foundations** | NEW `components/PageHeader.tsx`, `components/EmptyState.tsx`, NEW `app/(auth)/dashboard/error.tsx`; every `loading.tsx` (`admin/loading.tsx`, `admin/complaint/loading.tsx`, `employee/loading.tsx`, `employee/complaint/loading.tsx`, IM/HR roots) | Create the shared pieces from the standard, port 2 reference pages to prove them (Suppliers, Buildings), unify loading files. No other page touched. | S to M |
 | 1 | **Complaints, customers, reports** | `components/ComplaintsTable.tsx`, `data-table.tsx`, `ComplaintDetailPage.tsx`, `ComplaintCard.tsx`, `ComplaintChargeCard.tsx`, `ComplaintResponseForm.tsx`, `ComplaintInventoryForm.tsx`, `AssignmentForm.tsx`, `ReportGenerator.tsx`, `admin/customers/**`, the 16 + 2 complaint list/detail route wrappers (admin and EMP), `admin/reports`, `employee/reports` | Add strip + title per list (all / complete / incomplete / pending, public / private), wrapper `p-4 space-y-4`, filters bar + table card, customers strip + Card, report generator onto the standard frame, complaint detail wrapper (per DECISION). Keep URL sync, paging, 2026-01-01 filter. | L |
-| 2 | **Inventory lists and reports** | `components/InventoryTable.tsx`, `inventory-data-table.tsx`, `InventoryTransactionsPage.tsx`, `UnitsClient.tsx`, `UnitsPage.tsx`, `ItemGroupsClient.tsx`, `LowStock*`, `MinimumStockTable.tsx`, `SuppliersClient.tsx`, `PurchaseOrderList.tsx`, `PurchaseOrderDetail.tsx`, `PurchaseReturnsPage.tsx`, `RestockCostsReport.tsx`, `UsageByBuildingReport.tsx`, `ReturnsPage.tsx`, `ReturnsClient.tsx`, `ListCapNotice.tsx`, `InventoryExportButtons.tsx` | Items list gets strip + card + shared RDT theme; Units onto the standard; Transactions table card; PO detail full width; mostly already compliant (swap strip for `PageHeader`). Admin + IM routes follow for free (shared components). | M |
+| 2 | **Inventory lists and reports** | `components/InventoryTable.tsx`, `inventory-data-table.tsx`, `InventoryTransactionsPage.tsx`, `UnitsClient.tsx`, `UnitsPage.tsx`, `ItemGroupsClient.tsx`, `LowStock*`, `MinimumStockTable.tsx`, `SuppliersClient.tsx`, `PurchaseOrderList.tsx`, `PurchaseOrderDetail.tsx`, `PurchaseReturnsPage.tsx`, `RestockCostsReport.tsx`, `UsageByBuildingReport.tsx`, `ReturnsPage.tsx`, `ReturnsClient.tsx`, `ListCapNotice.tsx`, `InventoryExportButtons.tsx` | Items list gets strip + card around the Batch T grid; Units onto the standard; Transactions table card; PO detail full width; mostly already compliant (swap strip for `PageHeader`). Admin + IM routes follow for free (shared components). | M |
 | 3 | **Inventory forms, requests, item detail** | `components/InventoryItemCard.tsx`, `InventoryDetailPage.tsx`, `AddInventoryForm.tsx`, `RestockForm.tsx`, `ReturnForm.tsx`, `ReturnCard.tsx`, `RequestInventoryForm.tsx`, `RequestFilterClient.tsx`, `RequestGroupCard.tsx`, `RequestApprovalCard.tsx`, `RequestDateFilter.tsx`, `PurchaseOrderForm.tsx`, `PurchaseOrderFormPage.tsx`, dialogs (`AdjustStockDialog.tsx`, `DeliveryEditButtons.tsx`, `RestockEditButtons.tsx`, `PurchaseOrderButtons.tsx`, `PurchaseReturnButtons.tsx`, `ReceiveDeliveryForm.tsx`, `VatFields.tsx`), `admin/inventory/requests/page.tsx`, `inventory_manager/employees/requests/page.tsx` | Form-page variant (title to h1 text-3xl), item detail title into a strip, request pages empty state, `VatFields` `grid-cols-3` mobile fix. Dialog sizes. | L |
 | 4 | **HR pages + employees list** | `admin/hr/**` (all views, attendance sheet, `DownloadPdfButton`), `admin/employees/page.tsx`, `employees/components/data-table.tsx`, `employees/create/**`, `hr_manager/employees/page.tsx`, `hr_manager/alerts`, `hr_manager/leave*`, `hr_manager/salary-summary`, `hr_manager/technician-report`, `hr_manager/attendance` | Alerts card, Leave Requests width, strip for employees list, move Create/Delete to the strip and the standard buttons, toast instead of inline banner, create-employee form to the form-page variant, `p-0 overflow-hidden` cards. | M |
 | 5 | **Employee profile (all tabs)** | `admin/employees/[slug]/**` including `layout.tsx`, `components/ProfileShell.tsx`, `ProfileTabs.tsx`, `EmployeeDetails.tsx`, `EmployeeEditDialog.tsx`, all 11 tab folders, `LeaveDetailsFields.tsx`; `hr_manager/employees/[slug]/**` are one-line re-exports (nothing to edit) | Profile shell per DECISION; tab tables to the standard card; spacing `space-y-4`; payslips and HR profile width caps; `LettersSection` mobile grid. | M to L |

@@ -6,6 +6,10 @@ Goal: every dashboard page looks and behaves like one app, and old hand-written 
 is refactored or deleted, **without changing what any page does**. Everything touched
 gets tested.
 
+**Status 2026-12-16:** steps 1 and 2 done (standard in `docs/ARCHITECTURE.md` "UI standard", all decisions taken;
+audit and fix batches in `docs/UI-AUDIT.md`); step 3 done (legacy cleanup merged). Next: wave 1 (Batch 0 shared parts +
+Batch T TanStack tables / complaints server paging), then wave 2 (Batches 1 to 6).
+
 ### 1. Agree the standard first (write it in docs/ARCHITECTURE.md)
 The most common pattern today (Suppliers, Low Stock, Item Groups, Purchase Returns,
 Restock Costs, and now Buildings):

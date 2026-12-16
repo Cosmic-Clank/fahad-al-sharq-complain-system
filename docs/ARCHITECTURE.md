@@ -696,7 +696,10 @@ codebase really splits in two; they are not settled until the client/owner picks
 
 ### Tables
 
-- **DECISION NEEDED: table kind.** The app uses two table systems today.
+- **DECIDED (2026-12-16): table kind = Option B, built on TanStack Table.** One shared client grid
+  (shadcn `Table` markup + `@tanstack/react-table` for sort / paging / selection, the pattern shadcn calls "Data Table")
+  replaces react-data-table-component on the four lists, and the dependency is dropped. The complaints list moves to
+  server-side paging and filtering at the same time. Bounded tables stay plain shadcn `Table`. Background (the app before):
   - **shadcn `Table`** (`components/ui/table.tsx`): 22 files, about 35 tables, on about 40 routes (all inventory reports, suppliers,
     buildings, units, purchase orders, HR views, every HR profile tab, private earnings). Server-renderable, semantic HTML, the card
     look above, works with `LinkRow`. No sorting, no paging, no row selection.
@@ -727,7 +730,7 @@ codebase really splits in two; they are not settled until the client/owner picks
 
 ### Empty, loading and error states
 
-- **DECISION NEEDED (small): empty state.** Two forms exist. (1) The list is empty at all: a standalone
+- **DECIDED (2026-12-16): empty state = the recommendation below** ((1) for no data at all, (2) when filters match nothing). Two forms exist. (1) The list is empty at all: a standalone
   `<Card className='p-8 text-center text-gray-500 text-sm'>No suppliers yet. Click &ldquo;Add Supplier&rdquo;.</Card>` in place of the
   table (about 30 uses, including all the HR tabs). (2) A table whose filter matches nothing: one `TableRow` with
   `<TableCell colSpan={n} className='text-center text-muted-foreground py-8'>` (about 11 uses). Recommendation: use (1) when
@@ -758,7 +761,8 @@ codebase really splits in two; they are not settled until the client/owner picks
 
 ### Form pages (create / edit / request screens)
 
-- **DECISION NEEDED: form width.** Eight create/request/restock/return/PO forms use a narrow centred column:
+- **DECIDED (2026-12-16): form width = the recommendation** (narrow centred form-page variant with an `h1 text-3xl`
+  title; the capped single-column list pages below become full width). Eight create/request/restock/return/PO forms use a narrow centred column:
   `<form className='max-w-2xl mx-auto space-y-3 p-4'>` (PO form `max-w-4xl`), a header strip with the title as `h2 text-2xl`,
   then one `FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'` card per field. Everything
   else is full width. Recommendation: keep the narrow centred column for forms (a 6-field form stretched over a 27-inch screen
@@ -771,7 +775,7 @@ codebase really splits in two; they are not settled until the client/owner picks
 
 ### Employee profile (HR) pages
 
-- **DECISION NEEDED: profile shell.** `ProfileShell` (used by admin and HR manager) is a separate design: `w-full px-4 sm:px-6 lg:px-12
+- **DECIDED (2026-12-16): profile shell = the recommendation** (standard wrapper and strip, tab tables as standard cards). `ProfileShell` (used by admin and HR manager) is a separate design: `w-full px-4 sm:px-6 lg:px-12
   py-8 space-y-6`, a frosted `bg-white/60 backdrop-blur-md rounded-xl border-primary/20` card, `h1 text-2xl sm:text-3xl font-semibold
   text-primary`, then tab links, then each tab's content. Recommendation: move the shell to the standard wrapper and strip
   (`p-4 space-y-4`, `border-t-4` strip with the name as `h1 text-3xl font-bold`, job title and badges inside it), keep the tab bar, and
@@ -782,7 +786,7 @@ codebase really splits in two; they are not settled until the client/owner picks
 
 ### Complaint detail
 
-- **DECISION NEEDED: complaint detail layout.** `ComplaintCard` is one 700-line bespoke card (`bg-gray-100` page, `shadow-md` card,
+- **DECIDED (2026-12-16): complaint detail = wrap only** (standard wrapper and strip, internals untouched). `ComplaintCard` is one 700-line bespoke card (`bg-gray-100` page, `shadow-md` card,
   `h3 text-xl`, tiny `text-xs` rows, dialogs `max-w-2xl`) with signatures, photos, charges and stock usage. Recommendation: wrap it
   in the standard wrapper + header strip ("Complaint #id", customer name, public/private badge, back link) and leave the inside
   alone; do not restyle the internals in this sweep (high risk, no behaviour gain). The alternative is a full re-layout into

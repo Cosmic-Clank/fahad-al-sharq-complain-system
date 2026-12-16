@@ -18,9 +18,8 @@ _Last updated: 2026-12-16_
 - **Live:** everything below is deployed once the push of 2026-12-09 (speed work + whole-row links) has built on Vercel.
 - **Hosting:** Vercel Hobby; server functions in `bom1` (Mumbai, `vercel.json`), next to the Supabase database (`ap-south-1`). Before 2026-12-09 they ran in `iad1` (Washington) and every query took about 1 s.
 - **Database:** production only, migrations applied up to
-  `20261209010000_add_leave_edit_marker`. Written but NOT applied (waiting for the owner's OK):
-  `20261216130000_index_complaint_children` (`CREATE INDEX IF NOT EXISTS` on `complaintId` of WorkTimes,
-  ComplaintResponse, ComplaintInventoryUsage; nothing depends on it, apply with `pnpm exec prisma migrate deploy`).
+  `20261216130000_index_complaint_children` (indexes on `complaintId` of WorkTimes, ComplaintResponse,
+  ComplaintInventoryUsage; applied 2026-12-16).
 - **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` has 0 errors and 4 warnings
   (`<img>` in `ComplaintCard.tsx`). `pnpm build` passes. The build ignores lint.
 - **Tests:** none. Changes are verified by hand in the browser and with

@@ -1,5 +1,6 @@
 "use client";
 
+import PageHeader from "@/components/PageHeader";
 import { translateMessage } from "@/lib/messages-ar";
 import { zodResolver } from "@hookform/resolvers/zod";
 import React, { useState, useEffect } from "react";
@@ -222,13 +223,7 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 					if (!bill) setBillError(translateMessage(BILL_MESSAGES.billRequired));
 				})}
 				className='max-w-2xl mx-auto space-y-3 p-4'>
-				<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-					<div className="flex items-center gap-2 mb-4">
-						<Plus className="h-6 w-6 text-primary" />
-						<h2 className='text-2xl font-bold'>Restock Inventory</h2>
-					</div>
-					<p className='text-gray-600'>Add quantity to an existing inventory item.</p>
-				</div>
+				<PageHeader icon={Plus} title='Restock Inventory' description='Add quantity to an existing inventory item.' />
 
 				{/* Item Selection */}
 				<FormField

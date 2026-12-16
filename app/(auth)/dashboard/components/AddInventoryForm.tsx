@@ -1,5 +1,7 @@
 "use client";
 
+import PageHeader from "@/components/PageHeader";
+import { PackagePlus } from "lucide-react";
 import { translateMessage } from "@/lib/messages-ar";
 import { zodResolver } from "@hookform/resolvers/zod";
 import React, { useState } from "react";
@@ -118,10 +120,7 @@ function AddInventoryForm({ role = "inventory_manager", groups = [], units }: { 
 	return (
 		<Form {...form}>
 			<form onSubmit={form.handleSubmit(onSubmit)} className='max-w-2xl mx-auto space-y-3 p-4'>
-				<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-					<h2 className='text-2xl font-bold mb-4'>New Inventory Item</h2>
-					<p className='text-gray-600 mb-4'>Fill out the form below to create a new item.</p>
-				</div>
+				<PageHeader icon={PackagePlus} title='New Inventory Item' description='Fill out the form below to create a new item.' />
 
 				{/* Item Name */}
 				<FormField

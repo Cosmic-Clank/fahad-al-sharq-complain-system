@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { getInventoryRequestFocus, getInventoryRequestList } from "../../../components/inventory-request-approval-actions";
 import ListCapNotice from "../../../components/ListCapNotice";
 import { Package } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
 import { RequestFilterClient } from "../../../components/RequestFilterClient";
 import { withRole } from "@/lib/page-guard";
 import { parseRequestFilter } from "@/lib/inventory-transactions";
@@ -25,16 +26,7 @@ async function page({ searchParams }: { searchParams?: Promise<{ request?: strin
 
 	return (
 		<div className='p-4 space-y-4'>
-			{/* Header */}
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className="flex items-center justify-between mb-2">
-					<div className="flex items-center gap-2">
-						<Package className="h-6 w-6 text-primary" />
-						<h1 className='text-3xl font-bold'>Inventory Requests</h1>
-					</div>
-				</div>
-				<p className='text-gray-600'>Review and approve employee inventory requests</p>
-			</div>
+			<PageHeader icon={Package} title='Inventory Requests' description='Review and approve employee inventory requests' />
 
 			{/* Content */}
 			{!focusRows && <ListCapNotice noun='requests' shown={list.shown} total={list.total} hint='Every pending request is always listed. Older approved or rejected ones are not shown.' />}

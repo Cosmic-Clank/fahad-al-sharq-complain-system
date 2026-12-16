@@ -77,10 +77,10 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 		);
 
 	return (
-		<Card className='p-5 space-y-3' data-testid='return-card' data-return-id={ret.id}>
+		<Card className='p-4 space-y-3' data-testid='return-card' data-return-id={ret.id}>
 			<div className='flex flex-wrap items-start justify-between gap-2'>
 				<div className='space-y-1 text-sm'>
-					<h3 className='font-semibold text-lg flex items-center gap-2'>
+					<h3 className='font-semibold flex items-center gap-2'>
 						<Undo2 className='h-5 w-5 text-primary' />
 						Return #{ret.id}
 						{ret.employee ? ` · ${ret.employee.fullName}` : ""}

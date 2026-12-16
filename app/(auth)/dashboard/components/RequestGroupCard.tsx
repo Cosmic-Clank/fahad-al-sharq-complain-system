@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { showAlert, toast } from "@/lib/notify";
 import { formatQty, QTY_EPSILON } from "@/lib/inventory-units";
 import { STOCK_LABEL } from "@/lib/inventory-request-building";
@@ -30,25 +30,26 @@ function RejectButton({ title, description, label, onReject, size = "sm", testId
 	const [reason, setReason] = useState("");
 	const [busy, setBusy] = useState(false);
 	return (
-		<Dialog open={open} onOpenChange={setOpen}>
+		<Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
 			<DialogTrigger asChild>
 				<Button size='sm' variant='destructive' className={size === "xs" ? "h-7 px-2 text-xs" : ""} data-testid={testId}>
 					<XCircle className='h-4 w-4 mr-1' />
 					{label}
 				</Button>
 			</DialogTrigger>
-			<DialogContent>
+			<DialogContent className='sm:max-w-md'>
 				<DialogHeader>
 					<DialogTitle>{title}</DialogTitle>
 					<DialogDescription>{description}</DialogDescription>
 				</DialogHeader>
-				<div className='space-y-4 py-4'>
+				<div className='space-y-3 py-2'>
 					<div>
 						<p className='text-sm font-medium mb-2'>Rejection Reason (Optional)</p>
-						<Textarea placeholder='Enter the reason for rejection...' value={reason} onChange={(e) => setReason(e.target.value)} className='min-h-[100px]' />
+						<Textarea placeholder='Enter the reason for rejection...' value={reason} onChange={(e) => setReason(e.target.value)} className='min-h-[100px]' disabled={busy} />
 					</div>
-					<div className='flex gap-2 justify-end'>
-						<Button variant='outline' onClick={() => setOpen(false)}>Cancel</Button>
+				</div>
+				<DialogFooter>
+						<Button variant='outline' onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
 						<Button
 							variant='destructive'
 							disabled={busy}
@@ -66,8 +67,7 @@ function RejectButton({ title, description, label, onReject, size = "sm", testId
 						>
 							{busy ? "Rejecting..." : "Confirm Rejection"}
 						</Button>
-					</div>
-				</div>
+				</DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);

@@ -1,5 +1,6 @@
 "use client";
 
+import PageHeader from "@/components/PageHeader";
 import * as React from "react";
 import Link from "next/link";
 import { useNavRouter } from "@/lib/use-nav-router";
@@ -151,21 +152,19 @@ export default function PurchaseOrderForm({
 
 	return (
 		<div className='max-w-4xl mx-auto space-y-3 p-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<ClipboardList className='h-6 w-6 text-primary' />
-					<h1 className='text-2xl font-bold'>{poId ? `Edit ${poNumberLabel ?? "Purchase Order"}` : "New Purchase Order"}</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>
-					{poId
+			<PageHeader
+				icon={ClipboardList}
+				title={poId ? `Edit ${poNumberLabel ?? "Purchase Order"}` : "New Purchase Order"}
+				description={
+					poId
 						? afterDelivery
 							? afterDelivery.frozenLines
 								? "This order is closed or cancelled: only the supplier, dates, notes and prices can change."
 								: "This order already had deliveries. You can change the supplier, dates, notes, prices and quantities (never below what was delivered) and add items. Delivered items can't be removed."
 							: "Change the supplier, items or dates. Not possible once anything has been delivered."
-						: "It is saved as a draft. Mark it as ordered once you have sent it to the supplier."}
-				</p>
-			</div>
+						: "It is saved as a draft. Mark it as ordered once you have sent it to the supplier."
+				}
+			/>
 
 			{/* Supplier + dates */}
 			<Card className='p-6 grid gap-4 sm:grid-cols-2'>

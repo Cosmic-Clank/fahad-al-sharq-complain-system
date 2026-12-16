@@ -143,7 +143,7 @@ function ReturnDialog({ poId, poNumber, deliveries, open, onOpenChange }: { poId
 
 	return (
 		<Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
-			<DialogContent className='max-w-3xl max-h-[90vh] overflow-y-auto'>
+			<DialogContent className='sm:max-w-2xl max-h-[90vh] overflow-y-auto'>
 				<DialogHeader>
 					<DialogTitle>Return goods to the supplier: {poNumber}</DialogTitle>
 					<DialogDescription>

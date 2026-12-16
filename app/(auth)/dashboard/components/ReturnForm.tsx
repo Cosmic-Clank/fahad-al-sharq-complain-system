@@ -1,5 +1,6 @@
 "use client";
 
+import PageHeader from "@/components/PageHeader";
 import React, { useMemo, useState } from "react";
 import { useNavRouter } from "@/lib/use-nav-router";
 import { Package, Plus, Trash2, Undo2 } from "lucide-react";
@@ -107,17 +108,15 @@ export function ReturnForm({ mode, technicians, doneHref }: { mode: "technician"
 
 	return (
 		<form onSubmit={submit} className='max-w-2xl mx-auto space-y-3 p-4' data-testid='return-form'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2 mb-2'>
-					<Undo2 className='h-6 w-6 text-primary' />
-					<h2 className='text-2xl font-bold'>{mode === "direct" ? "Record a Return" : "Return Items to the Warehouse"}</h2>
-				</div>
-				<p className='text-gray-600'>
-					{mode === "direct"
+			<PageHeader
+				icon={Undo2}
+				title={mode === "direct" ? "Record a Return" : "Return Items to the Warehouse"}
+				description={
+					mode === "direct"
 						? "Items a technician handed back at the counter. Their stock goes down and the warehouse stock goes up as soon as you save."
-						: "Pick the items from your own stock that you are handing back. Your stock changes once the warehouse confirms it has received them."}
-				</p>
-			</div>
+						: "Pick the items from your own stock that you are handing back. Your stock changes once the warehouse confirms it has received them."
+				}
+			/>
 
 			{mode === "direct" && (
 				<div className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary space-y-1'>

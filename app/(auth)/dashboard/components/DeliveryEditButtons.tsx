@@ -151,7 +151,7 @@ function DeliveryEditDialog({ delivery, poNumber, open, onOpenChange }: { delive
 
 	return (
 		<Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-			<DialogContent className='max-w-xl max-h-[90vh] overflow-y-auto'>
+			<DialogContent className='sm:max-w-lg max-h-[90vh] overflow-y-auto'>
 				<DialogHeader>
 					<DialogTitle className='flex items-center gap-2'>
 						<Pencil className='h-5 w-5' />

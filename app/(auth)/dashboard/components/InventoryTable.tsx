@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Boxes, Plus } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
 import CustomInventoryDataTable from "./inventory-data-table";
 import prismaClient from "@/lib/prisma";
 import { CUSTOM_UNIT_SELECT, unitRef } from "@/lib/inventory-units";
@@ -49,9 +51,22 @@ async function InventoryTable({ role = "inventory_manager", initialGroup, initia
 	const lowCount = formattedData.filter((i) => i.low).length;
 
 	return (
-		<>
+		<div className='p-4 space-y-4'>
+			<PageHeader
+				icon={Boxes}
+				title='All Items'
+				description='Every item in the store with its stock level. Click a row to open the item.'
+				action={
+					<Button asChild className='gap-2'>
+						<Link href={`${inventoryBasePath(role)}/new`}>
+							<Plus className='h-4 w-4' />
+							New Item
+						</Link>
+					</Button>
+				}
+			/>
 			{lowCount > 0 && (
-				<div className='mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900'>
+				<div className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900'>
 					<span className='flex items-center gap-2 text-sm'>
 						<AlertTriangle className='h-4 w-4 shrink-0' />
 						<span>
@@ -64,7 +79,7 @@ async function InventoryTable({ role = "inventory_manager", initialGroup, initia
 				</div>
 			)}
 			<CustomInventoryDataTable data={formattedData} role={role} groups={groups} initialGroup={initialGroup} initialQuery={initialQuery ?? ""} />
-		</>
+		</div>
 	);
 }
 

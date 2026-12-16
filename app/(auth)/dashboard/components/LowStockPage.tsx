@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ClipboardList, PackageMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import PageHeader from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { getLowStockRows, getMinimumRows } from "./low-stock-actions";
@@ -23,21 +24,19 @@ export default async function LowStockPage({ role, tab }: { role: "admin" | "inv
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary flex flex-wrap items-center justify-between gap-3'>
-				<div>
-					<div className='flex items-center gap-2'>
-						<PackageMinus className='h-6 w-6 text-primary' />
-						<h1 className='text-3xl font-bold'>Low Stock</h1>
-					</div>
-					<p className='text-gray-600 mt-1'>Items at or below their minimum stock level, so they can be reordered before they run out.</p>
-				</div>
-				<Button asChild variant='outline' className='gap-2'>
-					<Link href={`${base}/purchase-orders`}>
-						<ClipboardList className='h-4 w-4' />
-						Purchase Orders
-					</Link>
-				</Button>
-			</div>
+			<PageHeader
+				icon={PackageMinus}
+				title='Low Stock'
+				description='Items at or below their minimum stock level, so they can be reordered before they run out.'
+				action={
+					<Button asChild variant='outline' className='gap-2'>
+						<Link href={`${base}/purchase-orders`}>
+							<ClipboardList className='h-4 w-4' />
+							Purchase Orders
+						</Link>
+					</Button>
+				}
+			/>
 
 			<div className='flex flex-wrap items-center gap-2'>
 				<Link

@@ -2,6 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { ExternalLink, PackageX } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -43,19 +45,19 @@ export default async function PurchaseReturnsPage({ filters, role }: { filters: 
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<PackageX className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>Purchase Returns</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>
-					Goods sent back to a supplier. To record one, open the purchase order and click &ldquo;Return to supplier&rdquo;. They are deducted in{" "}
-					<Link href={`${base}/restock-costs`} className='underline text-primary'>
-						Restock Costs
-					</Link>
-					.
-				</p>
-			</div>
+			<PageHeader
+				icon={PackageX}
+				title='Purchase Returns'
+				description={
+					<>
+						Goods sent back to a supplier. To record one, open the purchase order and click &ldquo;Return to supplier&rdquo;. They are deducted in{" "}
+						<Link href={`${base}/restock-costs`} className='underline text-primary'>
+							Restock Costs
+						</Link>
+						.
+					</>
+				}
+			/>
 
 			<Card className='p-4'>
 				<form method='get' className='flex flex-wrap items-end gap-3'>
@@ -121,7 +123,7 @@ export default async function PurchaseReturnsPage({ filters, role }: { filters: 
 			<ListCapNotice noun='purchase returns' shown={returns.length} total={summary.rowsTotal} />
 
 			{returns.length === 0 ? (
-				<Card className='p-8 text-center text-gray-500 text-sm'>No purchase returns in this period.</Card>
+				<EmptyState>No purchase returns in this period.</EmptyState>
 			) : (
 				<Card className='p-0 overflow-hidden'>
 					<div className='overflow-x-auto'>

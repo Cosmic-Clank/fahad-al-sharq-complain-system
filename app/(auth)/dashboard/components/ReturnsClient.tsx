@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Undo2 } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import EmptyState from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RequestDateFilter, useRequestDateRange, type DateFilterLabels } from "./RequestDateFilter";
@@ -48,12 +48,9 @@ export function ReturnsClient({ returns }: { returns: ReturnCardData[] }) {
 			</div>
 
 			{shown.length === 0 ? (
-				<Card className='p-8 text-center'>
-					<Undo2 className='h-12 w-12 text-gray-300 mx-auto mb-4' />
-					<p className='text-gray-500'>
-						{returns.length === 0 ? "No returns yet" : range.key !== "all" ? "No returns in this period" : `No ${filter === "ALL" ? "" : RETURN_STATUS_LABEL[filter].toLowerCase() + " "}returns`}
-					</p>
-				</Card>
+				<EmptyState icon={Undo2}>
+					{returns.length === 0 ? "No returns yet" : range.key !== "all" ? "No returns in this period" : `No ${filter === "ALL" ? "" : RETURN_STATUS_LABEL[filter].toLowerCase() + " "}returns`}
+				</EmptyState>
 			) : (
 				<div className='space-y-3'>
 					{shown.map((r) => (

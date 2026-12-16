@@ -6,6 +6,7 @@ import { useNavRouter } from "@/lib/use-nav-router";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import EmptyState from "@/components/EmptyState";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LinkRow } from "@/components/ui/link-row";
 import { toast } from "@/lib/notify";
@@ -49,12 +50,12 @@ export default function LowStockTable({ rows: allRows, role }: { rows: LowStockR
 
 	if (allRows.length === 0) {
 		return (
-			<Card className='p-8 text-center text-gray-600'>
+			<EmptyState>
 				No items are at or below their minimum stock level.{" "}
 				<Link href={`${base}/low-stock?tab=minimums`} className='text-primary underline'>
 					Set minimum levels
 				</Link>
-			</Card>
+			</EmptyState>
 		);
 	}
 

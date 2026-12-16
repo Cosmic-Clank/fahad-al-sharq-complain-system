@@ -8,6 +8,7 @@ import { LinkRow } from "@/components/ui/link-row";
 import { Banknote } from "lucide-react";
 import { withRole } from "@/lib/page-guard";
 import { currentMonthDubai, monthLabel } from "@/lib/hr-dates";
+import PageHeader from "@/components/PageHeader";
 import DownloadPdfButton from "../hr/components/DownloadPdfButton";
 import type { ChargeTotals } from "@/lib/private-charge";
 import { exportPrivateEarningsXlsx, getPrivateEarnings } from "./actions";
@@ -45,15 +46,11 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<Banknote className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>Private Job Earnings</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>
-					What each private job was charged, shown as labour / work value + VAT (5%) = total, by month. A job counts in the month it was completed (or filed, if not completed yet). Enter the amount, and whether it includes VAT, on the private complaint&apos;s page.
-				</p>
-			</div>
+			<PageHeader
+				icon={Banknote}
+				title='Private Job Earnings'
+				description="What each private job was charged, shown as labour / work value + VAT (5%) = total, by month. A job counts in the month it was completed (or filed, if not completed yet). Enter the amount, and whether it includes VAT, on the private complaint's page."
+			/>
 
 			<Card className='p-4'>
 				<form method='get' className='flex flex-wrap items-end gap-3'>

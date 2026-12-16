@@ -3,6 +3,8 @@ import { auth } from "@/auth";
 import prismaClient from "@/lib/prisma";
 import { Card } from "@/components/ui/card";
 import { BookUser } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import PassportRequestForm from "./components/PassportRequestForm";
 import { withRole } from "@/lib/page-guard";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
@@ -36,24 +38,24 @@ async function page() {
 	const hasOpen = handovers.some((h) => ["REQUESTED", "APPROVED", "HANDED_OVER"].includes(h.status));
 
 	return (
-		<div className='p-4 space-y-4 max-w-3xl'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<BookUser className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>My Passport</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>Your passport is kept by the company. Submit a request when you need it; both you and the admin sign at handover and again at return.</p>
-			</div>
+		<div className='p-4 space-y-4'>
+			<PageHeader
+				icon={BookUser}
+				title='My Passport'
+				description='Your passport is kept by the company. Submit a request when you need it; both you and the admin sign at handover and again at return.'
+			/>
 
 			<Card className='p-6'>
-				<PassportRequestForm disabled={hasOpen} />
+				<div className='max-w-2xl'>
+					<PassportRequestForm disabled={hasOpen} />
+				</div>
 				{hasOpen && <p className='text-xs text-amber-600 mt-2'>You have an open request or your passport is currently with you, so a new request is not possible.</p>}
 			</Card>
 
 			<div className='space-y-3'>
 				<h2 className='text-lg font-semibold'>History</h2>
 				{handovers.length === 0 ? (
-					<Card className='p-6 text-center text-gray-500 text-sm'>No requests yet.</Card>
+					<EmptyState>No requests yet.</EmptyState>
 				) : (
 					handovers.map((h) => (
 						<Card key={h.id} className='p-4 text-sm space-y-1'>

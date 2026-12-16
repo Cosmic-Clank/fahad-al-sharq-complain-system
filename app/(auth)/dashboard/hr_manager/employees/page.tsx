@@ -23,6 +23,7 @@ async function page() {
 		...item,
 		id: String(item.id),
 		createdAt: dubaiDateString(item.createdAt),
+		createdAtISO: item.createdAt.toISOString(),
 	}));
 	return <CustomDataTable data={formattedData} basePath='/dashboard/hr_manager/employees' canManage={false} />;
 }

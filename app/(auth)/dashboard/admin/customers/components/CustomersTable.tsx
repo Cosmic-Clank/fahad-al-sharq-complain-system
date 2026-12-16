@@ -1,85 +1,52 @@
 "use client";
-import { SortDescIcon } from "lucide-react";
-import DataTable from "react-data-table-component";
+
 import React from "react";
+import { DataGrid, type GridColumn } from "@/components/ui/data-grid";
 
 type RowData = {
+	/** Unique per row (two groups can share a displayed building name) */
+	key: string;
 	buildingName: string;
 	apartmentNumber: string;
 	complaintCount: number;
-	thisMonthCount: number; // NEW
+	thisMonthCount: number;
+	/** ISO, for sorting */
 	latestComplaintAt: string;
+	/** Dubai date and time, for display */
+	latestComplaintAtText: string;
 	customerName: string;
 	customerEmail: string;
 	customerPhone: string;
 	customerAddress: string;
 };
 
-function CustomDataTable({ data }: { data: RowData[]; role: "admin" | "employee"; currentUser: { fullName: string; role: string; username: string } }) {
-	const columns = [
-		{
-			name: "Building Name",
-			selector: (row: RowData) => row.buildingName || "-", // "" = private complaint without a building
-			sortable: true,
-		},
-		{
-			name: "Apartment Number",
-			selector: (row: RowData) => row.apartmentNumber,
-			sortable: true,
-		},
-		{
-			name: "Complaint Count",
-			selector: (row: RowData) => row.complaintCount,
-			sortable: true,
-		},
-		{
-			// NEW column
-			name: "This Month",
-			selector: (row: RowData) => row.thisMonthCount,
-			sortable: true,
-			conditionalCellStyles: [
-				{
-					when: (row: RowData) => row.thisMonthCount >= 2,
-					style: {
-						backgroundColor: "#f8d7da", // red alert background
-						color: "#842029",
-						fontWeight: 600,
-					},
-				},
-			],
-		},
-		{
-			name: "Latest Complaint At",
-			selector: (row: RowData) => row.latestComplaintAt,
-			sortable: true,
-		},
-		{
-			name: "Cust Name",
-			selector: (row: RowData) => row.customerName,
-			sortable: true,
-		},
-		{
-			name: "Cust Email",
-			selector: (row: RowData) => row.customerEmail,
-			sortable: true,
-		},
-		{
-			name: "Cust Phone",
-			selector: (row: RowData) => row.customerPhone,
-			sortable: true,
-		},
-		{
-			name: "Cust Address",
-			selector: (row: RowData) => row.customerAddress,
-			sortable: true,
-		},
-	];
+const COLUMNS: GridColumn<RowData>[] = [
+	{ id: "buildingName", header: "Building Name", value: (r) => r.buildingName || "-" }, // "" = private complaint without a building
+	{ id: "apartmentNumber", header: "Apartment Number", value: (r) => r.apartmentNumber },
+	{ id: "complaintCount", header: "Complaint Count", value: (r) => r.complaintCount, align: "right" },
+	{
+		id: "thisMonthCount",
+		header: "This Month",
+		value: (r) => r.thisMonthCount,
+		align: "right",
+		// Two or more complaints from the same apartment this month stand out
+		cellClassName: (r) => (r.thisMonthCount >= 2 ? "bg-red-100 text-red-800 font-semibold" : undefined),
+	},
+	{ id: "latestComplaintAt", header: "Latest Complaint At", value: (r) => r.latestComplaintAt, cell: (r) => r.latestComplaintAtText },
+	{ id: "customerName", header: "Cust Name", value: (r) => r.customerName },
+	{ id: "customerEmail", header: "Cust Email", value: (r) => r.customerEmail },
+	{ id: "customerPhone", header: "Cust Phone", value: (r) => r.customerPhone },
+	{ id: "customerAddress", header: "Cust Address", value: (r) => r.customerAddress, className: "min-w-48 whitespace-normal" },
+];
 
+const rowId = (r: RowData) => r.key;
+
+function CustomersTable({ data }: { data: RowData[] }) {
 	return (
-		<div className=''>
-			<DataTable columns={columns} data={data} pagination sortIcon={<SortDescIcon />} striped highlightOnHover />
+		<div className='rounded-md border overflow-hidden'>
+			<DataGrid columns={COLUMNS} data={data} getRowId={rowId} urlSync emptyMessage='No customers yet.' />
 		</div>
 	);
 }
 
-export default CustomDataTable;
+export default CustomersTable;

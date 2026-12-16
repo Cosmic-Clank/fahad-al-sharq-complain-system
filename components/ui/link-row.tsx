@@ -26,7 +26,7 @@ export function isFromInteractive(row: Element, target: EventTarget | null): boo
 type Nav = { push: (href: string) => void }
 
 /**
- * Shared click rule for a clickable row, also used by react-data-table rows.
+ * Shared click rule for a clickable row (LinkRow, and through it every DataGrid row).
  * Plain click goes to href; Ctrl/Cmd/Shift/middle click opens a new tab.
  */
 export function navigateFromRowEvent(
@@ -114,40 +114,4 @@ function LinkRow({ href, className, onClick, onAuxClick, onMouseDown, onKeyDown,
   )
 }
 
-/**
- * Wraps a react-data-table-component. The library only reports a row click when the click lands on the
- * bare cell container, so a click on a badge or text inside a custom cell does nothing. This listens on
- * the wrapper instead and follows the library's `row-<keyField>` ids, with the same click rules as LinkRow.
- * Use it without the table's own onRowClicked.
- */
-function DataTableRowNav({ hrefForRow, children, className }: { hrefForRow: (rowId: string) => string | null; children: React.ReactNode; className?: string }) {
-  const router = useNavRouter()
-  const rowOf = (target: EventTarget | null): { row: Element; href: string } | null => {
-    if (!(target instanceof Element)) return null
-    const row = target.closest('[role="row"][id^="row-"]')
-    if (!row) return null
-    const href = hrefForRow(row.id.slice(4))
-    return href ? { row, href } : null
-  }
-  return (
-    <div
-      className={className}
-      onClick={(e) => {
-        const hit = rowOf(e.target)
-        if (hit) navigateFromRowEvent(router, hit.href, { ...e, currentTarget: hit.row, target: e.target, defaultPrevented: e.defaultPrevented, button: e.button })
-      }}
-      onAuxClick={(e) => {
-        if (e.button !== 1) return
-        const hit = rowOf(e.target)
-        if (hit) navigateFromRowEvent(router, hit.href, { ...e, currentTarget: hit.row, target: e.target, defaultPrevented: e.defaultPrevented, button: e.button })
-      }}
-      onMouseDown={(e) => {
-        if (e.button === 1 && rowOf(e.target)) e.preventDefault()
-      }}
-    >
-      {children}
-    </div>
-  )
-}
-
-export { LinkRow, DataTableRowNav }
+export { LinkRow }

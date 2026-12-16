@@ -35,12 +35,15 @@ async function InventoryTable({ role = "inventory_manager", initialGroup, initia
 		minQuantity: item.minQuantity,
 		low: isLowStock(item.quantity, item.minQuantity),
 		unitPrice: item.unitPrice ? `AED ${item.unitPrice.toFixed(2)}` : "-",
+		unitPriceValue: item.unitPrice ? item.unitPrice : null,
 		supplier: item.supplier || "-",
 		location: item.location || "-",
 		division: item.division === "DUBAI" ? "Dubai" : "Sharjah",
 		imageUrl: item.imageUrl || "-",
 		createdAt: dubaiDateString(item.createdAt),
 		updatedAt: dubaiDateString(item.updatedAt),
+		createdAtISO: item.createdAt.toISOString(),
+		updatedAtISO: item.updatedAt.toISOString(),
 	}));
 
 	const lowCount = formattedData.filter((i) => i.low).length;

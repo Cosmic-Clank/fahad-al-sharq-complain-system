@@ -186,4 +186,5 @@ components/ui/              # shadcn/ui components
 - shadcn/ui components are in `components/ui/`; extend, don't replace
 - Forms use Zod schemas + react-hook-form + `@hookform/resolvers`
 - No em or en dashes in user-facing text, docs, comments or commit messages. Use a comma, colon, parentheses or a new sentence; an empty value shows "-"; numeric ranges use a plain hyphen (2026-2027)
-- A table row that leads somewhere uses `LinkRow` (or `DataTableRowNav` for react-data-table) from `components/ui/link-row.tsx`, with a real `<a>` in the first cell
+- A table row that leads somewhere uses `LinkRow` from `components/ui/link-row.tsx` (or `rowHref` of `DataGrid`), with a real `<a>` in the first cell
+- Long lists the user sorts / pages / selects use `DataGrid` (`components/ui/data-grid.tsx`, TanStack Table); bounded tables stay plain shadcn `Table`. See ARCHITECTURE, "Tables"

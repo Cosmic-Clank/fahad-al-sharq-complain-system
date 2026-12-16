@@ -2,6 +2,7 @@ import React from "react";
 import prismaClient from "@/lib/prisma";
 import CustomersTable from "./components/CustomersTable";
 import { withRole } from "@/lib/page-guard";
+import { formatDubaiDateTime } from "@/lib/dubai-time";
 
 async function page() {
 	type RawDataRow = {
@@ -48,7 +49,8 @@ async function page() {
   `;
 
 	// Convert BigInt and other unsupported types
-	const data = rawData.map((row) => ({
+	const data = rawData.map((row, i) => ({
+		key: String(i),
 		buildingName: row.buildingName,
 		apartmentNumber: row.apartmentNumber,
 		complaintCount: typeof row.complaintCount === "bigint" ? Number(row.complaintCount) : row.complaintCount,
@@ -58,9 +60,10 @@ async function page() {
 		customerPhone: row.customerPhones[0],
 		customerAddress: row.customerAddresses[0],
 		latestComplaintAt: row.latestComplaintAt instanceof Date ? row.latestComplaintAt.toISOString() : row.latestComplaintAt,
+		latestComplaintAtText: formatDubaiDateTime(new Date(row.latestComplaintAt)),
 	}));
 
-	return <CustomersTable data={data} role='admin' currentUser={{ fullName: "Admin User", role: "admin", username: "admin" }} />;
+	return <CustomersTable data={data} />;
 }
 
 export default withRole(["ADMIN"], page);

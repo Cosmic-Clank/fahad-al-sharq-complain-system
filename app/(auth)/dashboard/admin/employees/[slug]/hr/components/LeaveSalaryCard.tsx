@@ -5,7 +5,7 @@ import type { LeaveSalaryResult } from "@/lib/hr-payroll";
 
 export default function LeaveSalaryCard({ result }: { result: LeaveSalaryResult }) {
 	return (
-		<Card className='p-6 max-w-2xl space-y-3'>
+		<Card className='p-6 space-y-3'>
 			<h2 className='text-lg font-semibold flex items-center gap-2'>
 				<Wallet className='w-5 h-5 text-primary' /> Leave Salary
 			</h2>

@@ -6,6 +6,7 @@ import React, { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import EmployeeEditDialog from "./EmployeeEditDialog";
 import ProfileTabs from "./ProfileTabs";
+import PageHeader from "@/components/PageHeader";
 
 interface ProfileShellProps {
 	children: ReactNode;
@@ -43,41 +44,38 @@ export default async function ProfileShell({ children, slug, basePath = "/dashbo
 	}
 
 	return (
-		<div className='w-full px-4 sm:px-6 lg:px-12 py-8 space-y-6'>
-			{/* Header Card */}
-			<div className='w-full bg-white/60 backdrop-blur-md rounded-xl border border-primary/20 shadow-sm p-4 sm:p-6 space-y-4'>
-				<div className='flex items-center justify-between flex-wrap gap-4'>
-					<h1 className='text-2xl sm:text-3xl font-semibold text-primary flex items-center gap-2'>
-						<User className='w-6 h-6 shrink-0' />
-						{employee.fullName}
-					</h1>
-					{canEditAccount && <EmployeeEditDialog employee={employee} />}
-				</div>
-				{employee.employeeProfile?.jobTitle && (
-					<p className='text-sm text-gray-700 -mt-2' translate='no'>
-						<span className='font-medium'>Job title:</span> {employee.employeeProfile.jobTitle}
-					</p>
-				)}
-				<div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm text-gray-700'>
-					<div className='flex items-center gap-2 min-w-0'>
-						<IdBadge className='w-4 h-4 text-primary shrink-0' />
-						<span className='font-medium'>Username:</span> <span className='truncate'>{employee.username}</span>
-					</div>
-					<div className='flex items-center gap-2 min-w-0'>
+		<div className='p-4 space-y-4'>
+			<PageHeader
+				icon={User}
+				title={<span translate='no'>{employee.fullName}</span>}
+				description={
+					employee.employeeProfile?.jobTitle ? (
+						<span translate='no'>
+							<span className='font-medium'>Job title:</span> {employee.employeeProfile.jobTitle}
+						</span>
+					) : undefined
+				}
+				meta={
+					<div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-700'>
+						<div className='flex items-center gap-2 min-w-0'>
+							<IdBadge className='w-4 h-4 text-primary shrink-0' />
+							<span className='font-medium'>Username:</span> <span className='truncate'>{employee.username}</span>
+						</div>
 						<Badge variant='outline' className='uppercase text-xs bg-primary/10 text-primary'>
 							{employee.role}
 						</Badge>
+						<div className='flex items-center gap-2'>
+							<CalendarDays className='w-4 h-4 text-primary shrink-0' />
+							<span className='font-medium'>Joined:</span> {formatDubaiLong(new Date(employee.createdAt))}
+						</div>
+						<div className='flex items-center gap-2'>
+							<History className='w-4 h-4 text-primary shrink-0' />
+							<span className='font-medium'>Updated:</span> {formatDubaiLong(new Date(employee.updatedAt))}
+						</div>
 					</div>
-					<div className='flex items-center gap-2 min-w-0'>
-						<CalendarDays className='w-4 h-4 text-primary shrink-0' />
-						<span className='font-medium'>Joined:</span> {formatDubaiLong(new Date(employee.createdAt))}
-					</div>
-					<div className='flex items-center gap-2 min-w-0'>
-						<History className='w-4 h-4 text-primary shrink-0' />
-						<span className='font-medium'>Updated:</span> {formatDubaiLong(new Date(employee.updatedAt))}
-					</div>
-				</div>
-			</div>
+				}
+				action={canEditAccount ? <EmployeeEditDialog employee={employee} /> : undefined}
+			/>
 
 			{/* Tab bar */}
 			<ProfileTabs employeeId={employee.id} basePath={basePath} />

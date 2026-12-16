@@ -163,7 +163,7 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 	);
 
 	return (
-		<div className='space-y-8'>
+		<div className='space-y-4'>
 			{/* ───────── Recurring allowances ───────── */}
 			<div className='space-y-3'>
 				<div className='flex items-start justify-between gap-3 flex-wrap'>
@@ -191,7 +191,7 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 					</div>
 				)}
 
-				<div className='rounded-md border bg-white overflow-x-auto'>
+				<Card className='p-0 overflow-hidden'>
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -224,7 +224,7 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 							)}
 							{allowances.length === 0 && general === 0 && (
 								<TableRow>
-									<TableCell colSpan={7} className='text-center text-sm text-gray-500 py-6'>
+									<TableCell colSpan={7} className='text-center text-sm text-gray-500 py-8'>
 										No allowances recorded.
 									</TableCell>
 								</TableRow>
@@ -267,7 +267,7 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 							</TableFooter>
 						)}
 					</Table>
-				</div>
+				</Card>
 			</div>
 
 			{/* ───────── Monthly payments ───────── */}
@@ -302,7 +302,7 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 				{payments.length === 0 ? (
 					<Card className='p-8 text-center text-gray-500 text-sm'>Nothing recorded for {monthText}.</Card>
 				) : (
-					<div className='rounded-md border bg-white overflow-x-auto'>
+					<Card className='p-0 overflow-hidden'>
 						<Table>
 							<TableHeader>
 								<TableRow>
@@ -335,7 +335,7 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 								</TableRow>
 							</TableFooter>
 						</Table>
-					</div>
+					</Card>
 				)}
 			</div>
 

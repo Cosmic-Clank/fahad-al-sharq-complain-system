@@ -131,7 +131,7 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 	};
 
 	return (
-		<div className='space-y-8'>
+		<div className='space-y-4'>
 			{/* Penalties */}
 			<div className='space-y-4'>
 				<div className='flex items-center justify-between'>
@@ -146,7 +146,7 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 				{penalties.length === 0 ? (
 					<Card className='p-8 text-center text-gray-500 text-sm'>No penalties recorded.</Card>
 				) : (
-					<div className='rounded-md border bg-white overflow-x-auto'>
+					<Card className='p-0 overflow-hidden'>
 						<Table>
 							<TableHeader>
 								<TableRow>
@@ -221,7 +221,7 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 								))}
 							</TableBody>
 						</Table>
-					</div>
+					</Card>
 				)}
 			</div>
 
@@ -241,7 +241,7 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 				{bonuses.length === 0 ? (
 					<Card className='p-8 text-center text-gray-500 text-sm'>No bonuses recorded.</Card>
 				) : (
-					<div className='rounded-md border bg-white overflow-x-auto'>
+					<Card className='p-0 overflow-hidden'>
 						<Table>
 							<TableHeader>
 								<TableRow>
@@ -284,7 +284,7 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 								))}
 							</TableBody>
 						</Table>
-					</div>
+					</Card>
 				)}
 			</div>
 

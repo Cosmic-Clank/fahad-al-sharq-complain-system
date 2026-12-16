@@ -71,7 +71,7 @@ export default function HrProfileForm({ userId, initial }: HrProfileFormProps) {
 	};
 
 	return (
-		<form onSubmit={handleSubmit} className='bg-white rounded-lg border p-6 space-y-4 max-w-2xl'>
+		<form onSubmit={handleSubmit} className='bg-white rounded-lg border p-6 space-y-4'>
 			<h2 className='text-lg font-semibold'>HR Profile</h2>
 
 			<div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>

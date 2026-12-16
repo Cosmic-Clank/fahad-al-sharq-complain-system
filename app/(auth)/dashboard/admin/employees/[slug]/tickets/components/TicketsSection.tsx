@@ -134,7 +134,7 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 			{tickets.length === 0 ? (
 				<Card className='p-8 text-center text-gray-500 text-sm'>No tickets recorded yet.</Card>
 			) : (
-				<div className='rounded-md border bg-white overflow-x-auto'>
+				<Card className='p-0 overflow-hidden'>
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -186,7 +186,7 @@ export default function TicketsSection({ userId, nationality, tickets }: { userI
 							))}
 						</TableBody>
 					</Table>
-				</div>
+				</Card>
 			)}
 
 			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

@@ -241,7 +241,7 @@ export default function LettersSection({ userId, employeeName, letters, penaltie
 					<div className='space-y-4 py-2'>
 						<div className='space-y-2'>
 							<Label>Type of letter</Label>
-							<div className='grid grid-cols-3 gap-2'>
+							<div className='grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2'>
 								{Object.entries(JOINT_LETTER_TYPE_LABELS).map(([value, label]) => (
 									<button
 										key={value}

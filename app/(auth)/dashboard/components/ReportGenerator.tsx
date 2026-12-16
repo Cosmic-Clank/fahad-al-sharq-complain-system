@@ -2,14 +2,16 @@
 
 import { showAlert } from "@/lib/notify";
 import * as React from "react";
-import { FileDown, ChevronsUpDown, Check, Loader2, Filter, X } from "lucide-react";
+import { FileDown, FileText, ChevronsUpDown, Check, Loader2, Filter, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import PageHeader from "@/components/PageHeader";
+import { EmptyRow } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -203,23 +205,19 @@ export default function ReportGenerator() {
 		});
 
 	return (
-		<div className='mx-auto max-w-5xl p-6'>
-			<Card className='shadow-sm'>
-				<CardHeader className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-					<div>
-						<CardTitle className='text-2xl'>Report Generator</CardTitle>
-						<p className='text-sm text-muted-foreground'>
-							Filter complaints by <b>Building → Apartment(s) → Date</b> or directly by <b>Customer Phone</b>.
-						</p>
-					</div>
-					<Badge variant='secondary' className='uppercase tracking-wide'>
-						Complaints
-					</Badge>
-				</CardHeader>
+		<div className='p-4 space-y-4'>
+			<PageHeader
+				icon={FileText}
+				title='Report Generator'
+				description={
+					<>
+						Filter complaints by <b>Building → Apartment(s) → Date</b> or directly by <b>Customer Phone</b>.
+					</>
+				}
+			/>
 
-				<Separator />
-
-				<CardContent className='pt-6'>
+			<Card className='p-6'>
+				<div>
 					<div className='grid gap-5 md:grid-cols-3'>
 						{/* Criterion */}
 						<div className='space-y-2'>
@@ -451,55 +449,49 @@ export default function ReportGenerator() {
 						</label>
 						{!includePhotos && <span className='text-xs text-muted-foreground'>Without photos the report is built much faster and is a smaller file.</span>}
 					</div>
+				</div>
+			</Card>
 
-					{/* Preview table */}
-					<div className='mt-6 rounded-md border overflow-x-auto'>
-						<table className='w-full text-sm'>
-							<thead className='bg-muted/50'>
-								<tr className='[&>th]:text-left [&>th]:px-3 [&>th]:py-2'>
-									<th>Customer Name</th>
-									<th>Phone</th>
-									<th>Building</th>
-									<th>Apt</th>
-									<th>Created At</th>
-								</tr>
-							</thead>
-							<tbody className='[&>tr>td]:px-3 [&>tr>td]:py-2'>
-								{loadingPreview ? (
-									<tr>
-										<td colSpan={8} className='text-center text-muted-foreground'>
-											<span className='inline-flex items-center gap-2'>
-												<Loader2 className='h-4 w-4 animate-spin' /> Loading…
-											</span>
-										</td>
-									</tr>
-								) : rows == null ? (
-									<tr>
-										<td colSpan={8} className='text-center text-muted-foreground'>
-											No preview yet. Choose filters and click <b>Preview</b>.
-										</td>
-									</tr>
-								) : rows.length === 0 ? (
-									<tr>
-										<td colSpan={8} className='text-center text-muted-foreground'>
-											No results for the chosen filter.
-										</td>
-									</tr>
-								) : (
-									rows.map((r) => (
-										<tr key={r.id} className='border-t'>
-											<td className='font-medium'>{r.customerName}</td>
-											<td>{r.customerPhone}</td>
-											<td>{r.buildingName}</td>
-											<td>{r.apartmentNumber ?? "-"}</td>
-											<td>{formatDateTime(r.createdAt)}</td>
-										</tr>
-									))
-								)}
-							</tbody>
-						</table>
-					</div>
-				</CardContent>
+			{/* Preview table */}
+			<Card className='p-0 overflow-hidden'>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Customer Name</TableHead>
+							<TableHead>Phone</TableHead>
+							<TableHead>Building</TableHead>
+							<TableHead>Apt</TableHead>
+							<TableHead>Created At</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{loadingPreview ? (
+							<TableRow>
+								<TableCell colSpan={5} className='text-center text-muted-foreground py-8'>
+									<span className='inline-flex items-center gap-2'>
+										<Loader2 className='h-4 w-4 animate-spin' /> Loading…
+									</span>
+								</TableCell>
+							</TableRow>
+						) : rows == null ? (
+							<EmptyRow colSpan={5}>
+								No preview yet. Choose filters and click <b>Preview</b>.
+							</EmptyRow>
+						) : rows.length === 0 ? (
+							<EmptyRow colSpan={5}>No results for the chosen filter.</EmptyRow>
+						) : (
+							rows.map((r) => (
+								<TableRow key={r.id}>
+									<TableCell className='font-medium'>{r.customerName}</TableCell>
+									<TableCell>{r.customerPhone}</TableCell>
+									<TableCell>{r.buildingName}</TableCell>
+									<TableCell>{r.apartmentNumber ?? "-"}</TableCell>
+									<TableCell>{formatDateTime(r.createdAt)}</TableCell>
+								</TableRow>
+							))
+						)}
+					</TableBody>
+				</Table>
 			</Card>
 		</div>
 	);

@@ -1,5 +1,7 @@
 import React from "react";
 import prismaClient from "@/lib/prisma";
+import { Users } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
 import CustomersTable from "./components/CustomersTable";
 import { withRole } from "@/lib/page-guard";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
@@ -63,7 +65,12 @@ async function page() {
 		latestComplaintAtText: formatDubaiDateTime(new Date(row.latestComplaintAt)),
 	}));
 
-	return <CustomersTable data={data} />;
+	return (
+		<div className='p-4 space-y-4'>
+			<PageHeader icon={Users} title='Customers' description='One row per building and apartment, with the contact details from its latest complaint. Red cells mark 2 or more complaints this month.' />
+			<CustomersTable data={data} />
+		</div>
+	);
 }
 
 export default withRole(["ADMIN"], page);

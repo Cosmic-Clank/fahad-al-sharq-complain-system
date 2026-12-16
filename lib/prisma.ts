@@ -1,11 +1,10 @@
 import { PrismaClient } from "../app/generated/prisma";
-import { withAccelerate } from "@prisma/extension-accelerate";
 
 const globalForPrisma = global as unknown as {
 	prisma: PrismaClient;
 };
 
-const prismaClient = globalForPrisma.prisma || new PrismaClient().$extends(withAccelerate());
+const prismaClient = globalForPrisma.prisma || new PrismaClient();
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prismaClient;
 

@@ -1,4 +1,3 @@
-// app/buildings/page.tsx
 import prisma from "@/lib/prisma";
 import { unstable_noStore as noStore } from "next/cache";
 import BuildingsClient from "./BuildingsClient";

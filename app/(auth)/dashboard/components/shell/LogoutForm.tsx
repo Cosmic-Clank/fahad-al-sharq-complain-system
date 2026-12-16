@@ -6,10 +6,7 @@ export function LogoutForm() {
 		<form
 			action={async () => {
 				"use server";
-				await signOut({
-					redirect: true, // Prevent automatic redirect
-					redirectTo: "/",
-				}); // Redirect to login page after logout
+				await signOut({ redirect: true, redirectTo: "/" });
 			}}>
 			<button type='submit' className='hover:cursor-pointer flex items-center gap-2'>
 				<LogOut size={15} />

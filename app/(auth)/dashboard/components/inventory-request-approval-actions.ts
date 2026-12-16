@@ -51,6 +51,9 @@ async function loadRequestLines(rowCap: number): Promise<{ rows: Awaited<ReturnT
 	return { rows, total: ungrouped + groups, shown: buildRequestEntries(rows).length };
 }
 
+/** One request line as the approver pages receive it (RequestFilterClient / RequestApprovalCard). */
+export type InventoryRequestLine = Awaited<ReturnType<typeof findLines>>[number];
+
 async function findLines(args: { where?: Prisma.InventoryRequestWhereInput; orderBy?: Prisma.InventoryRequestOrderByWithRelationInput; take?: number }) {
 	const rows = await prisma.inventoryRequest.findMany({ ...args, include: REQUEST_LINE_INCLUDE, orderBy: args.orderBy ?? { createdAt: "desc" } });
 	// buildingName = the linked building's current name (the stored text only for rows not linked: "" = stock, null = legacy)

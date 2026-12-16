@@ -1,7 +1,6 @@
-// app/employees/new/page.tsx
 import React from "react";
 import { withRole } from "@/lib/page-guard";
-import EmployeeForm from "./components/EmployeeForm"; // Import the new form component
+import EmployeeForm from "./components/EmployeeForm";
 
 function NewEmployeePage() {
 	return (

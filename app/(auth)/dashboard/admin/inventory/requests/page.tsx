@@ -9,7 +9,7 @@ import { parseRequestFilter } from "@/lib/inventory-transactions";
 
 async function page({ searchParams }: { searchParams?: Promise<{ request?: string }> }) {
 	const session = await auth();
-	const approverId = Number((session?.user as any)?.id);
+	const approverId = Number(session?.user?.id);
 
 	if (!approverId) {
 		return <div>Error: Could not get user information</div>;

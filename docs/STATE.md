@@ -7,7 +7,7 @@ One line per shipped feature; how it works goes in `docs/ARCHITECTURE.md`, test
 narratives in the commit message. This repo is public; no credentials, customer
 data or staff names here.
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-16_
 
 ## Snapshot
 
@@ -19,14 +19,14 @@ _Last updated: 2026-12-09_
 - **Hosting:** Vercel Hobby; server functions in `bom1` (Mumbai, `vercel.json`), next to the Supabase database (`ap-south-1`). Before 2026-12-09 they ran in `iad1` (Washington) and every query took about 1 s.
 - **Database:** production only, migrations applied up to
   `20261209010000_add_leave_edit_marker`.
-- **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` fails with 37
-  `no-explicit-any` errors (mostly `(session.user as any)` in layouts, login and
-  `reportActions.ts`) plus 5 warnings. `pnpm build` passes. The build ignores lint.
+- **Health:** `pnpm exec tsc --noEmit -p .` passes. `pnpm lint` has 0 errors and 4 warnings
+  (`<img>` in `ComplaintCard.tsx`). `pnpm build` passes. The build ignores lint.
 - **Tests:** none. Changes are verified by hand in the browser and with
   throwaway scripts; record what was checked in the commit message.
 
 ## Recently shipped (newest first)
 
+- 2026-12-16: **Legacy cleanup (no behaviour change)**, on branch `claude/legacy-cleanup-5c9093`, not merged or live yet: one shared dashboard shell (`dashboard/components/shell/`: `RoleLayout`, sidebar, header, logout; per-role menus in `role-nav.ts`) replaces four copies; header avatar shows initials instead of a remote stock image; typed session (`types/next-auth.d.ts`), 0 lint errors; letterhead PNG moved out of `reportActions.ts` (PDFs identical); emirates list and a technician's stock come with the server render instead of on-mount server actions; unused `@prisma/adapter-neon`, `@auth/prisma-adapter`, `@prisma/extension-accelerate` removed; template comments deleted; README rewritten.
 - 2026-12-10: **Pictures fixed**: every `next/image` picture was broken because Vercel's Hobby image-optimization allowance ran out (402 `OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED`); `images.unoptimized` in `next.config.ts` now serves them straight from Supabase / `public/` (full-size files, no resizing).
 - 2026-12-09: **Speed: server in Mumbai + instant click feedback**: functions moved to `bom1` next to the database; sidebars use `<Link>` (no more full page reloads), a top progress bar and dimmed row on every click, 22 more `loading.tsx` screens, notifications open at once (read saved in the background), bell + sidebar badges share `GET /api/dashboard/status`, complaint-page saves refresh in place. See ARCHITECTURE, "Navigation and loading". Not yet measured on Vercel itself.
 - 2026-12-09: **Whole-row links in tables + no em/en dashes**: a row that leads somewhere opens on a click anywhere in it (Ctrl/Cmd/middle click = new tab; buttons, checkboxes and links inside the row still work on their own), via `LinkRow` / `DataTableRowNav` in `components/ui/link-row.tsx`. All em and en dashes were removed from UI text, PDFs, Excel, docs and comments (empty values show "-"); old stored notes keep their dash and are still parsed.
@@ -58,10 +58,9 @@ _Last updated: 2026-12-09_
 
 - 28 old complaints (13 test or unidentifiable names) stay unlinked to a building and show their own text. Buildings re-created from old names are inactive with the canonical name chosen in the plan (styles are inconsistent, e.g. "HAFEET TOWER 6" vs "HAFEET TOWER -7"): rename them on the Buildings page if wanted, linked records follow.
 - One duplicate-name pair of buildings exists (one inactive); `createBuilding` can no longer add another. There is no unique index (the pair would block it); name checks run under an advisory lock instead, so a direct database write could still duplicate.
-- Lint errors above (`any` casts on the session user, `lib/authz` is the typed replacement).
+- The Prisma client no longer uses the Accelerate extension (it did nothing with a `postgresql://` URL). If Vercel's `DATABASE_URL` were ever a `prisma://` Accelerate URL, restore `withAccelerate()` in `lib/prisma.ts`.
 - `ComplaintsTable` hard-codes `createdAt >= 2026-01-01`; older complaints never appear in dashboards.
-- `reportActions.ts` is one ~143 KB file with embedded assets.
-- `README.md` is still the create-next-app template.
+- `reportActions.ts` is still one ~65 KB file (assets moved out; the report code itself was not restructured).
 - No automated tests.
 - Admin-only corrections of past restocks (`updateRestock`) validate the quantity's unit in the form schema and re-check it in the transaction only when the quantity changes.
 - The Requests / Returns status-tab counts and date filter work on the loaded rows (newest 2,000 + all pending); older rows need the Excel download (also capped, with a note).

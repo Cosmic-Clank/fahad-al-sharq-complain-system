@@ -1,32 +1,29 @@
-// app/complaint/[slug]/page.tsx
-// This is a Server Component by default in Next.js App Router
 import React from "react";
 import { publicVideoUrl } from "@/lib/complaint-evidence";
-import { notFound } from "next/navigation"; // For handling 404
-import prismaClient from "@/lib/prisma"; // Your Prisma client instance
-import ComplaintCard from "./ComplaintCard"; // The Client Component to display the complaint
+import { notFound } from "next/navigation";
+import prismaClient from "@/lib/prisma";
+import ComplaintCard from "./ComplaintCard";
 import { auth } from "@/auth";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { LINKED_BUILDING, linkedBuildingName } from "@/lib/building-link";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import { requireRole } from "@/lib/authz";
 import { UNIT_SELECT, unitRef } from "@/lib/inventory-units";
+import { getEmployeeStock } from "@/lib/employee-stock-server";
 
-// Define the props that this page component will receive
 interface ComplaintDetailPageProps {
-	slug: string; // The ID of the complaint from the URL
+	slug: string;
 }
 
-// This is your Server Component that fetches data
+// The complaint page shared by the admin and technician routes: loads the complaint and hands it to ComplaintCard.
 async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 	const complaintId = Number(slug);
 	if (!Number.isInteger(complaintId)) notFound();
-	const session = await auth(); // Get the current user session
+	const session = await auth();
 
-	// Fetch the single complaint from the database
 	const complaint = await prismaClient.complaint.findUnique({
 		where: {
-			id: complaintId, // Use the slug as the ID
+			id: complaintId,
 		},
 		select: {
 			id: true,
@@ -55,11 +52,11 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 					createdAt: true, // When the response was made
 					responder: {
 						select: {
-							fullName: true, // Assuming you have a name field in your user model
-							role: true, // Assuming you have a role field in your user model
+							fullName: true,
+							role: true,
 						},
 					},
-					imagePaths: true, // Assuming this is an array of image URLs for the response
+					imagePaths: true,
 				},
 				orderBy: { createdAt: "asc" },
 			},
@@ -71,8 +68,8 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 					endTime: true, // End time of the work
 					user: {
 						select: {
-							fullName: true, // Assuming you have a name field in your user model
-							role: true, // Assuming you have a role field in your user model
+							fullName: true,
+							role: true,
 						},
 					},
 					customerInitials: true,
@@ -101,9 +98,8 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 		},
 	});
 
-	// Handle case where complaint is not found
 	if (!complaint) {
-		notFound(); // Renders Next.js's default 404 page
+		notFound();
 	}
 
 	// Customer charge on private jobs: admins only (kept out of the main query so it never reaches employees)
@@ -111,6 +107,10 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 		complaint.isPrivate && (await requireRole(["ADMIN"]))
 			? await prismaClient.complaint.findUnique({ where: { id: complaintId }, select: { chargedAmount: true, chargedVatRate: true, chargedVatAmount: true, chargedAt: true, chargedByName: true } })
 			: null;
+
+	// A technician's own stock, for logging materials used on this job (ComplaintInventoryForm)
+	const technician = await requireRole(["EMPLOYEE"]);
+	const myStock = technician ? await getEmployeeStock(technician.id) : [];
 
 	const timeLabels = {
 		EIGHT_AM_TO_TEN_AM: "8am to 10am",
@@ -137,14 +137,14 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 		buildingName: linkedBuildingName({ buildingName: complaint.buildingName, building }),
 		currentUser: {
 			fullName: session!.user!.name!,
-			role: (session!.user as any).role,
+			role: session!.user!.role ?? "",
 		},
-		id: String(complaint.id), // Ensure ID is string if it's a number/BigInt
+		id: String(complaint.id),
 		isPrivate: complaint.isPrivate ?? false,
 		createdAt: formatDubaiDateTime(complaint.createdAt),
-		assignedTo: complaint.assignedTo, // Ensure assignedTo is a string or null
-		apartmentNumber: complaint.apartmentNumber, // Ensure apartmentNumber is a string
-		convenientTime: timeLabels[complaint.convenientTime], // Ensure convenientTime is a string
+		assignedTo: complaint.assignedTo,
+		apartmentNumber: complaint.apartmentNumber,
+		convenientTime: timeLabels[complaint.convenientTime],
 		// IMPORTANT: Parse imagePaths if they are stored as JSON strings in the DB
 		imagePaths: complaint.imagePaths.map((imagePath) => `https://koxptzqfmeasndsaecyo.supabase.co/storage/v1/object/public/complaint-images/${imagePath}`),
 		videoPaths: complaint.videoPaths.map(publicVideoUrl),
@@ -184,7 +184,7 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 					: String(wt.endTime), // Format time as HH:MM:SS
 			user: {
 				fullName: wt.user.fullName,
-				role: wt.user.role, // Ensure role is a string
+				role: wt.user.role,
 			},
 			customerInitials: wt.customerInitials,
 			workerInitials: wt.workerInitials,
@@ -204,7 +204,8 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 			},
 			employee: { fullName: u.employee.fullName },
 		})),
-		currentUserId: Number((session!.user as any).id),
+		currentUserId: Number(session!.user!.id),
+		myStock,
 		charge: chargeRow
 			? { amount: chargeRow.chargedAmount, vatRate: chargeRow.chargedVatRate, vatAmount: chargeRow.chargedVatAmount, at: chargeRow.chargedAt ? formatDubaiDateTime(chargeRow.chargedAt) : null, by: chargeRow.chargedByName }
 			: null,

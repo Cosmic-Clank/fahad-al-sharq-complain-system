@@ -1,8 +1,7 @@
-// app/auth/actions.ts
 "use server";
 
 import { z } from "zod";
-import { signIn } from "@/auth"; // Import signIn from your NextAuth config
+import { signIn } from "@/auth";
 import { AuthError } from "next-auth";
 
 // Server-side Zod schema for login

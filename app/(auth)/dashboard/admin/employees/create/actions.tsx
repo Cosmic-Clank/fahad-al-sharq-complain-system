@@ -1,9 +1,8 @@
-// actions/employee-actions.ts
 "use server";
 
 import { z } from "zod";
-import prismaClient from "@/lib/prisma"; // Your Prisma client instance
-import bcrypt from "bcryptjs"; // For password hashing
+import prismaClient from "@/lib/prisma";
+import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/authz";
 

@@ -1,4 +1,3 @@
-// components/ComplaintForm.tsx
 "use client";
 import { translateMessage } from "@/lib/messages-ar";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,7 +15,7 @@ import { formSchema } from "@/lib/constants";
 import ComplaintEvidenceUpload from "@/components/ComplaintEvidenceUpload";
 import { uploadComplaintVideo, VideoUploadError } from "@/lib/upload-complaint-video";
 
-// IMPORTANT: This Zod schema should match the one in your server action for client-side validation
+// Client-side copy of the validation in app/api/complaints/route.ts (keep the two in step)
 
 const problemCategories = {
 	"HVAC": ["HVAC UNIT NOT COOLING", "HVAC UNIT NOT WORKING", "HVAC UNIT in is producing excessive noise", "WATER LEAKAGE FROM HVAC UNIT", "HVAC UNIT SHUTTING DOWN AUTOMATICALLY", "Unusual smell coming from HVAC unit", "HVAC DUCT ISSUES", "Thermostat issues or not responding", "High energy bills or inefficiency", "Ice buildup is occurring on the HVAC unit", "The HVAC unit is over-cooling"],

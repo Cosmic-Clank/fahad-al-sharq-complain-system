@@ -14,9 +14,10 @@ import { buildRequestEntries, countEntries } from "@/lib/inventory-request-group
 import InventoryExportButtons from "./InventoryExportButtons";
 import Link from "next/link";
 import { inventoryRequestsPath, inventoryTransactionsPath } from "@/lib/inventory-paths";
+import type { InventoryRequestLine } from "./inventory-request-approval-actions";
 
 interface RequestFilterClientProps {
-	allRequests: any[];
+	allRequests: InventoryRequestLine[];
 	approverId: number;
 	/** "admin" | "inventory_manager": builds the links to item history / transactions */
 	role?: string;

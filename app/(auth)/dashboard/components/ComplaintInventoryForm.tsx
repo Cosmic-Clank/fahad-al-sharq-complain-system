@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useTransition } from "react";
+import React, { useState, useTransition } from "react";
 import { useNavRouter } from "@/lib/use-nav-router";
 import { Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,43 +8,25 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loading } from "@/components/ui/loading";
 import { toast } from "@/lib/notify";
-import { getEmployeeInventoryForComplaint, addComplaintInventoryUsage } from "./actions";
-import { allowsDecimals, formatQty, isValidQtyForUnit, qtyStep, QTY_EPSILON, unitLabel , type UnitRef } from "@/lib/inventory-units";
-
-type StockItem = {
-	id: number;
-	quantity: number;
-	inventory: {
-		id: number;
-		itemName: string;
-		itemCode: string | null;
-		category: string | null;
-		unit: UnitRef;
-		imageUrl: string | null;
-	};
-};
+import { addComplaintInventoryUsage } from "./actions";
+import { allowsDecimals, formatQty, isValidQtyForUnit, qtyStep, QTY_EPSILON, unitLabel } from "@/lib/inventory-units";
+import type { EmployeeStockItem } from "@/lib/employee-stock-server";
 
 interface Props {
 	complaintId: string;
 	employeeId: number;
+	/** The technician's own stock, rendered by the complaint page (refreshed by router.refresh() after logging) */
+	stock: EmployeeStockItem[];
 }
 
-export default function ComplaintInventoryForm({ complaintId, employeeId }: Props) {
-	const [stock, setStock] = useState<StockItem[]>([]);
+export default function ComplaintInventoryForm({ complaintId, employeeId, stock }: Props) {
 	const [selectedInventoryId, setSelectedInventoryId] = useState<number | null>(null);
 	const [quantity, setQuantity] = useState<number>(1);
 	const [notes, setNotes] = useState("");
 	const [isLoading, setIsLoading] = useState(false);
-	const [isFetching, setIsFetching] = useState(true);
 	// After logging, reload the complaint's data in place instead of reloading the browser page.
 	const router = useNavRouter();
 	const [isRefreshing, startRefresh] = useTransition();
-
-	useEffect(() => {
-		getEmployeeInventoryForComplaint(employeeId)
-			.then((data) => setStock(data as StockItem[]))
-			.finally(() => setIsFetching(false));
-	}, [employeeId]);
 
 	const selectedItem = stock.find((s) => s.inventory.id === selectedInventoryId);
 	const maxQty = selectedItem?.quantity ?? 1;
@@ -79,9 +61,7 @@ export default function ComplaintInventoryForm({ complaintId, employeeId }: Prop
 				setSelectedInventoryId(null);
 				setQuantity(1);
 				setNotes("");
-				// refresh stock
-				const updated = await getEmployeeInventoryForComplaint(employeeId);
-				setStock(updated as StockItem[]);
+				// reloads the page data in place, including the stock above
 				startRefresh(() => router.refresh());
 			} else {
 				toast.error(result.message);
@@ -90,14 +70,6 @@ export default function ComplaintInventoryForm({ complaintId, employeeId }: Prop
 			setIsLoading(false);
 		}
 	};
-
-	if (isFetching) {
-		return (
-			<div className="flex items-center gap-2 text-sm text-gray-500 py-2">
-				<Loading /> Loading your inventory…
-			</div>
-		);
-	}
 
 	if (stock.length === 0) {
 		return (

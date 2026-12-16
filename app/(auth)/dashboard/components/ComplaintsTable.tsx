@@ -5,12 +5,13 @@ import { auth } from "@/auth";
 import { dubaiDateString } from "@/lib/dubai-time";
 import { LINKED_BUILDING, linkedBuildingName } from "@/lib/building-link";
 import { effectiveBuildingId, loadBuildingIndex } from "@/lib/building-link-server";
+import { listEmirates } from "@/lib/buildings-server";
 
 type StatusFilter = "Completed" | "Incomplete" | "In Progress";
 
 async function ComplaintsTable({ role, status }: { role: "admin" | "employee"; status?: StatusFilter }) {
-	const session = await auth(); // Get the current user session
-	const [data, buildingIndex] = await Promise.all([prismaClient.complaint.findMany({
+	const session = await auth();
+	const [data, buildingIndex, emirates] = await Promise.all([prismaClient.complaint.findMany({
 		where: {
 			createdAt: {
 				gte: new Date("2026-01-01"),
@@ -46,15 +47,15 @@ async function ComplaintsTable({ role, status }: { role: "admin" | "employee"; s
 				orderBy: [{ date: "asc" }, { id: "asc" }],
 			},
 		},
-	}), loadBuildingIndex()]);
+	}), loadBuildingIndex(), listEmirates()]);
 
 	// newest first
 	data.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
 	const currentUser = {
 		fullName: session!.user!.name!,
-		role: (session!.user as any).role,
-		username: (session!.user as any).username,
+		role: session!.user!.role ?? "",
+		username: session!.user!.username ?? "",
 	};
 
 	const timeLabels: Record<string, string> = {
@@ -105,7 +106,7 @@ async function ComplaintsTable({ role, status }: { role: "admin" | "employee"; s
 	// Apply status filter if provided
 	const filtered = status ? formattedData.filter((row) => row.status === status) : formattedData;
 
-	return <CustomDataTable data={filtered} role={role} currentUser={currentUser} />;
+	return <CustomDataTable data={filtered} role={role} currentUser={currentUser} emirates={emirates} />;
 }
 
 export default ComplaintsTable;

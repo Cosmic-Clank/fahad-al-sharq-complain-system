@@ -1,4 +1,3 @@
-// components/ReportGenerator.tsx
 "use client";
 
 import { showAlert } from "@/lib/notify";
@@ -114,7 +113,7 @@ export default function ReportGenerator() {
 				}
 
 				// Building flow; send all chosen filters together
-				const payload: any = {
+				const payload: Parameters<typeof previewComplaints>[0] = {
 					criterion: "buildingName",
 					value: selected?.value ?? "",
 					limit: 200,
@@ -158,20 +157,20 @@ export default function ReportGenerator() {
 							buildingName: selected?.value,
 							apartmentNumbers: selectedApartments.map((o) => o.value),
 							includePhotos,
-						} as any);
+						});
 					} else {
 						// No dates → filter by building (and possibly apartments)
 						if (selected?.value) {
 							result = await generateComplaintsPdfByFilter("buildingName", selected.value, {
 								apartmentNumbers: selectedApartments.map((o) => o.value),
 								includePhotos,
-							} as any);
+							});
 						} else {
 							// Only apartments chosen (rare)
 							result = await generateComplaintsPdfByFilter("apartmentNumber", "__ANY__", {
 								apartmentNumbers: selectedApartments.map((o) => o.value),
 								includePhotos,
-							} as any);
+							});
 						}
 					}
 				}

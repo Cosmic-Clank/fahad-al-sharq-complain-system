@@ -1,4 +1,3 @@
-// app/complaint/[slug]/page.tsx
 // This is a Server Component by default in Next.js App Router
 import React from "react";
 import EmployeeDetails from "./components/EmployeeDetails";

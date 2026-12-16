@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SortDescIcon, Lock, Globe } from "lucide-react";
-import { getEmirates, getBuildingsByEmirate, type Building } from "./buildingActions";
+import { getBuildingsByEmirate, type Building } from "./buildingActions";
 
 type RowData = {
 	id: string;
@@ -32,7 +32,8 @@ type RowData = {
 	isPrivate?: boolean;
 };
 
-export default function CustomDataTable({ data, role, currentUser }: { data: RowData[]; role: "admin" | "employee"; currentUser: { fullName: string; role: string; username: string } }) {
+/** `emirates` comes from the server (listEmirates in lib/buildings-server.ts). */
+export default function CustomDataTable({ data, role, currentUser, emirates }: { data: RowData[]; role: "admin" | "employee"; currentUser: { fullName: string; role: string; username: string }; emirates: string[] }) {
 
 	// Page and date filters live in the URL so the browser back button restores them.
 	// useSearchParams stays in sync with native history.replaceState (Next 14.1+),
@@ -73,24 +74,9 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 	const [selectedEmirate, setSelectedEmirate] = React.useState<string | null>(null);
 	const [selectedBuilding, setSelectedBuilding] = React.useState<number | null>(null);
 
-	// Emirate & building data (from Buildings table)
-	const [emirates, setEmirates] = React.useState<string[]>([]);
+	// Buildings of the chosen emirate (from Buildings table)
 	const [buildings, setBuildings] = React.useState<Building[]>([]);
-	const [loadingEmirates, startEmiratesTransition] = React.useTransition();
 	const [loadingBuildings, startBuildingsTransition] = React.useTransition();
-
-	// Load all emirates once
-	React.useEffect(() => {
-		startEmiratesTransition(async () => {
-			try {
-				const list = await getEmirates();
-				setEmirates(list);
-			} catch (e) {
-				console.error("Failed to fetch emirates", e);
-				setEmirates([]);
-			}
-		});
-	}, []);
 
 	// Load buildings when an emirate is chosen
 	React.useEffect(() => {
@@ -230,15 +216,10 @@ export default function CustomDataTable({ data, role, currentUser }: { data: Row
 						onClick={() => {
 							setSelectedEmirate(null);
 							setSelectedBuilding(null);
-						}}
-						disabled={loadingEmirates}>
+						}}>
 						All Emirates
 					</Button>
-					{loadingEmirates ? (
-						<Button variant='outline' disabled>
-							Loading…
-						</Button>
-					) : emirates.length === 0 ? (
+					{emirates.length === 0 ? (
 						<Button variant='outline' disabled>
 							No emirates
 						</Button>

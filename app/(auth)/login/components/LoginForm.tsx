@@ -1,4 +1,3 @@
-// components/LoginForm.tsx
 "use client";
 
 import { translateMessage } from "@/lib/messages-ar";
@@ -39,22 +38,19 @@ function LoginForm() {
 		formData.append("password", values.password);
 
 		try {
-			// Import the server action directly and call it
-			const { authenticate } = await import("../actions"); // Dynamic import for client component
-			const result = await authenticate(formData); // `undefined` for prevState
+			const { authenticate } = await import("../actions");
+			const result = await authenticate(formData);
 
 			if (!result.success) {
-				// If the server action returns a string, it's an error message
-				setLoginError(translateMessage(result.message)); // Cast to string as per server action's return type for errors
+				setLoginError(translateMessage(result.message));
 				return;
 			}
-			router.push("/dashboard"); // Redirect to the dashboard on successful login
-			// If `result` is undefined, it means the redirect happened successfully on the server.
-			// No need for client-side redirection here.
-		} catch (error: any) {
+			// /dashboard sends the user on to their role's dashboard
+			router.push("/dashboard");
+		} catch (error: unknown) {
 			console.error("Client-side error during login:", error);
-			// Catch any unexpected client-side errors, or re-thrown errors from the server action
-			setLoginError(translateMessage(error.message || "An unexpected error occurred. Please try again."));
+			const message = error instanceof Error && error.message ? error.message : "An unexpected error occurred. Please try again.";
+			setLoginError(translateMessage(message));
 		}
 	};
 

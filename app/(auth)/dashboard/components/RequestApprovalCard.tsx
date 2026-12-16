@@ -15,9 +15,10 @@ import { STOCK_LABEL } from "@/lib/inventory-request-building";
 import { splitRejection } from "@/lib/inventory-requests";
 import { formatDubaiDate, formatDubaiDateTime } from "@/lib/dubai-time";
 import RequestMovements from "./RequestMovements";
+import type { InventoryRequestLine } from "./inventory-request-approval-actions";
 
 interface RequestApprovalCardProps {
-	request: any;
+	request: InventoryRequestLine;
 	approverId: number;
 	/** "admin" | "inventory_manager": builds the links to the item history / transactions */
 	role?: string;

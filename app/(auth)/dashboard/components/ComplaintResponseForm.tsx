@@ -1,16 +1,15 @@
-// components/ComplaintResponseForm.tsx
 "use client";
 
 import { translateMessage } from "@/lib/messages-ar";
 import { showAlert } from "@/lib/notify";
 import React, { useState, useRef, useTransition } from "react";
 import { useNavRouter } from "@/lib/use-nav-router";
-import { Send } from "lucide-react"; // Icon for submit button
-import { addComplaintResponse } from "./actions"; // Import your server action (ensure this path is correct, e.g., '@/actions/complaint-actions')
-import { Button } from "@/components/ui/button"; // Assuming this is a Shadcn UI Button or similar
+import { Send } from "lucide-react";
+import { addComplaintResponse } from "./actions";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import Image from "next/image"; // For displaying uploaded images
+import Image from "next/image";
 import { Loading } from "@/components/ui/loading";
 
 interface ComplaintResponseFormProps {
@@ -147,11 +146,8 @@ const ComplaintResponseForm: React.FC<ComplaintResponseFormProps> = ({ complaint
 				</div>
 				<Button
 					type='submit'
-					// Assuming the Button component handles its own styling based on default/variant.
-					// Removed explicit bg-blue-600, text-white, py-3 px-4, rounded-lg, font-semibold
-					// and let the imported Button component handle its professional defaults.
-					className='w-full hover:cursor-pointer' // Keep w-full and hover cursor
-					disabled={busy} // Disable button when submitting
+					className='w-full hover:cursor-pointer'
+					disabled={busy}
 				>
 					{busy ? (
 						<>

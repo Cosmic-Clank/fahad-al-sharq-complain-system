@@ -1,22 +1,21 @@
-// components/EmployeeForm.tsx
 "use client";
 
 import { translateMessage } from "@/lib/messages-ar";
 import { zodResolver } from "@hookform/resolvers/zod";
 import React, { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button } from "@/components/ui/button"; // Assuming Shadcn UI Button
+import { Button } from "@/components/ui/button";
 import { z } from "zod";
-import { Input } from "@/components/ui/input"; // Assuming Shadcn UI Input
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"; // Assuming Shadcn UI Form components
+import { Input } from "@/components/ui/input";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 
-import { createEmployee } from "../actions"; // Import your new server action
-import { useNavRouter } from "@/lib/use-nav-router"; // For client-side redirects
+import { createEmployee } from "../actions";
+import { useNavRouter } from "@/lib/use-nav-router";
 import { Loading } from "@/components/ui/loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Define the Zod schema for employee creation
-// IMPORTANT: This schema should match the one in your server action for client-side validation
+// Client-side copy of the server action's validation (keep the two in step)
 const employeeFormSchema = z.object({
 	fullName: z.string({ required_error: "Full name is required" }).min(2, { message: "Full name must be at least 2 characters long." }).max(100, { message: "Full name must be at most 100 characters long." }),
 	username: z.string({ required_error: "Username is required" }),

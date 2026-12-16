@@ -1,4 +1,3 @@
-// app/success/page.tsx (assuming this is the path)
 import React from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";

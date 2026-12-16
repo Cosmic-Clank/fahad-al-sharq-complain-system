@@ -122,13 +122,13 @@ function GroupRequestCard({ lines, groupId }: { lines: RequestRow[]; groupId: nu
 async function page({ searchParams }: { searchParams: Promise<{ range?: string; from?: string; to?: string }> }) {
 	const sp = await searchParams;
 	const session = await auth();
-	const employeeId = (session?.user as any)?.id;
+	const employeeId = session?.user?.id;
 
 	if (!employeeId) {
 		return <div>Error: Could not get user information</div>;
 	}
 
-	const allRequests = await getEmployeeInventoryRequests(employeeId);
+	const allRequests = await getEmployeeInventoryRequests(Number(employeeId));
 	// Date range (Dubai days) from the URL. Several items requested together for one apartment
 	// form one request; the range and the counts apply to those.
 	const range = resolveRange(sp);

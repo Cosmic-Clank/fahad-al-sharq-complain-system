@@ -1,17 +1,17 @@
-// actions/complaint-actions.ts
-"use server"; // This directive makes all exports in this file server functions
+"use server";
 
 import { auth } from "@/auth";
-import prismaClient from "@/lib/prisma"; // Your Prisma client instance
-import { nanoid } from "nanoid"; // For unique file names
+import prismaClient from "@/lib/prisma";
+import { nanoid } from "nanoid";
 
 import path from "path";
 import supabaseAdminClient from "@/lib/supabaseAdmin";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { lockInventoryItems } from "@/lib/inventory-lock";
-import { flattenUnit, isValidQtyForUnit, QTY_EPSILON, QTY_WHOLE_MESSAGE, UNIT_SELECT } from "@/lib/inventory-units";
+import { isValidQtyForUnit, QTY_EPSILON, QTY_WHOLE_MESSAGE, UNIT_SELECT } from "@/lib/inventory-units";
 import { logActivity } from "@/lib/activity-log";
+import type { Prisma } from "@/app/generated/prisma";
 import { requireRole } from "@/lib/authz";
 import { HR_STAFF_ROLES } from "@/lib/hr-roles";
 import { isValidSignature } from "@/lib/signature-server";
@@ -80,10 +80,8 @@ export async function addComplaintResponse(formData: FormData) {
 			data: {
 				complaintId: Number(complaintId),
 				response: responseText.trim(),
-				responderId: Number(session.user.id), // Assuming you have a user ID in the session
-				imagePaths: uploadedImagePaths, // Store the paths of uploaded images
-				// Add fields for who responded (e.g., userId from auth context)
-				// userId: 'your_user_id_here',
+				responderId: Number(session.user.id),
+				imagePaths: uploadedImagePaths,
 			},
 		});
 
@@ -94,9 +92,6 @@ export async function addComplaintResponse(formData: FormData) {
 			entityId: Number(complaintId),
 			details: `${session.user.name ?? "User"} responded to complaint #${complaintId}`,
 		});
-
-		// Revalidate the current page to show the new response immediately
-		// Adjust the path to match your complaint detail page route
 
 		return { success: true, message: "Response added successfully!" };
 	} catch (error) {
@@ -417,7 +412,7 @@ export async function updateEmployeeDetails(employeeId: number, fullName: string
 		}
 
 		// Update the employee
-		const updateData: any = {
+		const updateData: Prisma.UserUpdateInput = {
 			fullName: fullName.trim(),
 			username: username.trim(),
 		};
@@ -441,35 +436,6 @@ export async function updateEmployeeDetails(employeeId: number, fullName: string
 	} catch (error) {
 		console.error("Error updating employee details:", error);
 		return { success: false, message: "Failed to update employee details. Please try again." };
-	}
-}
-
-/** The logged-in employee's own stock. The parameter is ignored (kept for the existing caller). */
-export async function getEmployeeInventoryForComplaint(_employeeId?: number) {
-	const actor = await requireRole(["EMPLOYEE"]);
-	if (!actor) return [];
-	const employeeId = actor.id;
-	try {
-		const stock = await prismaClient.employeeInventory.findMany({
-			where: { employeeId, quantity: { gt: QTY_EPSILON } },
-			include: {
-				inventory: {
-					select: {
-						id: true,
-						itemName: true,
-						itemCode: true,
-						category: true,
-						...UNIT_SELECT,
-						imageUrl: true,
-					},
-				},
-			},
-			orderBy: { inventory: { itemName: "asc" } },
-		});
-		return stock.map((s) => ({ ...s, inventory: flattenUnit(s.inventory) }));
-	} catch (error) {
-		console.error("Error fetching employee inventory:", error);
-		return [];
 	}
 }
 

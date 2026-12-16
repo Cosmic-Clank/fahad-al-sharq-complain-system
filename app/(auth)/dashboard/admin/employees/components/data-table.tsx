@@ -1,4 +1,3 @@
-// components/CustomDataTable.tsx
 "use client";
 
 import { translateMessage } from "@/lib/messages-ar";
@@ -6,12 +5,12 @@ import { SortDescIcon } from "lucide-react";
 import DataTable from "react-data-table-component";
 import { DataTableRowNav } from "@/components/ui/link-row";
 import { useNavRouter } from "@/lib/use-nav-router";
-import React, { useState } from "react"; // Added useState
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Loading } from "@/components/ui/loading"; // Import the loading component
+import { Loading } from "@/components/ui/loading";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
-import { deleteEmployees } from "../actions"; // Import the delete action
+import { deleteEmployees } from "../actions";
 
 type RowData = {
 	id: string;

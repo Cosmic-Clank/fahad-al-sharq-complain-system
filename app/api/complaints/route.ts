@@ -1,9 +1,8 @@
-// /app/api/complaints/route.ts (or /pages/api/complaints.ts)
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import prismaClient from "@/lib/prisma"; // Your Prisma client singleton
-import path from "path"; // Import Node.js path module
-import { nanoid } from "nanoid"; // For unique file names
+import prismaClient from "@/lib/prisma";
+import path from "path";
+import { nanoid } from "nanoid";
 import supabaseAdminClient from "@/lib/supabaseAdmin";
 import { findActiveBuilding, loadBuildingIndex, complaintBuildingWhere } from "@/lib/building-link-server";
 import { EVIDENCE_MESSAGES, IMAGE_BUCKET, IMAGE_TYPES, isEvidenceRequired, MAX_IMAGE_BYTES, MAX_IMAGES, MIN_IMAGES, VIDEO_BUCKET, VIDEO_PATH_PATTERN } from "@/lib/complaint-evidence";

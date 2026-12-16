@@ -1,10 +1,9 @@
-// app/not-authorized/page.tsx (or components/NotAuthorized.tsx)
 "use client";
 
 import React from "react";
 import Link from "next/link";
-import { Lock } from "lucide-react"; // Using Lock icon
-import { Button } from "@/components/ui/button"; // Shadcn UI Button
+import { Lock } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 function NotAuthorized() {
 	return (

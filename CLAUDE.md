@@ -24,7 +24,7 @@ The repo is **public**: no credentials, customer data or staff names in docs.
 ## Stack
 - **Next.js 15** (App Router) with React 19
 - **NextAuth v5** (beta), credentials provider, JWT strategy
-- **Prisma 6** with `@prisma/extension-accelerate`. PostgreSQL (Supabase-hosted pooler)
+- **Prisma 6**, plain client (no Accelerate). PostgreSQL (Supabase-hosted pooler)
 - **Supabase**: file/image storage only (not auth)
 - **Tailwind CSS v4** + shadcn/ui (Radix UI)
 - **Zod** + **react-hook-form** for form validation
@@ -57,7 +57,7 @@ pnpm exec tsx scripts/backfill-building-links.ts  # Link old complaints/requests
 
 Required in `.env`:
 ```
-DATABASE_URL=                          # Prisma Accelerate connection URL
+DATABASE_URL=                          # Pooled Postgres URL (postgresql://, Supabase pooler)
 DIRECT_URL=                            # Direct (non-pooled) DB URL (for migrations)
 AUTH_SECRET=                           # NextAuth secret
 NEXT_PUBLIC_SUPABASE_URL=              # Supabase project URL
@@ -85,18 +85,17 @@ app/
         inventory/          # Items, restock (+costs), requests, transactions, usage report
         hr/                 # Attendance, alerts, leave, salary summary, technician report (+ hrReportActions PDFs)
         employees/[slug]/   # HR profile tabs: hr, documents, penalties, handovers, letters, activity…
-        components/         # Sidebar (= nav map), header, logout
       employee/             # EMPLOYEE role only (+ inventory, leave, passport)
         complaint/[slug]/   # View/respond to a complaint
         complete/
         incomplete/
         pending/
         reports/
-        components/
       inventory_manager/    # INVENTORY_MANAGER role only
       hr_manager/           # HR_MANAGER role only
-      components/           # Shared dashboard components + most server actions
-                            #   (complaints, inventory, reports; reportActions.ts is ~143 KB: grep, never read whole)
+      components/           # Shared dashboard components + most server actions (complaints, inventory, reports;
+                            #   reportActions.ts is ~65 KB: grep, never read whole; its letterhead PNG is lib/pdf-assets/)
+        shell/              # Every role's layout: RoleLayout + sidebar + header; role-nav.ts = each role's sidebar (the nav map)
   (landing)/page.tsx        # Public marketing home page
   complain/                 # Public complaint submission form
   private-complain/         # Private complaint submission form (isPrivate = true)
@@ -107,7 +106,7 @@ app/
   generated/prisma/         # Prisma client output (do not edit, gitignored)
 
 lib/
-  prisma.ts                 # Singleton Prisma client with Accelerate
+  prisma.ts                 # Singleton Prisma client
   supabaseAdmin.ts          # Supabase admin client (server-side only)
   authz.ts                  # getActor / requireRole / requireHrAccess for server actions
   page-guard.tsx            # withRole(roles, Page) for dashboard pages
@@ -149,8 +148,9 @@ components/ui/              # shadcn/ui components
   `requireRole([...])` / `requireHrAccess()` from `lib/authz.ts`, and take "who is acting" from it,
   never from a client-supplied id. `requireRole` reads the role from the database (cached per
   request), so a deleted or demoted user loses access at once even though the JWT lives 30 days
-- Layouts check the role, but layouts alone are bypassable; every dashboard page also exports
-  `withRole([...], Page)` from `lib/page-guard.tsx`
+- Layouts check the role (each role's `layout.tsx` is `<RoleLayout role=...>`, which compares the session's JWT role), but layouts
+  alone are bypassable; every dashboard page also exports `withRole([...], Page)` from `lib/page-guard.tsx`.
+  `session.user.role` / `.username` are typed (`types/next-auth.d.ts`): no `as any` casts
 - `NotAuthorized` component is returned (not redirect) when role check fails
 
 ## Gotchas
@@ -173,7 +173,7 @@ components/ui/              # shadcn/ui components
 - Allowances: never read `EmployeeProfile.allowances` alone as "the allowances"; it is only the older lump sum. Money on a payslip comes from `computePayslip`
   (`lib/hr-payroll.ts`) fed with `allowanceItems` from `getAllowanceItemsForMonth` / the summary builder, never from a hand-rolled sum
 - Leave-salary payments are **instalments** (`LeaveSalaryInstalment`): never read `LeaveSalaryPayment.paidAmount` / `paymentDate` as the truth (a cache kept equal to the instalments in the same transaction); use `getLeaveSalaryRows` / `summariseInstalments`. A form that edits a financial row must send the row's `updatedAt` and the action must compare it with the row it reads under the lock (never against a value it read itself)
-- Check-then-write that must not race (name uniqueness, overlapping months, caps on totals): one `$transaction` + `pg_advisory_xact_lock(hashtext('<topic>'), <id>)`; works through Accelerate
+- Check-then-write that must not race (name uniqueness, overlapping months, caps on totals): one `$transaction` + `pg_advisory_xact_lock(hashtext('<topic>'), <id>)`
 - Stock changes must be atomic: conditional `updateMany` / transactions, compare with `QTY_EPSILON`
 - ESLint errors are ignored during `next build`; fix them separately with `pnpm lint`
 - Parallel sessions share the one production DB: give temporary test data a name no other session uses (not just `ZZ-TEMP…`) and delete only rows you created by id, another session's cleanup by name pattern deleted a colleague's items once

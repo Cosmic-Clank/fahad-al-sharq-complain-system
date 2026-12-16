@@ -1,4 +1,3 @@
-// components/ComplaintCard.tsx
 "use client";
 
 import { translateMessage } from "@/lib/messages-ar";
@@ -9,6 +8,7 @@ import { Phone, FileText, Calendar, Image as ImageIcon, CornerDownRight, XCircle
 
 import ComplaintResponseForm from "./ComplaintResponseForm";
 import ComplaintInventoryForm from "./ComplaintInventoryForm";
+import type { EmployeeStockItem } from "@/lib/employee-stock-server";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { addEndWorkTime, addStartWorkTime, deleteComplaint, deleteComplaintResponse, editComplaintResponse } from "./actions";
@@ -18,12 +18,12 @@ import AssignmentForm from "./AssignmentForm";
 import ComplaintChargeCard, { type ComplaintCharge } from "./ComplaintChargeCard";
 import { generateComplaintPdfById } from "./reportActions";
 
-// NEW: shadcn dialog + inputs
+// shadcn dialog + inputs
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
-// NEW: Signature canvas
+// Signature canvas
 import SignatureCanvas from "react-signature-canvas";
 import { formatQty , type UnitRef } from "@/lib/inventory-units";
 
@@ -31,6 +31,8 @@ import { formatQty , type UnitRef } from "@/lib/inventory-units";
 interface ComplaintData {
 	currentUser: { fullName: string; role: string };
 	currentUserId?: number;
+	/** The technician viewing the page: their own stock (empty for other roles) */
+	myStock?: EmployeeStockItem[];
 	id: string;
 	isPrivate?: boolean;
 	assignedTo?: { fullName: string; role: string } | null;
@@ -84,13 +86,13 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 	const [isWorkTimesLoading, setIsWorkTimesLoading] = useState(false);
 	const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
-	// NEW: dialog state + signature refs
+	// dialog state + signature refs
 	const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
 	const workerSignaturePadRef = useRef<SignatureCanvas>(null);
 	const customerSignaturePadRef = useRef<SignatureCanvas>(null);
 	const [endError, setEndError] = useState<string | null>(null);
 
-	// NEW: edit response state
+	// edit response state
 	const [editingResponseId, setEditingResponseId] = useState<string | null>(null);
 	const [editingResponseText, setEditingResponseText] = useState<string>("");
 	const [isEditingLoading, setIsEditingLoading] = useState(false);
@@ -114,7 +116,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 
 	const displayDescription = complaint.description.length > maxDescriptionLength && !showFullDescription ? `${complaint.description.substring(0, maxDescriptionLength)}...` : complaint.description;
 
-	// NEW: confirm handler with signature capture
+	// confirm handler with signature capture
 	const handleConfirmEndWork = async () => {
 		setEndError(null);
 
@@ -529,6 +531,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 						<ComplaintInventoryForm
 							complaintId={complaint.id}
 							employeeId={complaint.currentUserId}
+							stock={complaint.myStock ?? []}
 						/>
 					)}
 				</div>

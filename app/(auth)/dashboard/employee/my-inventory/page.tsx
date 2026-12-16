@@ -12,7 +12,7 @@ import { getMyReturnableStock } from "../../components/inventory-return-actions"
 
 async function page() {
 	const session = await auth();
-	const employeeId = Number((session?.user as any)?.id);
+	const employeeId = Number(session?.user?.id);
 
 	if (!employeeId) {
 		return <div>Error: Could not get user information</div>;

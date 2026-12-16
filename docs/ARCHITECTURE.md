@@ -17,9 +17,12 @@ inventory, and HR runs attendance/payroll paperwork. Live at `fahadalsharq.com`.
 | `INVENTORY_MANAGER` | `/dashboard/inventory_manager` | Items, restock (+costs), transactions, usage report, approve requests |
 | `HR_MANAGER` | `/dashboard/hr_manager` | HR only: employee profiles (read-only list), attendance, alerts, salary summary, leave, technician report |
 
-`/dashboard` redirects by role. Each role has its own `layout.tsx` (sidebar +
-header) and `components/app-sidebar.tsx` (the nav map; the quickest way to see a
-role's features). HR_MANAGER pages re-use the admin HR pages through
+`/dashboard` (and `/login` when already signed in) redirects by role (`lib/role-home.ts`). Every role's `layout.tsx` is one line,
+`<RoleLayout role=...>` (`dashboard/components/shell/`): the role check, sidebar, top bar (title, notification bell, initials
+avatar, name) and logout are shared. What differs per role lives in `shell/role-nav.ts` (`ROLE_SHELLS`): the top-bar title,
+sidebar width and the sidebar groups and items (the nav map; the quickest way to see a role's features). A menu item with
+`badge: "lowStock" | "returns"` gets a `SidebarCountBadge`; the sidebar only queries the counts when one of its items has a badge.
+`session.user.role` / `.username` are typed in `types/next-auth.d.ts`. HR_MANAGER pages re-use the admin HR pages through
 `ProfileShell` / `AlertsView` / `SalarySummaryView` with a role-aware base path.
 
 **Guards (three layers, all required):** role layout → `withRole([...], Page)` on
@@ -72,8 +75,8 @@ to customer" (`ComplaintChargeCard` / `complaint-charge-actions.ts`) feeding the
 completed, else filed). See "Private-job charges (labour + VAT)" below.
 
 **Reports:** `dashboard/components/reportActions.ts` builds complaint PDFs
-(by filter / id / date range). It is ~143 KB with embedded base64 assets,
-**never read it whole**; grep for the function and read line ranges.
+(by filter / id / date range). It is ~65 KB, **never read it whole**; grep for the function and read line ranges.
+The letterhead drawn on every page is a PNG data URL in `lib/pdf-assets/report-header.ts` (`REPORT_HEADER_PNG_DATA_URL`).
 Only `generateComplaintPdfById` (one complaint, 2 pages) can contain a private complaint; the filter/date-range PDFs exclude
 private ones (`buildWhere`). That action is also open to technicians, so it adds the "Amount charged to customer" panel (top of
 page 2) only when the caller is an ADMIN, from a separate query, and only for a private complaint that has an amount.
@@ -169,7 +172,7 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
   under its own text. (Production had 0 such requests on 2026-12-08, so this is a guard for rows that may appear from old data, not something visible today.)
 - **Building names are not unique in the DB** (one existing pair shares a name, so a unique index on `lower(btrim(name))` cannot be added); `createBuilding` /
   `renameBuilding` run the name check + write in one transaction under `pg_advisory_xact_lock(hashtext('building-name'), 0)`, so simultaneous requests queue up.
-  `createBuilding` writes a `BUILDING_CREATE` activity entry. `getEmirates` / `getBuildingsByEmirate` (`dashboard/components/buildingActions.ts`) return only ACTIVE
+  `createBuilding` writes a `BUILDING_CREATE` activity entry. `listEmirates` (`lib/buildings-server.ts`, rendered by `ComplaintsTable`) / `getBuildingsByEmirate` (`dashboard/components/buildingActions.ts`) return only ACTIVE
   buildings to anyone not signed in to the dashboard; a signed-in dashboard role also gets inactive ones (the complaint tables' emirate filter must still reach
   complaints filed for a deactivated building).
 - **Plan mode (`--plan <file>`)** handles what the automatic matching leaves alone (buildings dropped from the list long ago, spelling
@@ -564,7 +567,7 @@ create/delete/credential edits stay admin-only.
 ## Notifications
 
 In-app only (there is no email/SMS sending). Bell in every role's header
-(`NotificationBell`, in each `components/app-header.tsx`) with the unread count and
+(`NotificationBell`, in the shared `dashboard/components/shell/AppHeader.tsx`) with the unread count and
 the latest 8; full list at `/dashboard/<role>/notifications` (`NotificationsPage`).
 - **Sending:** `notify()` in `lib/notifications.ts` (server-only, never throws; call
   after the write it describes, like `logActivity`). Pass `roles` and/or `userIds`;
@@ -606,6 +609,9 @@ sidebars were plain `<a href>` links, so every click reloaded the whole app with
   makes Next render the new page a second time. The bell and the warehouse sidebar badges share `GET /api/dashboard/status` through
   `lib/dashboard-status-client.ts` (driven by `NotificationBell`: on load, after each page change, every 60 s while visible, on focus).
   `SidebarCountBadge` shows the server-rendered count first, then the live one (the sidebar no longer re-renders on each page).
+  Data a page needs from the start comes with the server render instead of an action called on mount: the complaints table's emirate
+  list (`listEmirates`) and the technician's own stock on the complaint page (`getEmployeeStock`, `lib/employee-stock-server.ts`,
+  refreshed by `router.refresh()` after logging materials).
 - **Notifications** open their link first and save "read" in the background; the store shows it read until a request started after the save returns.
 
 ## Cross-cutting conventions

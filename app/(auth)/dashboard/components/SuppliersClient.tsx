@@ -8,6 +8,8 @@ import { toast } from "@/lib/notify";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import EmptyState from "@/components/EmptyState";
+import PageHeader from "@/components/PageHeader";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,42 +29,36 @@ export default function SuppliersClient({ suppliers, role }: { suppliers: Suppli
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary flex flex-wrap items-center justify-between gap-3'>
-				<div>
-					<div className='flex items-center gap-2'>
-						<Truck className='h-6 w-6 text-primary' />
-						<h1 className='text-3xl font-bold'>Suppliers</h1>
-					</div>
-					<p className='text-gray-600 mt-1'>The companies you buy stock from. Purchase orders are sent to these suppliers.</p>
-				</div>
-				<Button className='gap-2' onClick={() => setEditing("new")}>
-					<Plus className='h-4 w-4' />
-					Add Supplier
-				</Button>
-			</div>
+			<PageHeader
+				icon={Truck}
+				title='Suppliers'
+				description='The companies you buy stock from. Purchase orders are sent to these suppliers.'
+				action={
+					<Button className='gap-2' onClick={() => setEditing("new")}>
+						<Plus className='h-4 w-4' />
+						Add Supplier
+					</Button>
+				}
+			/>
 
-			<Card className='p-0 overflow-hidden'>
-				<div className='overflow-x-auto'>
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Supplier</TableHead>
-								<TableHead>Contact</TableHead>
-								<TableHead>TRN</TableHead>
-								<TableHead className='text-right'>Orders</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead className='text-right'>Actions</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{suppliers.length === 0 ? (
+			{suppliers.length === 0 ? (
+				<EmptyState>No suppliers yet. Click &ldquo;Add Supplier&rdquo;.</EmptyState>
+			) : (
+				<Card className='p-0 overflow-hidden'>
+					<div className='overflow-x-auto'>
+						<Table>
+							<TableHeader>
 								<TableRow>
-									<TableCell colSpan={6} className='text-center text-muted-foreground py-8'>
-										No suppliers yet. Click &ldquo;Add Supplier&rdquo;.
-									</TableCell>
+									<TableHead>Supplier</TableHead>
+									<TableHead>Contact</TableHead>
+									<TableHead>TRN</TableHead>
+									<TableHead className='text-right'>Orders</TableHead>
+									<TableHead>Status</TableHead>
+									<TableHead className='text-right'>Actions</TableHead>
 								</TableRow>
-							) : (
-								suppliers.map((s) => (
+							</TableHeader>
+							<TableBody>
+								{suppliers.map((s) => (
 									<LinkRow href={s.totalOrders > 0 ? `${base}/purchase-orders?supplier=${s.id}` : null} key={s.id} className={s.isActive ? undefined : "text-muted-foreground"}>
 										<TableCell>
 											<span className='font-medium'>{s.name}</span>
@@ -98,12 +94,12 @@ export default function SuppliersClient({ suppliers, role }: { suppliers: Suppli
 											</div>
 										</TableCell>
 									</LinkRow>
-								))
-							)}
-						</TableBody>
-					</Table>
-				</div>
-			</Card>
+								))}
+							</TableBody>
+						</Table>
+					</div>
+				</Card>
+			)}
 
 			<SupplierDialog supplier={editing} onClose={() => setEditing(null)} />
 		</div>

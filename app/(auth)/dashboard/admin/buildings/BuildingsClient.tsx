@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import EmptyState from "@/components/EmptyState";
+import PageHeader from "@/components/PageHeader";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,122 +34,115 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary flex flex-wrap items-center justify-between gap-3'>
-				<div>
-					<div className='flex items-center gap-2'>
-						<Building2 className='h-6 w-6 text-primary' />
-						<h1 className='text-3xl font-bold'>Buildings</h1>
-					</div>
-					<p className='text-gray-600 mt-1'>The buildings on the complaint forms and the inventory request form. Deactivate a building to hide it from new forms; its history is kept.</p>
-				</div>
+			<PageHeader
+				icon={Building2}
+				title='Buildings'
+				description='The buildings on the complaint forms and the inventory request form. Deactivate a building to hide it from new forms; its history is kept.'
+				action={
+					/* Add building */
+					<Dialog open={openAdd} onOpenChange={setOpenAdd}>
+						<DialogTrigger asChild>
+							<Button className='gap-2'>
+								<Plus className='h-4 w-4' />
+								Add Building
+							</Button>
+						</DialogTrigger>
+						<DialogContent className='sm:max-w-md'>
+							<DialogHeader>
+								<DialogTitle>Add a new building</DialogTitle>
+								<DialogDescription>Both fields are required.</DialogDescription>
+							</DialogHeader>
 
-				{/* Add building */}
-				<Dialog open={openAdd} onOpenChange={setOpenAdd}>
-					<DialogTrigger asChild>
-						<Button className='gap-2'>
-							<Plus className='h-4 w-4' />
-							Add Building
-						</Button>
-					</DialogTrigger>
-					<DialogContent className='sm:max-w-md'>
-						<DialogHeader>
-							<DialogTitle>Add a new building</DialogTitle>
-							<DialogDescription>Both fields are required.</DialogDescription>
-						</DialogHeader>
+							<div className='grid gap-4'>
+								{/* Building name */}
+								<div className='grid gap-2'>
+									<Label htmlFor='buildingName'>Building Name</Label>
+									<Input id='buildingName' placeholder='e.g., Al Barsha 1' value={name} onChange={(e) => setName(e.target.value)} />
+								</div>
 
-						<div className='grid gap-4'>
-							{/* Building name */}
-							<div className='grid gap-2'>
-								<Label htmlFor='buildingName'>Building Name</Label>
-								<Input id='buildingName' placeholder='e.g., Al Barsha 1' value={name} onChange={(e) => setName(e.target.value)} />
+								{/* Emirate selection */}
+								<div className='grid gap-2'>
+									<Label>Emirate</Label>
+									<Select value={emirate} onValueChange={setEmirate}>
+										<SelectTrigger>
+											<SelectValue placeholder='Select an emirate' />
+										</SelectTrigger>
+										<SelectContent className='max-h-80'>
+											{EMIRATE_OPTIONS.map((opt) => (
+												<SelectItem key={opt} value={opt}>
+													{opt}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
+
+								<div className='flex justify-end'>
+									<AlertDialog>
+										<AlertDialogTrigger asChild>
+											<Button type='button' disabled={!canSave}>
+												Save
+											</Button>
+										</AlertDialogTrigger>
+										<AlertDialogContent>
+											<AlertDialogHeader>
+												<AlertDialogTitle>Confirm addition</AlertDialogTitle>
+												<AlertDialogDescription>
+													Add <span className='font-semibold'>{name || "this building"}</span> in <span className='font-semibold'>{emirate || "selected emirate"}</span>?
+												</AlertDialogDescription>
+											</AlertDialogHeader>
+											<AlertDialogFooter>
+												<AlertDialogCancel>Cancel</AlertDialogCancel>
+
+												{/* Actual submit */}
+												<form
+													action={async (formData: FormData) => {
+														formData.set("buildingName", name);
+														formData.set("emirate", emirate);
+														const result = await createBuilding(formData);
+														if (!result.success) {
+															toast.error(result.message);
+															return;
+														}
+														toast.success(result.message);
+														setName("");
+														setEmirate("");
+														setOpenAdd(false);
+														router.refresh();
+													}}>
+													<AlertDialogAction asChild>
+														<Button type='submit'>Confirm</Button>
+													</AlertDialogAction>
+												</form>
+											</AlertDialogFooter>
+										</AlertDialogContent>
+									</AlertDialog>
+								</div>
 							</div>
 
-							{/* Emirate selection */}
-							<div className='grid gap-2'>
-								<Label>Emirate</Label>
-								<Select value={emirate} onValueChange={setEmirate}>
-									<SelectTrigger>
-										<SelectValue placeholder='Select an emirate' />
-									</SelectTrigger>
-									<SelectContent className='max-h-80'>
-										{EMIRATE_OPTIONS.map((opt) => (
-											<SelectItem key={opt} value={opt}>
-												{opt}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</div>
+							<DialogFooter />
+						</DialogContent>
+					</Dialog>
+				}
+			/>
 
-							<div className='flex justify-end'>
-								<AlertDialog>
-									<AlertDialogTrigger asChild>
-										<Button type='button' disabled={!canSave}>
-											Save
-										</Button>
-									</AlertDialogTrigger>
-									<AlertDialogContent>
-										<AlertDialogHeader>
-											<AlertDialogTitle>Confirm addition</AlertDialogTitle>
-											<AlertDialogDescription>
-												Add <span className='font-semibold'>{name || "this building"}</span> in <span className='font-semibold'>{emirate || "selected emirate"}</span>?
-											</AlertDialogDescription>
-										</AlertDialogHeader>
-										<AlertDialogFooter>
-											<AlertDialogCancel>Cancel</AlertDialogCancel>
-
-											{/* Actual submit */}
-											<form
-												action={async (formData: FormData) => {
-													formData.set("buildingName", name);
-													formData.set("emirate", emirate);
-													const result = await createBuilding(formData);
-													if (!result.success) {
-														toast.error(result.message);
-														return;
-													}
-													toast.success(result.message);
-													setName("");
-													setEmirate("");
-													setOpenAdd(false);
-													router.refresh();
-												}}>
-												<AlertDialogAction asChild>
-													<Button type='submit'>Confirm</Button>
-												</AlertDialogAction>
-											</form>
-										</AlertDialogFooter>
-									</AlertDialogContent>
-								</AlertDialog>
-							</div>
-						</div>
-
-						<DialogFooter />
-					</DialogContent>
-				</Dialog>
-			</div>
-
-			<Card className='p-0 overflow-hidden'>
-				<div className='overflow-x-auto'>
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead className='w-12 text-center'>#</TableHead>
-								<TableHead>Building Name</TableHead>
-								<TableHead>Emirate</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead className='w-px text-right'>Actions</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{buildings.length === 0 ? (
+			{buildings.length === 0 ? (
+				<EmptyState>No buildings yet. Click &ldquo;Add Building&rdquo;.</EmptyState>
+			) : (
+				<Card className='p-0 overflow-hidden'>
+					<div className='overflow-x-auto'>
+						<Table>
+							<TableHeader>
 								<TableRow>
-									<TableCell colSpan={5} className='text-center text-muted-foreground py-8'>
-										No buildings yet. Click “Add Building”.
-									</TableCell>
+									<TableHead className='w-12 text-center'>#</TableHead>
+									<TableHead>Building Name</TableHead>
+									<TableHead>Emirate</TableHead>
+									<TableHead>Status</TableHead>
+									<TableHead className='w-px text-right'>Actions</TableHead>
 								</TableRow>
-							) : (
-								buildings.map((b, idx) => (
+							</TableHeader>
+							<TableBody>
+								{buildings.map((b, idx) => (
 									<TableRow key={b.id} className={b.isActive ? undefined : "text-muted-foreground"}>
 										<TableCell className='text-center align-middle'>{idx + 1}</TableCell>
 										<TableCell className='font-medium whitespace-normal break-words'>{b.buildingName}</TableCell>
@@ -166,12 +161,12 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 											</div>
 										</TableCell>
 									</TableRow>
-								))
-							)}
-						</TableBody>
-					</Table>
-				</div>
-			</Card>
+								))}
+							</TableBody>
+						</Table>
+					</div>
+				</Card>
+			)}
 		</div>
 	);
 }

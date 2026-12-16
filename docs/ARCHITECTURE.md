@@ -674,6 +674,22 @@ codebase really splits in two; they are not settled until the client/owner picks
   `text-2xl font-bold` is for big numbers in stat cards only.
 - A page must not render anything above the strip (alerts, banners go below it).
 
+- **Shared parts (Batch 0, built):** use these instead of copying the markup.
+  - `components/PageHeader.tsx`: `<PageHeader icon={Truck} title='Suppliers' description='...' action={<Button className='gap-2'>...</Button>} />`.
+    Props: `icon` (lucide component), `title` (the `h1`), optional `description`, `action` (the ONE primary action, wraps under the
+    text on a phone), `meta` (badges or a back link under the description, for detail pages), `className`. Server or client
+    component, no width of its own. **Form pages use the same component**: render it first inside the narrow form container
+    (`max-w-2xl mx-auto`), so the title is the `h1 text-3xl` strip, not the old `h2 text-2xl`.
+  - `components/EmptyState.tsx`: default export `EmptyState` = empty form (1), a standalone card that replaces the table card when
+    there is no data at all: `{rows.length === 0 ? <EmptyState icon={Truck} action={<Button/>}>No suppliers yet. Click &ldquo;Add Supplier&rdquo;.</EmptyState> : <Card className='p-0 overflow-hidden'>...</Card>}`
+    (`icon` and `action` optional). Named export `EmptyRow` = form (2), the one-row version for "filters match nothing":
+    `<EmptyRow colSpan={5}>No items match your filters.</EmptyRow>` inside `TableBody`, so header and filters stay visible.
+  - `app/(auth)/dashboard/error.tsx`: the dashboard error boundary (message + "Try again" calling `reset()`, Arabic through
+    `translateMessage`). Nothing to import; a page that throws now shows it inside the role layout. Add a nearer `error.tsx` only if a
+    section needs its own wording.
+  - Loading: every `loading.tsx` is `return <PageLoading />` (no hand-written spinner copies).
+  Reference ports: Suppliers (`components/SuppliersClient.tsx`) and Buildings (`admin/buildings/BuildingsClient.tsx`).
+
 ### Cards, stat tiles and sections
 
 - **Table card:** `<Card className='p-0 overflow-hidden'>` directly around the table (shadcn `Table` already scrolls

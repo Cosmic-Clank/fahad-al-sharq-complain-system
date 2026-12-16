@@ -13,6 +13,8 @@ const MESSAGES_AR: Record<string, string> = {
 	// ── Generic ──
 	"Something went wrong. Please try again.": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
 	"Something went wrong": "حدث خطأ ما",
+	"This page could not be loaded. Try again, and if it keeps failing, contact the administrator.": "تعذر تحميل هذه الصفحة. حاول مرة أخرى، وإذا استمر الفشل فتواصل مع المسؤول.",
+	"Try again": "حاول مرة أخرى",
 	"An unexpected error occurred. Please try again.": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.",
 	"An unknown error occurred.": "حدث خطأ غير معروف.",
 	"Server error": "خطأ في الخادم",

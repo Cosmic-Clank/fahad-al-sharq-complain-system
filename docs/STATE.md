@@ -15,7 +15,7 @@ _Last updated: 2026-12-17_
   choice); feature sessions work on their own `claude/*` branches cut from `master` and are merged back into it.
   Older feature branches (`feature/hr-system`, `feature/hr-manager-and-reports`,
   `feature/oct-19-arabic-evidence-leave`) are merged and kept only for history.
-- **Live:** everything below is deployed once the push of 2026-12-09 (speed work + whole-row links) has built on Vercel.
+- **Live:** everything below is deployed once the push of 2026-12-17 (legacy cleanup, the whole UI sweep and the follow-ups) has built on Vercel.
 - **Hosting:** Vercel Hobby; server functions in `bom1` (Mumbai, `vercel.json`), next to the Supabase database (`ap-south-1`). Before 2026-12-09 they ran in `iad1` (Washington) and every query took about 1 s.
 - **Database:** production only, migrations applied up to
   `20261216130000_index_complaint_children` (indexes on `complaintId` of WorkTimes, ComplaintResponse,
@@ -27,24 +27,25 @@ _Last updated: 2026-12-17_
 
 ## Recently shipped (newest first)
 
-- 2026-12-17: **Private Complaints pages are private by default**, on branch `claude/eloquent-lehmann-65a52c`, not merged. The `*IsPrivate`
-  lists (admin + technician) open with Type = Private when the URL has no `type`; "All" is the explicit `type=all` there, so All and
-  Public stick across refresh, back and paging. Normal complaints pages unchanged.
-- 2026-12-17: **Compact status chips + wrapping table headers**, on branch `claude/competent-wilbur-5cc5d7`, not merged. The complaints
-  lists' status summary is one row of colour-coded chips again (green, yellow, red, grey; same counts) instead of four big tiles;
-  `TableHead` no longer forces one line, so two-word headers wrap and columns shrink to their data (every table and `DataGrid`).
-- 2026-12-17: **UI sweep, wave 2 (Batches 1 to 6) + four fixes**, merged into master, not live yet. Every dashboard page is on the
-  UI standard (`PageHeader` strip, `p-4 space-y-4`, table cards, `EmptyState`, full width except forms): complaint lists (stat
-  tiles, filters card; full-word column headers) + complaint detail header (Batch 1), inventory lists and reports (2), inventory
+- 2026-12-17: **Private Complaints pages are private by default**. The `*IsPrivate` lists (admin + technician) open with
+  Type = Private when the URL has no `type`; "All" is the explicit `type=all` there, so All and Public stick across refresh,
+  back and paging. Normal complaints pages unchanged.
+- 2026-12-17: **Compact status chips + wrapping table headers**. The complaints lists' status summary is one row of
+  colour-coded chips again (green, yellow, red, grey; same counts) instead of four big tiles; `TableHead` no longer forces one
+  line, so two-word headers wrap and columns shrink to their data (every table and `DataGrid`).
+- 2026-12-17: **Items list: confirm before a bulk "Move selected"** ("select all" picks every item, and a move has no undo).
+- 2026-12-17: **UI sweep, wave 2 (Batches 1 to 6) + four fixes**. Every dashboard page is on the
+  UI standard (`PageHeader` strip, `p-4 space-y-4`, table cards, `EmptyState`, full width except forms): complaint lists (status
+  summary, filters card; full-word column headers) + complaint detail header (Batch 1), inventory lists and reports (2), inventory
   forms, item detail, requests and dialog widths (3), HR pages, employees list and create form (4), employee profile shell and
   tabs (5), technician pages, notifications, Buildings, Private Earnings (6). No behaviour change, except the items list gained a
   "New Item" link in its strip. Fixes: Restock Costs failed on the dev server with "syntax error at or near $1" (raw query
   fragments; see ARCHITECTURE), complaint list sort trims leading spaces, one `h1` per page (layout header title is a `<p>`),
   the Public / Private badge shows once on complaint detail. Each batch checked as admin in the browser (desktop + 375 px);
   see "Known issues" for what was not.
-- 2026-12-16: **UI sweep, Batch 0 (shared parts)**, merged into master, not live yet: new `PageHeader`, `EmptyState` / `EmptyRow` and a dashboard `error.tsx` (message + "Try again", Arabic), three hand-written `loading.tsx` copies replaced by `PageLoading`; Suppliers and Buildings ported as the reference (their "no data" state is now the standalone card instead of a table row). Usage is in ARCHITECTURE, "UI standard". `app/(auth)/login/loading.tsx` still has its own spinner on purpose (not a dashboard page).
-- 2026-12-16: **Batch T: shared list grid + complaints paged on the server**, merged into master, not live yet: `DataGrid` (`components/ui/data-grid.tsx`, shadcn `Table` + TanStack Table) replaces react-data-table-component on complaints, employees, customers and items (click-to-sort, rows per page, selection, page / size / sort in the URL, whole-row links); the dependency, `styled-components` and `DataTableRowNav` are gone. The 16 complaint lists now filter, count, sort and page in Postgres (`lib/complaints-list-server.ts`; same rows, order and counts as before on 444 compared cases) and gained a search box and a Public / Private filter; emirate / building / dates live in the URL too. Complaints page: about 148 KB of HTML in a production build instead of carrying 2.8 MB of row data. Checked as a temporary technician, HR manager and inventory manager (see the commit).
-- 2026-12-16: **Legacy cleanup (no behaviour change)**, merged into master, not live yet: one shared dashboard shell (`dashboard/components/shell/`: `RoleLayout`, sidebar, header, logout; per-role menus in `role-nav.ts`) replaces four copies; header avatar shows initials instead of a remote stock image; typed session (`types/next-auth.d.ts`), 0 lint errors; letterhead PNG moved out of `reportActions.ts` (PDFs identical); emirates list and a technician's stock come with the server render instead of on-mount server actions; unused `@prisma/adapter-neon`, `@auth/prisma-adapter`, `@prisma/extension-accelerate` removed; template comments deleted; README rewritten. Checked in the browser as admin and as a temporary technician (all sidebar pages, bell, emirate filter, role guards).
+- 2026-12-16: **UI sweep, Batch 0 (shared parts)**: new `PageHeader`, `EmptyState` / `EmptyRow` and a dashboard `error.tsx` (message + "Try again", Arabic), three hand-written `loading.tsx` copies replaced by `PageLoading`; Suppliers and Buildings ported as the reference (their "no data" state is now the standalone card instead of a table row). Usage is in ARCHITECTURE, "UI standard". `app/(auth)/login/loading.tsx` still has its own spinner on purpose (not a dashboard page).
+- 2026-12-16: **Batch T: shared list grid + complaints paged on the server**: `DataGrid` (`components/ui/data-grid.tsx`, shadcn `Table` + TanStack Table) replaces react-data-table-component on complaints, employees, customers and items (click-to-sort, rows per page, selection, page / size / sort in the URL, whole-row links); the dependency, `styled-components` and `DataTableRowNav` are gone. The 16 complaint lists now filter, count, sort and page in Postgres (`lib/complaints-list-server.ts`; same rows, order and counts as before on 444 compared cases) and gained a search box and a Public / Private filter; emirate / building / dates live in the URL too. Complaints page: about 148 KB of HTML in a production build instead of carrying 2.8 MB of row data. Checked as a temporary technician, HR manager and inventory manager (see the commit).
+- 2026-12-16: **Legacy cleanup (no behaviour change)**: one shared dashboard shell (`dashboard/components/shell/`: `RoleLayout`, sidebar, header, logout; per-role menus in `role-nav.ts`) replaces four copies; header avatar shows initials instead of a remote stock image; typed session (`types/next-auth.d.ts`), 0 lint errors; letterhead PNG moved out of `reportActions.ts` (PDFs identical); emirates list and a technician's stock come with the server render instead of on-mount server actions; unused `@prisma/adapter-neon`, `@auth/prisma-adapter`, `@prisma/extension-accelerate` removed; template comments deleted; README rewritten. Checked in the browser as admin and as a temporary technician (all sidebar pages, bell, emirate filter, role guards).
 - 2026-12-10: **Pictures fixed**: every `next/image` picture was broken because Vercel's Hobby image-optimization allowance ran out (402 `OPTIMIZED_IMAGE_REQUEST_PAYMENT_REQUIRED`); `images.unoptimized` in `next.config.ts` now serves them straight from Supabase / `public/` (full-size files, no resizing).
 - 2026-12-09: **Speed: server in Mumbai + instant click feedback**: functions moved to `bom1` next to the database; sidebars use `<Link>` (no more full page reloads), a top progress bar and dimmed row on every click, 22 more `loading.tsx` screens, notifications open at once (read saved in the background), bell + sidebar badges share `GET /api/dashboard/status`, complaint-page saves refresh in place. See ARCHITECTURE, "Navigation and loading". Not yet measured on Vercel itself.
 - 2026-12-09: **Whole-row links in tables + no em/en dashes**: a row that leads somewhere opens on a click anywhere in it (Ctrl/Cmd/middle click = new tab; buttons, checkboxes and links inside the row still work on their own), via `LinkRow` / `DataTableRowNav` in `components/ui/link-row.tsx`. All em and en dashes were removed from UI text, PDFs, Excel, docs and comments (empty values show "-"); old stored notes keep their dash and are still parsed.
@@ -74,12 +75,12 @@ _Last updated: 2026-12-17_
 
 ## Known issues / tech debt
 
-- UI sweep, verification pass on merged master (2026-12-17): every sidebar page of all four roles, complaint detail, item and PO
-  detail, PO new/edit, create employee and all 13 profile tabs return without error and with one `h1`; other roles are refused
-  admin URLs; technician, HR manager and inventory manager pages fit 375 px; customer-name sort and the single badge checked; no
-  server errors. Not checked: the Arabic toggle (Google Translate does not run in the browser pane), the employees "Delete Selected"
-  dialog after the batch (auto mode blocks opening it; Batch 4 opened and cancelled it). The items list's bulk "Move selected"
-  now asks to confirm first (a move can't be undone: the items' old groups aren't kept).
+- UI sweep, verification pass on merged master (2026-12-17, local dev server): every sidebar page of all four roles, complaint
+  detail, item and PO detail, PO new/edit, create employee and all 13 profile tabs return without error and with one `h1`; other
+  roles are refused admin URLs; technician, HR manager and inventory manager pages fit 375 px; no server errors. Not checked: the
+  Arabic toggle (Google Translate does not run in the browser pane), the employees "Delete Selected" dialog after the merge (auto
+  mode blocks opening it; Batch 4 opened and cancelled it), and the chips / wrapping headers / private-default follow-ups only by
+  their own sessions (not in that pass).
 - 28 old complaints (13 test or unidentifiable names) stay unlinked to a building and show their own text. Buildings re-created from old names are inactive with the canonical name chosen in the plan (styles are inconsistent, e.g. "HAFEET TOWER 6" vs "HAFEET TOWER -7"): rename them on the Buildings page if wanted, linked records follow.
 - One duplicate-name pair of buildings exists (one inactive); `createBuilding` can no longer add another. There is no unique index (the pair would block it); name checks run under an advisory lock instead, so a direct database write could still duplicate.
 - The Prisma client no longer uses the Accelerate extension (it did nothing with a `postgresql://` URL). If Vercel's `DATABASE_URL` were ever a `prisma://` Accelerate URL, restore `withAccelerate()` in `lib/prisma.ts`.
@@ -105,7 +106,9 @@ _Last updated: 2026-12-17_
 
 ## Next up
 
-- Push `master` (deploys the legacy cleanup + the whole UI sweep) once the verification pass is done and the owner says so.
+- Check the live site after the 2026-12-17 deploy by hand: the Arabic toggle on the new pages, and (still from 2026-12-09)
+  speed in `bom1`, notification clicks, complaint-page saves and the non-admin roles.
+- Playwright smoke tests (idea in `TODO.md`).
 - Building-link phase 3: stop reading the text `buildingName` column (kept as a snapshot, never dropped) once the 28 leftover rows are dealt with or accepted. Re-run the plain backfill dry run first: rows filed by old code meanwhile have only the text.
 - Decide whether leave requests and request approved/rejected should also notify (new inventory requests and returns already do).
 - Technician report ideas not built (not asked): a report for non-technician staff, a manual daily note, a combined all-technicians table.

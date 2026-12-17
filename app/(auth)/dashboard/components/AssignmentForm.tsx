@@ -2,8 +2,10 @@
 import React from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { assignComplaintToUser, fetchUsers } from "./actions";
-import { Button } from "@/components/ui/button";
-import { Loading } from "@/components/ui/loading";
+import { PendingButton } from "@/components/ui/pending-button";
+import { usePendingAction } from "@/lib/use-pending-action";
+import { toast } from "@/lib/notify";
+import { useNavRouter } from "@/lib/use-nav-router";
 type User = {
 	id: number;
 	username: string;
@@ -11,7 +13,8 @@ type User = {
 };
 
 function AssignmentForm({ complaintId }: { complaintId: number }) {
-	const [isLoading, setIsLoading] = React.useState(false);
+	const assign = usePendingAction();
+	const router = useNavRouter();
 	const [assignedTo, setAssignedTo] = React.useState<number>();
 	const [users, setUsers] = React.useState<User[]>([]);
 	React.useEffect(() => {
@@ -35,20 +38,24 @@ function AssignmentForm({ complaintId }: { complaintId: number }) {
 					))}
 				</SelectContent>
 			</Select>
-			<Button
-				disabled={!assignedTo || isLoading}
+			<PendingButton
+				disabled={!assignedTo}
+				pending={assign.pending}
 				className='ml-2'
-				onClick={async () => {
-					setIsLoading(true);
-					try {
-						if (assignedTo) await assignComplaintToUser(complaintId, assignedTo);
-					} finally {
-						setIsLoading(false);
-					}
-				}}>
+				onClick={() =>
+					assign.run(async () => {
+						if (!assignedTo) return;
+						const result = await assignComplaintToUser(complaintId, assignedTo);
+						if (result.success) {
+							toast.success(result.message);
+							router.refresh();
+						} else {
+							toast.error(result.message);
+						}
+					})
+				}>
 				Assign
-				{isLoading && <Loading className='ml-2' />}
-			</Button>
+			</PendingButton>
 		</div>
 	);
 }

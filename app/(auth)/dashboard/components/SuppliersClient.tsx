@@ -17,7 +17,8 @@ import { Loading } from "@/components/ui/loading";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LinkRow } from "@/components/ui/link-row";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AsyncAlertDialog, AsyncAlertDialogAction } from "@/components/ui/async-alert-dialog";
 import { inventoryBasePath } from "@/lib/inventory-paths";
 import { createSupplier, setSupplierActive, updateSupplier, type SupplierInput, type SupplierRow } from "./supplier-actions";
 
@@ -145,6 +146,9 @@ export function SupplierDialog({ supplier, onClose, onCreated }: { supplier: Sup
 			if (isNew && result.id && onCreated) onCreated(result.id, values.name.trim());
 			onClose();
 			router.refresh();
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setSaving(false);
 		}
@@ -219,13 +223,16 @@ function ActiveToggleButton({ supplier }: { supplier: SupplierRow }) {
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setBusy(false);
 		}
 	};
 
 	return (
-		<AlertDialog>
+		<AsyncAlertDialog>
 			<AlertDialogTrigger asChild>
 				<Button variant={deactivating ? "outline" : "default"} size='sm' className='gap-1' disabled={busy}>
 					{deactivating ? <PowerOff className='h-3.5 w-3.5' /> : <Power className='h-3.5 w-3.5' />}
@@ -249,9 +256,9 @@ function ActiveToggleButton({ supplier }: { supplier: SupplierRow }) {
 				</AlertDialogHeader>
 				<AlertDialogFooter className='gap-2'>
 					<AlertDialogCancel>Cancel</AlertDialogCancel>
-					<AlertDialogAction onClick={confirm}>{deactivating ? "Deactivate" : "Reactivate"}</AlertDialogAction>
+					<AsyncAlertDialogAction onClick={confirm}>{deactivating ? "Deactivate" : "Reactivate"}</AsyncAlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>
-		</AlertDialog>
+		</AsyncAlertDialog>
 	);
 }

@@ -8,6 +8,9 @@ import { toast } from "@/lib/notify";
 import { Badge } from "@/components/ui/badge";
 
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
+import { AsyncAlertDialog, AsyncAlertDialogAction } from "@/components/ui/async-alert-dialog";
+import { usePendingAction } from "@/lib/use-pending-action";
 import { Card } from "@/components/ui/card";
 import EmptyState from "@/components/EmptyState";
 import PageHeader from "@/components/PageHeader";
@@ -31,6 +34,24 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 	const [emirate, setEmirate] = React.useState("");
 
 	const canSave = Boolean(name.trim()) && Boolean(emirate.trim());
+	const add = usePendingAction();
+
+	const confirmAdd = () =>
+		add.run(async () => {
+			const formData = new FormData();
+			formData.set("buildingName", name);
+			formData.set("emirate", emirate);
+			const result = await createBuilding(formData);
+			if (!result.success) {
+				toast.error(result.message);
+				return;
+			}
+			toast.success(result.message);
+			setName("");
+			setEmirate("");
+			setOpenAdd(false);
+			router.refresh();
+		});
 
 	return (
 		<div className='p-4 space-y-4'>
@@ -80,7 +101,7 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 								<div className='flex justify-end'>
 									<AlertDialog>
 										<AlertDialogTrigger asChild>
-											<Button type='button' disabled={!canSave}>
+											<Button type='button' disabled={!canSave || add.pending}>
 												Save
 											</Button>
 										</AlertDialogTrigger>
@@ -92,28 +113,20 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 												</AlertDialogDescription>
 											</AlertDialogHeader>
 											<AlertDialogFooter>
-												<AlertDialogCancel>Cancel</AlertDialogCancel>
+												<AlertDialogCancel disabled={add.pending}>Cancel</AlertDialogCancel>
 
-												{/* Actual submit */}
-												<form
-													action={async (formData: FormData) => {
-														formData.set("buildingName", name);
-														formData.set("emirate", emirate);
-														const result = await createBuilding(formData);
-														if (!result.success) {
-															toast.error(result.message);
-															return;
-														}
-														toast.success(result.message);
-														setName("");
-														setEmirate("");
-														setOpenAdd(false);
-														router.refresh();
-													}}>
-													<AlertDialogAction asChild>
-														<Button type='submit'>Confirm</Button>
-													</AlertDialogAction>
-												</form>
+												{/* The dialog stays open (preventDefault) with a spinner until the server answers; on failure the form is left as it was */}
+												<AlertDialogAction asChild>
+													<PendingButton
+														type='button'
+														pending={add.pending}
+														onClick={(e) => {
+															e.preventDefault();
+															void confirmAdd();
+														}}>
+														Confirm
+													</PendingButton>
+												</AlertDialogAction>
 											</AlertDialogFooter>
 										</AlertDialogContent>
 									</AlertDialog>
@@ -173,28 +186,23 @@ export default function BuildingsClient({ buildings }: { buildings: Building[] }
 
 function ActiveToggleButton({ building }: { building: Building }) {
 	const router = useRouter();
-	const [busy, setBusy] = React.useState(false);
 	const deactivating = building.isActive;
 
+	// AsyncAlertDialog keeps the dialog open, with a spinner on the button, until this has finished
 	const confirm = async () => {
-		setBusy(true);
-		try {
-			const result = await setBuildingActive(Number(building.id), !deactivating);
-			if (result.success) {
-				toast.success(result.message);
-				router.refresh();
-			} else {
-				toast.error(result.message);
-			}
-		} finally {
-			setBusy(false);
+		const result = await setBuildingActive(Number(building.id), !deactivating);
+		if (result.success) {
+			toast.success(result.message);
+			router.refresh();
+		} else {
+			toast.error(result.message);
 		}
 	};
 
 	return (
-		<AlertDialog>
+		<AsyncAlertDialog>
 			<AlertDialogTrigger asChild>
-				<Button variant={deactivating ? "outline" : "default"} size='sm' className='gap-2' disabled={busy}>
+				<Button variant={deactivating ? "outline" : "default"} size='sm' className='gap-2'>
 					{deactivating ? <PowerOff className='h-4 w-4' /> : <Power className='h-4 w-4' />}
 					{deactivating ? "Deactivate" : "Reactivate"}
 				</Button>
@@ -216,10 +224,10 @@ function ActiveToggleButton({ building }: { building: Building }) {
 				</AlertDialogHeader>
 				<AlertDialogFooter className='gap-2'>
 					<AlertDialogCancel>Cancel</AlertDialogCancel>
-					<AlertDialogAction onClick={confirm}>{deactivating ? "Deactivate" : "Reactivate"}</AlertDialogAction>
+					<AsyncAlertDialogAction onClick={confirm}>{deactivating ? "Deactivate" : "Reactivate"}</AsyncAlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>
-		</AlertDialog>
+		</AsyncAlertDialog>
 	);
 }
 
@@ -227,11 +235,10 @@ function EditNameButton({ building }: { building: Building }) {
 	const router = useRouter();
 	const [open, setOpen] = React.useState(false);
 	const [name, setName] = React.useState(building.buildingName);
-	const [busy, setBusy] = React.useState(false);
+	const rename = usePendingAction();
 
-	const save = async () => {
-		setBusy(true);
-		try {
+	const save = () =>
+		rename.run(async () => {
 			const result = await renameBuilding({ id: Number(building.id), buildingName: name });
 			if (result.success) {
 				toast.success(result.message);
@@ -240,10 +247,7 @@ function EditNameButton({ building }: { building: Building }) {
 			} else {
 				toast.error(result.message);
 			}
-		} finally {
-			setBusy(false);
-		}
-	};
+		});
 
 	return (
 		<Dialog
@@ -284,9 +288,9 @@ function EditNameButton({ building }: { building: Building }) {
 					<Button type='button' variant='outline' onClick={() => setOpen(false)}>
 						Cancel
 					</Button>
-					<Button type='button' onClick={save} disabled={busy || !name.trim() || name.trim() === building.buildingName}>
+					<PendingButton type='button' onClick={save} pending={rename.pending} disabled={!name.trim() || name.trim() === building.buildingName}>
 						Save
-					</Button>
+					</PendingButton>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

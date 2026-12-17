@@ -56,10 +56,12 @@ function EmployeeForm() {
 		formData.append("password", values.password);
 		formData.append("role", values.role);
 
+		let leaving = false;
 		try {
 			const result = await createEmployee(formData); // Call the server action
 
 			if (result.success) {
+				leaving = true; // stay pending until the page changes, so the account cannot be created twice
 				toast.success(result.message);
 				form.reset(); // Reset form fields on success
 				// Optional: Redirect after a short delay or show success and let user navigate
@@ -80,7 +82,7 @@ function EmployeeForm() {
 			console.error("Client-side error during form submission:", error);
 			toast.error("An unexpected error occurred. Please try again.");
 		} finally {
-			setIsSubmitting(false);
+			if (!leaving) setIsSubmitting(false);
 		}
 	};
 

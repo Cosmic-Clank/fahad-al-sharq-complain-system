@@ -10,11 +10,11 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Folder, FolderOpen, Fold
 import { toast } from "@/lib/notify";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { Card } from "@/components/ui/card";
 import PageHeader from "@/components/PageHeader";
 import EmptyState from "@/components/EmptyState";
 import { Input } from "@/components/ui/input";
-import { Loading } from "@/components/ui/loading";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -24,6 +24,20 @@ import { GroupSelect } from "./GroupSelect";
 import { createItemGroup, deleteItemGroup, reorderItemGroup, updateItemGroup } from "./item-group-actions";
 
 const ROOT = "root";
+
+/** The groups with `id` swapped with its neighbour among its siblings (what reorderItemGroup does on the server: renumber the siblings 0..n). */
+function moveGroup(rows: ItemGroupRow[], id: number, direction: "up" | "down"): ItemGroupRow[] {
+	const moved = rows.find((r) => r.id === id);
+	if (!moved) return rows;
+	const order = flattenTree(buildGroupTree(rows))
+		.filter((n) => n.parentId === moved.parentId)
+		.map((n) => n.id);
+	const index = order.indexOf(id);
+	const target = direction === "up" ? index - 1 : index + 1;
+	if (index < 0 || target < 0 || target >= order.length) return rows;
+	[order[index], order[target]] = [order[target], order[index]];
+	return rows.map((r) => (r.parentId === moved.parentId ? { ...r, sortOrder: order.indexOf(r.id) } : r));
+}
 
 const groupFormSchema = z.object({
 	name: z.string().trim().min(1, ITEM_GROUP_MESSAGES.nameRequired).max(MAX_GROUP_NAME, `Must be at most ${MAX_GROUP_NAME} characters long`),
@@ -37,7 +51,11 @@ type DialogState = { mode: "create"; parentId: number | null } | { mode: "edit";
 export default function ItemGroupsClient({ groups, ungroupedItems, role }: { groups: ItemGroupRow[]; ungroupedItems: number; role: "admin" | "inventory_manager" }) {
 	const router = useRouter();
 	const base = inventoryBasePath(role);
-	const tree = React.useMemo(() => buildGroupTree(groups), [groups]);
+	// Moving a group up or down is shown at once (tier B in docs/ARCHITECTURE.md, "Save feedback"): the guess is dropped when the
+	// action settles, so a failure puts the row back by itself (and a toast says why). It is only an order, so it is easy to undo.
+	const [reordering, startReorder] = React.useTransition();
+	const [shownGroups, applyMove] = React.useOptimistic(groups, (current: ItemGroupRow[], move: { id: number; direction: "up" | "down" }) => moveGroup(current, move.id, move.direction));
+	const tree = React.useMemo(() => buildGroupTree(shownGroups), [shownGroups]);
 	const flat = React.useMemo(() => flattenTree(tree), [tree]);
 	const [collapsed, setCollapsed] = React.useState<Set<number>>(new Set());
 	const [dialog, setDialog] = React.useState<DialogState>(null);
@@ -63,16 +81,18 @@ export default function ItemGroupsClient({ groups, ungroupedItems, role }: { gro
 
 	const siblingsOf = (node: ItemGroupNode) => flat.filter((n) => n.parentId === node.parentId);
 
-	const reorder = async (node: ItemGroupNode, direction: "up" | "down") => {
-		setBusy(true);
-		try {
-			const result = await reorderItemGroup(node.id, direction);
-			if (result.success) router.refresh();
-			else toast.error(result.message);
-		} finally {
-			setBusy(false);
-		}
-	};
+	const reorder = (node: ItemGroupNode, direction: "up" | "down") =>
+		startReorder(async () => {
+			applyMove({ id: node.id, direction });
+			try {
+				const result = await reorderItemGroup(node.id, direction);
+				if (result.success) router.refresh();
+				else toast.error(result.message);
+			} catch (error) {
+				console.error("Action failed:", error);
+				toast.error("Something went wrong. Please try again.");
+			}
+		});
 
 	const confirmDelete = async () => {
 		if (!deleting) return;
@@ -85,6 +105,9 @@ export default function ItemGroupsClient({ groups, ungroupedItems, role }: { gro
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setBusy(false);
 			setDeleting(null);
@@ -155,10 +178,10 @@ export default function ItemGroupsClient({ groups, ungroupedItems, role }: { gro
 										</Link>
 									</div>
 									<div className='flex items-center gap-1'>
-										<Button variant='ghost' size='icon' className='h-8 w-8' disabled={busy || position <= 0} onClick={() => reorder(node, "up")} aria-label={`Move ${node.name} up`} title='Move up'>
+										<Button variant='ghost' size='icon' className='h-8 w-8' disabled={busy || reordering || position <= 0} onClick={() => reorder(node, "up")} aria-label={`Move ${node.name} up`} title='Move up'>
 											<ArrowUp className='h-4 w-4' />
 										</Button>
-										<Button variant='ghost' size='icon' className='h-8 w-8' disabled={busy || position === siblings.length - 1} onClick={() => reorder(node, "down")} aria-label={`Move ${node.name} down`} title='Move down'>
+										<Button variant='ghost' size='icon' className='h-8 w-8' disabled={busy || reordering || position === siblings.length - 1} onClick={() => reorder(node, "down")} aria-label={`Move ${node.name} down`} title='Move down'>
 											<ArrowDown className='h-4 w-4' />
 										</Button>
 										<Button variant='outline' size='sm' className='gap-1' onClick={() => setDialog({ mode: "create", parentId: node.id })}>
@@ -201,8 +224,16 @@ export default function ItemGroupsClient({ groups, ungroupedItems, role }: { gro
 					</AlertDialogHeader>
 					<AlertDialogFooter className='gap-2'>
 						<AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-						<AlertDialogAction onClick={confirmDelete} disabled={busy} className='bg-red-600 hover:bg-red-700'>
-							Delete Group
+						<AlertDialogAction asChild>
+							<PendingButton
+								pending={busy}
+								className='bg-red-600 hover:bg-red-700'
+								onClick={(e) => {
+									e.preventDefault(); // keep the dialog open, with the spinner, until the server answers
+									void confirmDelete();
+								}}>
+								Delete Group
+							</PendingButton>
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>
@@ -241,6 +272,9 @@ function GroupDialog({ state, groups, onClose }: { state: DialogState; groups: I
 			toast.success(result.message);
 			onClose();
 			router.refresh();
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setSaving(false);
 		}
@@ -291,9 +325,9 @@ function GroupDialog({ state, groups, onClose }: { state: DialogState; groups: I
 							<Button type='button' variant='outline' onClick={onClose} disabled={saving}>
 								Cancel
 							</Button>
-							<Button type='submit' disabled={saving}>
-								{saving ? <Loading /> : shown?.mode === "edit" ? "Save" : "Add Group"}
-							</Button>
+							<PendingButton type='submit' pending={saving}>
+								{shown?.mode === "edit" ? "Save" : "Add Group"}
+							</PendingButton>
 						</DialogFooter>
 					</form>
 				</Form>

@@ -27,8 +27,16 @@ const subscribers = new Set<(s: DashboardStatus) => void>();
  * again, so they are shown read until a request started after the save comes back.
  */
 const readNotSaved = new Set<number>();
+/** "Mark all as read" was clicked and its save has not finished: everything is shown read until it has. */
+let allReadNotSaved = false;
 
 function publish(status: DashboardStatus) {
+	if (allReadNotSaved) {
+		const shown = { ...status, unread: 0, latest: status.latest.map((n) => (n.read ? n : { ...n, read: true })) };
+		current = shown;
+		subscribers.forEach((fn) => fn(shown));
+		return;
+	}
 	let unread = status.unread;
 	const latest = status.latest.map((n) => {
 		if (n.read || !readNotSaved.has(n.id)) return n;
@@ -76,10 +84,16 @@ export async function notificationReadSaved(id: number): Promise<void> {
 	await refreshDashboardStatus();
 }
 
-/** "Mark all as read" was saved: show everything read and reload. */
-export function allNotificationsReadSaved(): Promise<void> {
-	if (current) publish({ ...current, unread: 0, latest: current.latest.map((n) => ({ ...n, read: true })) });
-	return refreshAfterSave();
+/** "Mark all as read" was clicked: show everything read at once; call `allNotificationsReadSettled` when the server action has finished. */
+export function markAllNotificationsReadLocally(): void {
+	allReadNotSaved = true;
+	if (current) publish(current);
+}
+
+/** The "mark all read" action finished (or failed): drop the local override and load the real state (it puts the unread ones back after a failure). */
+export async function allNotificationsReadSettled(): Promise<void> {
+	allReadNotSaved = false;
+	await refreshAfterSave();
 }
 
 /** The latest status (null until the first response). */

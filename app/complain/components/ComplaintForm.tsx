@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import React from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { z } from "zod";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -83,6 +84,7 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 		}
 
 		setIsSubmitting(true);
+		let leaving = false;
 		try {
 			// Upload the video straight to storage first (too large for the API request body)
 			setVideoProgress(0);
@@ -113,12 +115,13 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 			form.reset();
 			setImages([]);
 			setVideo(null);
+			leaving = true; // stay pending until the page changes, so the complaint cannot be sent twice
 			router.push("/complain/success"); // Redirect to a success page
 		} catch (err) {
 			console.error("Error submitting complaint:", err);
 			setSubmitError(translateMessage(err instanceof VideoUploadError ? err.message : "Failed to submit complaint. Please try again."));
 		} finally {
-			setIsSubmitting(false);
+			if (!leaving) setIsSubmitting(false);
 			setVideoProgress(null);
 		}
 	};
@@ -317,9 +320,9 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 
 				{submitError && <p className='text-red-500 text-sm mt-2'>{submitError}</p>}
 
-				<Button type='submit' className='w-full hover:cursor-pointer' disabled={isSubmitting}>
+				<PendingButton type='submit' className='w-full hover:cursor-pointer' pending={isSubmitting}>
 					{isSubmitting ? "Submitting..." : "Submit Complaint"}
-				</Button>
+				</PendingButton>
 			</form>
 		</Form>
 	);

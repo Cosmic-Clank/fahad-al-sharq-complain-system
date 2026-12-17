@@ -6,6 +6,7 @@ import { FileText, PackageX, Receipt, Undo2 } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { translateMessage } from "@/lib/messages-ar";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -248,9 +249,9 @@ function ReturnDialog({ poId, poNumber, deliveries, open, onOpenChange }: { poId
 						<Button type='button' variant='outline' onClick={() => onOpenChange(false)} disabled={saving}>
 							Cancel
 						</Button>
-						<Button type='submit' disabled={saving || !!fileError} data-testid='return-submit'>
-							{saving ? "Saving..." : "Record return"}
-						</Button>
+						<PendingButton type='submit' pending={saving} disabled={!!fileError} data-testid='return-submit'>
+							Record return
+						</PendingButton>
 					</DialogFooter>
 				</form>
 			</DialogContent>
@@ -306,8 +307,10 @@ export function VoidPurchaseReturnButton({ id, number }: { id: number; number: s
 					{error && <p className='rounded border border-red-200 bg-red-50 p-3 text-sm text-red-600'>{error}</p>}
 					<AlertDialogFooter className='gap-2'>
 						<AlertDialogCancel disabled={busy}>Back</AlertDialogCancel>
-						<AlertDialogAction onClick={confirm} disabled={busy} className='bg-red-600 hover:bg-red-700'>
-							{busy ? "Working..." : "Void return"}
+						<AlertDialogAction asChild>
+							<PendingButton onClick={confirm} pending={busy} className='bg-red-600 hover:bg-red-700'>
+								Void return
+							</PendingButton>
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>

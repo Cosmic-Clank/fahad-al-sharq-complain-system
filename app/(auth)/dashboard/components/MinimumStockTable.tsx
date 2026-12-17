@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { Card } from "@/components/ui/card";
 import { EmptyRow } from "@/components/EmptyState";
 import { Input } from "@/components/ui/input";
@@ -150,9 +150,9 @@ export default function MinimumStockTable({ rows }: { rows: MinimumRow[] }) {
 													<span className='absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500'>{unitLabel(r.unit)}</span>
 												</div>
 												{dirty ? (
-													<Button type='submit' size='sm' disabled={busy}>
-														{busy ? "Saving..." : "Save"}
-													</Button>
+													<PendingButton type='submit' size='sm' pending={busy}>
+														Save
+													</PendingButton>
 												) : (
 													min !== null && <Check className='h-4 w-4 text-green-600' aria-label='Saved' />
 												)}

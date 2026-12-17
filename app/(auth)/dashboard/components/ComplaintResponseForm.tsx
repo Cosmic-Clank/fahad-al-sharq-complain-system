@@ -6,11 +6,11 @@ import React, { useState, useRef, useTransition } from "react";
 import { useNavRouter } from "@/lib/use-nav-router";
 import { Send } from "lucide-react";
 import { addComplaintResponse } from "./actions";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
+import { usePendingAction } from "@/lib/use-pending-action";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import Image from "next/image";
-import { Loading } from "@/components/ui/loading";
 
 interface ComplaintResponseFormProps {
 	complaintId: string; // The ID of the complaint this response belongs to
@@ -22,9 +22,9 @@ const ComplaintResponseForm: React.FC<ComplaintResponseFormProps> = ({ complaint
 	const formRef = useRef<HTMLFormElement>(null); // Ref to reset the form
 	const [images, setImages] = React.useState<File[]>([]);
 
-	// useFormStatus gives us information about the pending state of the form
-	// We rename pending to isPending to avoid conflict with the component's own state if any
-	const [loading, isLoading] = useState<boolean>(false);
+	// The lock inside usePendingAction also stops a second submit that arrives before the button has re-rendered as disabled
+	const submitAction = usePendingAction();
+	const loading = submitAction.pending;
 	// After saving, reload the complaint's data in place (shows the new response) instead of reloading the browser page.
 	const router = useNavRouter();
 	const [isRefreshing, startRefresh] = useTransition();
@@ -67,24 +67,23 @@ const ComplaintResponseForm: React.FC<ComplaintResponseFormProps> = ({ complaint
 			setMessage({ type: "error", text: "Response cannot be empty." });
 			return;
 		}
-		isLoading(true);
-		try {
-			const result = await addComplaintResponse(formData);
-			if (result.success) {
-				setMessage({ type: "success", text: translateMessage(result.message) });
-				setResponseText("");
-				formRef.current?.reset();
-				setImages([]);
-				startRefresh(() => router.refresh()); // show the new response
-			} else {
-				setMessage({ type: "error", text: translateMessage(result.message) });
+		await submitAction.run(async () => {
+			try {
+				const result = await addComplaintResponse(formData);
+				if (result.success) {
+					setMessage({ type: "success", text: translateMessage(result.message) });
+					setResponseText("");
+					formRef.current?.reset();
+					setImages([]);
+					startRefresh(() => router.refresh()); // show the new response
+				} else {
+					setMessage({ type: "error", text: translateMessage(result.message) });
+				}
+			} catch {
+				// e.g. the request was over the server's size limit
+				setMessage({ type: "error", text: translateMessage("Failed to add response. Please try again.") });
 			}
-		} catch {
-			// e.g. the request was over the server's size limit
-			setMessage({ type: "error", text: translateMessage("Failed to add response. Please try again.") });
-		} finally {
-			isLoading(false);
-		}
+		});
 	};
 
 	return (
@@ -144,23 +143,10 @@ const ComplaintResponseForm: React.FC<ComplaintResponseFormProps> = ({ complaint
 					)}
 					{images.length === 0 && <p className='text-sm text-gray-500 dark:text-gray-400 mt-2'>No files selected</p>}
 				</div>
-				<Button
-					type='submit'
-					className='w-full hover:cursor-pointer'
-					disabled={busy}
-				>
-					{busy ? (
-						<>
-							<Loading />
-							Submitting...
-						</>
-					) : (
-						<>
-							<Send className='w-4 h-4 mr-2' /> {/* Reduced icon size */}
-							Send Response
-						</>
-					)}
-				</Button>
+				<PendingButton type='submit' className='w-full hover:cursor-pointer' pending={busy}>
+					<Send className='w-4 h-4 mr-2' />
+					Send Response
+				</PendingButton>
 				{message && (
 					<div className={`p-2.5 rounded-md text-sm ${message.type === "success" ? "bg-green-50 text-green-700 border border-green-200" : "bg-red-50 text-red-700 border border-red-200"}`}>
 						{" "}

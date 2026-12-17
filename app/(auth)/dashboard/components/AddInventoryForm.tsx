@@ -101,10 +101,12 @@ function AddInventoryForm({ role = "inventory_manager", groups = [], units }: { 
 			formData.append("images", file);
 		});
 
+		let leaving = false;
 		try {
 			const res = await createInventoryItem(formData);
 
 			if (res.success) {
+				leaving = true; // stay pending until the page changes, so the item cannot be created twice
 				router.push(inventoryBasePath(role));
 			} else {
 				setSubmitError(translateMessage(res.message || "Failed to create inventory item"));
@@ -113,7 +115,7 @@ function AddInventoryForm({ role = "inventory_manager", groups = [], units }: { 
 			console.error("Error submitting form:", err);
 			setSubmitError("An unexpected error occurred. Please try again.");
 		} finally {
-			setIsSubmitting(false);
+			if (!leaving) setIsSubmitting(false);
 		}
 	};
 

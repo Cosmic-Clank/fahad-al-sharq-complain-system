@@ -27,6 +27,13 @@ _Last updated: 2026-12-17_
 
 ## Recently shipped (newest first)
 
+- 2026-12-17: **Click feedback on every save** (no query-speed change). Every button that calls a server action now shows a spinner and
+  is disabled until the server answers, so it cannot be submitted twice, and a failure leaves the form as it was with the translated error toast
+  (shared `PendingButton`, `usePendingAction`, `AsyncAlertDialog`; rules in ARCHITECTURE, "Save feedback"). Confirm and delete dialogs stay open with a spinner
+  instead of closing at once; forms that navigate away on success (new item, purchase order, return, request, employee, public complaint forms) stay
+  pending until the page changes (they could be sent twice); the complaint "Assign" button now says whether it worked. Instant (optimistic, rolls back on
+  failure): marking a notification read (page list and bell), the bell's mark all read, and moving an item group up or down. Checked in the browser
+  with temporary data only (all deleted): double clicks gave one request, forced failures kept the form and showed the toast.
 - 2026-12-17: **Technicians can request more than is in stock** (owner's request). The "cannot request more than available" limit is gone (form and server); out-of-stock items (0 stock) are listed in the request menu as "out of stock (0 pcs)" and can be requested too. Such a line stays Pending and can only be approved whole once stock covers it (no partial hand-over). The form shows a non-blocking note; approver cards show "In stock X, short by Y" with Approve disabled (the server still refuses atomically); the technician's list says "Waiting for stock". No schema change.
 - 2026-12-17: **Private Complaints pages are private by default**. The `*IsPrivate` lists (admin + technician) open with
   Type = Private when the URL has no `type`; "All" is the explicit `type=all` there, so All and Public stick across refresh,

@@ -6,6 +6,8 @@ import { CheckCircle, Undo2, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
+import { usePendingAction } from "@/lib/use-pending-action";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/notify";
@@ -38,7 +40,8 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 	const [received, setReceived] = useState<Record<number, string>>(() => Object.fromEntries(ret.items.map((i) => [i.inventoryId, String(i.quantity)])));
 	const [note, setNote] = useState("");
 	const [rejecting, setRejecting] = useState(false);
-	const [busy, setBusy] = useState(false);
+	const action = usePendingAction();
+	const busy = action.pending;
 
 	const receivedProblem = (item: ReturnCardData["items"][number]): string | null => {
 		const text = received[item.inventoryId];
@@ -49,26 +52,19 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 	};
 	const anyProblem = ret.items.some((i) => receivedProblem(i));
 
-	const run = async (action: () => Promise<{ success: boolean; message: string }>) => {
-		setBusy(true);
-		try {
-			const res = await action();
+	const run = (key: string, call: () => Promise<{ success: boolean; message: string }>) =>
+		action.run(async () => {
+			const res = await call();
 			if (res.success) {
 				toast.success(res.message);
 				router.refresh();
 			} else {
 				toast.error(res.message);
 			}
-		} catch (err) {
-			console.error("Return action failed:", err);
-			toast.error("Something went wrong. Please try again.");
-		} finally {
-			setBusy(false);
-		}
-	};
+		}, key);
 
 	const confirm = () =>
-		run(() =>
+		run("confirm", () =>
 			confirmInventoryReturn({
 				returnId: ret.id,
 				received: ret.items.map((i) => ({ inventoryId: i.inventoryId, quantity: Number(received[i.inventoryId]) })),
@@ -172,10 +168,10 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 					<div className='flex flex-wrap gap-2'>
 						{!rejecting ? (
 							<>
-								<Button size='sm' onClick={confirm} disabled={busy || anyProblem} data-testid='confirm-return'>
+								<PendingButton size='sm' onClick={confirm} pending={action.is("confirm")} disabled={busy || anyProblem} data-testid='confirm-return'>
 									<CheckCircle className='h-4 w-4 mr-1' />
 									Confirm received
-								</Button>
+								</PendingButton>
 								<Button size='sm' variant='destructive' onClick={() => setRejecting(true)} disabled={busy} data-testid='reject-return'>
 									<XCircle className='h-4 w-4 mr-1' />
 									Reject
@@ -183,10 +179,10 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 							</>
 						) : (
 							<>
-								<Button size='sm' variant='destructive' onClick={() => run(() => rejectInventoryReturn({ returnId: ret.id, reason: note }))} disabled={busy} data-testid='reject-return-confirm'>
+								<PendingButton size='sm' variant='destructive' onClick={() => run("reject", () => rejectInventoryReturn({ returnId: ret.id, reason: note }))} pending={action.is("reject")} disabled={busy} data-testid='reject-return-confirm'>
 									<XCircle className='h-4 w-4 mr-1' />
 									Reject return
-								</Button>
+								</PendingButton>
 								<Button size='sm' variant='outline' onClick={() => setRejecting(false)} disabled={busy}>
 									Back
 								</Button>
@@ -199,9 +195,9 @@ export function ReturnCard({ ret, viewer }: { ret: ReturnCardData; viewer: "ware
 			{pending && viewer === "technician" && (
 				<div className='border-t pt-3'>
 					<p className='text-xs text-gray-500 mb-2'>Waiting for the warehouse to confirm. Your stock changes when it does.</p>
-					<Button size='sm' variant='outline' onClick={() => run(() => cancelInventoryReturn(ret.id))} disabled={busy} data-testid='cancel-return'>
+					<PendingButton size='sm' variant='outline' onClick={() => run("cancel", () => cancelInventoryReturn(ret.id))} pending={action.is("cancel")} data-testid='cancel-return'>
 						Cancel this return
-					</Button>
+					</PendingButton>
 				</div>
 			)}
 		</Card>

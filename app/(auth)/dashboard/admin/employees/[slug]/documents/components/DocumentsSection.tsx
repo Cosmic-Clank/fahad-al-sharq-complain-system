@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AsyncAlertDialog, AsyncAlertDialogAction } from "@/components/ui/async-alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loading } from "@/components/ui/loading";
 import { FileText, Plus, Pencil, Trash2, ExternalLink } from "lucide-react";
@@ -79,6 +80,9 @@ export default function DocumentsSection({ userId, documents }: { userId: number
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsSaving(false);
 		}
@@ -94,6 +98,9 @@ export default function DocumentsSection({ userId, documents }: { userId: number
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsDeleting(false);
 		}
@@ -144,7 +151,7 @@ export default function DocumentsSection({ userId, documents }: { userId: number
 									<Button variant='ghost' size='sm' onClick={() => openEdit(doc)}>
 										<Pencil className='w-3.5 h-3.5' />
 									</Button>
-									<AlertDialog>
+									<AsyncAlertDialog>
 										<AlertDialogTrigger asChild>
 											<Button variant='ghost' size='sm' className='text-red-600' disabled={isDeleting}>
 												<Trash2 className='w-3.5 h-3.5' />
@@ -157,12 +164,12 @@ export default function DocumentsSection({ userId, documents }: { userId: number
 											</AlertDialogHeader>
 											<AlertDialogFooter>
 												<AlertDialogCancel>Cancel</AlertDialogCancel>
-												<AlertDialogAction onClick={() => handleDelete(doc.id)} className='bg-red-600 hover:bg-red-700'>
+												<AsyncAlertDialogAction onClick={() => handleDelete(doc.id)} className='bg-red-600 hover:bg-red-700'>
 													Delete
-												</AlertDialogAction>
+												</AsyncAlertDialogAction>
 											</AlertDialogFooter>
 										</AlertDialogContent>
-									</AlertDialog>
+									</AsyncAlertDialog>
 								</div>
 							</Card>
 						);

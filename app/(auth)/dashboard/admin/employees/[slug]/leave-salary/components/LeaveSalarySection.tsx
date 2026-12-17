@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AsyncAlertDialog, AsyncAlertDialogAction } from "@/components/ui/async-alert-dialog";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Loading } from "@/components/ui/loading";
 import { BadgeDollarSign, CheckCircle2, Pencil, Plus, Trash2, Wand2 } from "lucide-react";
@@ -164,6 +165,9 @@ export default function LeaveSalarySection({
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsSaving(false);
 		}
@@ -188,6 +192,9 @@ export default function LeaveSalarySection({
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsPaying(false);
 		}
@@ -313,7 +320,7 @@ export default function LeaveSalarySection({
 											<Pencil className='w-3.5 h-3.5' />
 										</Button>
 										{r.instalments.length === 0 && (
-											<AlertDialog>
+											<AsyncAlertDialog>
 												<AlertDialogTrigger asChild>
 													<Button variant='ghost' size='sm' className='text-red-600' title='Delete'>
 														<Trash2 className='w-3.5 h-3.5' />
@@ -328,12 +335,12 @@ export default function LeaveSalarySection({
 													</AlertDialogHeader>
 													<AlertDialogFooter>
 														<AlertDialogCancel>Cancel</AlertDialogCancel>
-														<AlertDialogAction onClick={() => handleDelete(r.id)} className='bg-red-600 hover:bg-red-700'>
+														<AsyncAlertDialogAction onClick={() => handleDelete(r.id)} className='bg-red-600 hover:bg-red-700'>
 															Delete
-														</AlertDialogAction>
+														</AsyncAlertDialogAction>
 													</AlertDialogFooter>
 												</AlertDialogContent>
-											</AlertDialog>
+											</AsyncAlertDialog>
 										)}
 									</TableCell>
 								</TableRow>
@@ -380,7 +387,7 @@ export default function LeaveSalarySection({
 										<TableCell className='max-w-56 truncate' title={p.note ?? ""}>{p.note ?? "-"}</TableCell>
 										<TableCell className='text-xs text-gray-500'>{p.createdByName ?? "-"}</TableCell>
 										<TableCell className='text-right'>
-											<AlertDialog>
+											<AsyncAlertDialog>
 												<AlertDialogTrigger asChild>
 													<Button variant='ghost' size='sm' className='text-red-600' title='Delete this payment'>
 														<Trash2 className='w-3.5 h-3.5' />
@@ -395,12 +402,12 @@ export default function LeaveSalarySection({
 													</AlertDialogHeader>
 													<AlertDialogFooter>
 														<AlertDialogCancel>Cancel</AlertDialogCancel>
-														<AlertDialogAction onClick={() => handleDeletePayment(p.id)} className='bg-red-600 hover:bg-red-700'>
+														<AsyncAlertDialogAction onClick={() => handleDeletePayment(p.id)} className='bg-red-600 hover:bg-red-700'>
 															Delete payment
-														</AlertDialogAction>
+														</AsyncAlertDialogAction>
 													</AlertDialogFooter>
 												</AlertDialogContent>
-											</AlertDialog>
+											</AsyncAlertDialog>
 										</TableCell>
 									</TableRow>
 								))}

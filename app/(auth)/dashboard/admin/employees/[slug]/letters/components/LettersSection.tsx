@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileSignature, Plus, PenLine, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -123,6 +124,9 @@ export default function LettersSection({ userId, employeeName, letters, penaltie
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
 		}
@@ -148,14 +152,20 @@ export default function LettersSection({ userId, employeeName, letters, penaltie
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
 		}
 	};
 
+	const [deletingId, setDeletingId] = useState<number | null>(null);
+
 	const handleDelete = async (letter: LetterRow) => {
 		if (!askConfirm("Delete this unsigned letter?")) return;
 		setIsBusy(true);
+		setDeletingId(letter.id);
 		try {
 			const result = await deleteJointLetter(letter.id);
 			if (result.success) {
@@ -164,8 +174,12 @@ export default function LettersSection({ userId, employeeName, letters, penaltie
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
+			setDeletingId(null);
 		}
 	};
 
@@ -217,9 +231,9 @@ export default function LettersSection({ userId, employeeName, letters, penaltie
 												disabled={isBusy}>
 												<PenLine className='w-4 h-4 mr-1' /> Sign
 											</Button>
-											<Button size='sm' variant='ghost' className='text-red-600' onClick={() => handleDelete(l)} disabled={isBusy} title='Delete unsigned letter'>
+											<PendingButton size='sm' variant='ghost' className='text-red-600' onClick={() => handleDelete(l)} pending={deletingId === l.id} disabled={isBusy} title='Delete unsigned letter'>
 												<Trash2 className='w-4 h-4' />
-											</Button>
+											</PendingButton>
 										</>
 									)}
 									<DownloadPdfButton getPdf={() => exportJointLetterPdf(l.id)} label='Letter PDF' />

@@ -77,6 +77,9 @@ export default function EditLeaveButton({ leave, today }: EditLeaveButtonProps) 
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsSaving(false);
 		}

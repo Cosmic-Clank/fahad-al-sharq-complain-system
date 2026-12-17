@@ -6,6 +6,8 @@ import { useNavRouter } from "@/lib/use-nav-router";
 import { Ban, CheckCircle2, Lock, Pencil, Send, Trash2 } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
+import { usePendingAction } from "@/lib/use-pending-action";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import DownloadPdfButton from "@/app/(auth)/dashboard/admin/hr/components/DownloadPdfButton";
@@ -21,15 +23,17 @@ export default function PurchaseOrderButtons({ id, number, status, role }: { id:
 	const router = useNavRouter();
 	const base = `${inventoryBasePath(role)}/purchase-orders`;
 
-	const run = async (action: () => Promise<ActionResult>, after?: () => void) => {
+	/** true when the server accepted it (a dialog only closes then; on failure it stays as it was) */
+	const run = async (action: () => Promise<ActionResult>, after?: () => void): Promise<boolean> => {
 		const result = await action();
 		if (result.success) {
 			toast.success(result.message);
 			if (after) after();
 			else router.refresh();
-		} else {
-			toast.error(result.message);
+			return true;
 		}
+		toast.error(result.message);
+		return false;
 	};
 
 	return (
@@ -121,34 +125,32 @@ function ConfirmButton({
 	title: string;
 	description: string;
 	confirmLabel: string;
-	onConfirm: (reason?: string) => Promise<void>;
+	onConfirm: (reason?: string) => Promise<boolean>;
 	withReason?: boolean;
 	destructive?: boolean;
 	variant?: "default" | "outline";
 }) {
 	const [open, setOpen] = React.useState(false);
 	const [reason, setReason] = React.useState("");
-	const [busy, setBusy] = React.useState(false);
+	const action = usePendingAction();
+	const busy = action.pending;
 
 	const confirm = async (e: React.MouseEvent) => {
 		e.preventDefault(); // keep the dialog open while working
-		setBusy(true);
-		try {
-			await onConfirm(withReason ? reason : undefined);
+		const ok = await action.run(() => onConfirm(withReason ? reason : undefined));
+		if (ok) {
 			setOpen(false);
 			setReason("");
-		} finally {
-			setBusy(false);
 		}
 	};
 
 	return (
 		<AlertDialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
 			<AlertDialogTrigger asChild>
-				<Button size='sm' variant={variant} className={destructive ? "gap-1 text-red-600 hover:text-red-700" : "gap-1"}>
+				<PendingButton size='sm' variant={variant} className={destructive ? "gap-1 text-red-600 hover:text-red-700" : "gap-1"} pending={busy}>
 					{icon}
 					{label}
-				</Button>
+				</PendingButton>
 			</AlertDialogTrigger>
 			<AlertDialogContent>
 				<AlertDialogHeader>
@@ -158,8 +160,10 @@ function ConfirmButton({
 				{withReason && <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder='Reason (optional)' disabled={busy} />}
 				<AlertDialogFooter className='gap-2'>
 					<AlertDialogCancel disabled={busy}>Back</AlertDialogCancel>
-					<AlertDialogAction onClick={confirm} disabled={busy} className={destructive ? "bg-red-600 hover:bg-red-700" : undefined}>
-						{busy ? "Working..." : confirmLabel}
+					<AlertDialogAction asChild>
+						<PendingButton onClick={confirm} pending={busy} className={destructive ? "bg-red-600 hover:bg-red-700" : undefined}>
+							{confirmLabel}
+						</PendingButton>
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>

@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import SignaturePad, { type SignaturePadHandle } from "@/components/SignaturePad";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
@@ -72,20 +73,31 @@ export default function HandoversSection({ userId, employeeName, handovers }: { 
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
 		}
 	};
 
+	// which approve/reject button was clicked, so only that one shows the spinner (every button is off while isBusy)
+	const [busyKey, setBusyKey] = useState<string | null>(null);
+
 	const handleStatus = async (id: number, status: "APPROVED" | "REJECTED") => {
 		setIsBusy(true);
+		setBusyKey(`${id}:${status}`);
 		try {
 			const result = await setHandoverStatus(id, status);
 			if (result.success) toast.success(result.message);
 			else toast.error(result.message);
 			if (result.success) router.refresh();
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
+			setBusyKey(null);
 		}
 	};
 
@@ -115,6 +127,9 @@ export default function HandoversSection({ userId, employeeName, handovers }: { 
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
 		}
@@ -166,12 +181,12 @@ export default function HandoversSection({ userId, employeeName, handovers }: { 
 								<div className='flex items-center gap-2'>
 									{h.status === "REQUESTED" && (
 										<>
-											<Button size='sm' onClick={() => handleStatus(h.id, "APPROVED")} disabled={isBusy}>
+											<PendingButton size='sm' onClick={() => handleStatus(h.id, "APPROVED")} pending={busyKey === `${h.id}:APPROVED`} disabled={isBusy}>
 												<CheckCircle className='w-4 h-4 mr-1' /> Approve
-											</Button>
-											<Button size='sm' variant='outline' className='text-red-600' onClick={() => handleStatus(h.id, "REJECTED")} disabled={isBusy}>
+											</PendingButton>
+											<PendingButton size='sm' variant='outline' className='text-red-600' onClick={() => handleStatus(h.id, "REJECTED")} pending={busyKey === `${h.id}:REJECTED`} disabled={isBusy}>
 												<XCircle className='w-4 h-4 mr-1' /> Reject
-											</Button>
+											</PendingButton>
 										</>
 									)}
 									{h.status === "APPROVED" && (

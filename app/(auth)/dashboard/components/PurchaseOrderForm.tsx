@@ -130,12 +130,14 @@ export default function PurchaseOrderForm({
 
 		const input: PoInput = { supplierId: Number(supplierId), expectedDate, notes, items: payloadLines };
 		setSaving(true);
+		let leaving = false;
 		try {
 			const result = poId ? await updatePurchaseOrder(poId, input) : await createPurchaseOrder(input);
 			if (!result.success) {
 				setError(result.message);
 				return;
 			}
+			leaving = true; // stay pending until the page changes, so the order cannot be saved twice
 			toast.success(result.message);
 			const id = poId ?? ("id" in result ? result.id : undefined);
 			router.push(id ? `${base}/${id}` : base);
@@ -144,7 +146,7 @@ export default function PurchaseOrderForm({
 			console.error("Saving purchase order failed:", err);
 			setError("An unexpected error occurred. Please try again.");
 		} finally {
-			setSaving(false);
+			if (!leaving) setSaving(false);
 		}
 	};
 

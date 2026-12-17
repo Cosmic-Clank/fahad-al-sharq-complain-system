@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { Card } from "@/components/ui/card";
 import Image from "next/image";
 import { useNavRouter } from "@/lib/use-nav-router";
@@ -124,6 +125,9 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setMoving(false);
 		}
@@ -254,10 +258,10 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 					<div className='w-72 max-w-full'>
 						<GroupSelect options={options} value={moveTarget} onChange={setMoveTarget} extra={[{ value: NO_GROUP, label: "No group (take out of its group)" }]} placeholder='Move to group…' disabled={moving} />
 					</div>
-					<Button size='sm' className='gap-1' disabled={!moveTarget || moving} onClick={moveSelected}>
+					<PendingButton size='sm' className='gap-1' pending={moving} disabled={!moveTarget} onClick={moveSelected}>
 						<FolderInput className='h-4 w-4' />
 						Move selected
-					</Button>
+					</PendingButton>
 					<Button size='sm' variant='ghost' className='gap-1' disabled={moving} onClick={() => setSelectedIds([])}>
 						<X className='h-3.5 w-3.5' />
 						Clear selection

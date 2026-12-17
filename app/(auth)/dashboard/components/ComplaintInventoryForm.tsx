@@ -66,6 +66,9 @@ export default function ComplaintInventoryForm({ complaintId, employeeId, stock 
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsLoading(false);
 		}

@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AsyncAlertDialog, AsyncAlertDialogAction } from "@/components/ui/async-alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Loading } from "@/components/ui/loading";
@@ -88,6 +89,9 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsSaving(false);
 		}
@@ -111,6 +115,9 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsSaving(false);
 		}
@@ -191,7 +198,7 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 											</div>
 										</TableCell>
 										<TableCell className='text-right'>
-											<AlertDialog>
+											<AsyncAlertDialog>
 												<AlertDialogTrigger asChild>
 													<Button variant='ghost' size='sm' className='text-red-600' title={p.isAutomatic ? "Automatic: edit the attendance reason instead" : "Delete penalty"}>
 														<Trash2 className='w-3.5 h-3.5' />
@@ -209,13 +216,13 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 													<AlertDialogFooter>
 														<AlertDialogCancel>Cancel</AlertDialogCancel>
 														{!p.isAutomatic && (
-															<AlertDialogAction onClick={() => removePenalty(p.id)} className='bg-red-600 hover:bg-red-700'>
+															<AsyncAlertDialogAction onClick={() => removePenalty(p.id)} className='bg-red-600 hover:bg-red-700'>
 																Delete
-															</AlertDialogAction>
+															</AsyncAlertDialogAction>
 														)}
 													</AlertDialogFooter>
 												</AlertDialogContent>
-											</AlertDialog>
+											</AsyncAlertDialog>
 										</TableCell>
 									</TableRow>
 								))}
@@ -260,7 +267,7 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 										<TableCell className='text-sm text-gray-600'>{b.note ?? "-"}</TableCell>
 										<TableCell className='text-sm text-gray-500'>{b.createdAt}</TableCell>
 										<TableCell className='text-right'>
-											<AlertDialog>
+											<AsyncAlertDialog>
 												<AlertDialogTrigger asChild>
 													<Button variant='ghost' size='sm' className='text-red-600'>
 														<Trash2 className='w-3.5 h-3.5' />
@@ -273,12 +280,12 @@ export default function PenaltiesSection({ userId, penalties, bonuses }: { userI
 													</AlertDialogHeader>
 													<AlertDialogFooter>
 														<AlertDialogCancel>Cancel</AlertDialogCancel>
-														<AlertDialogAction onClick={() => removeBonus(b.id)} className='bg-red-600 hover:bg-red-700'>
+														<AsyncAlertDialogAction onClick={() => removeBonus(b.id)} className='bg-red-600 hover:bg-red-700'>
 															Delete
-														</AlertDialogAction>
+														</AsyncAlertDialogAction>
 													</AlertDialogFooter>
 												</AlertDialogContent>
-											</AlertDialog>
+											</AsyncAlertDialog>
 										</TableCell>
 									</TableRow>
 								))}

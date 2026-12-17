@@ -115,10 +115,12 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 		setSubmitError(null);
 		setSubmitSuccess(null);
 
+		let leaving = false;
 		try {
 			const res = await createInventoryRequestBatch(values);
 
 			if (res.success) {
+				leaving = true; // stay pending until the page changes, so the request cannot be sent twice
 				setSubmitSuccess(translateMessage(res.message));
 				// Reset form
 				form.reset();
@@ -134,7 +136,7 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 			console.error("Error submitting form:", err);
 			setSubmitError("An unexpected error occurred. Please try again.");
 		} finally {
-			setIsSubmitting(false);
+			if (!leaving) setIsSubmitting(false);
 		}
 	};
 

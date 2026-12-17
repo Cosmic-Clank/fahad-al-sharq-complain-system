@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Loading } from "@/components/ui/loading";
 import { DataGrid, type GridColumn } from "@/components/ui/data-grid";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AsyncAlertDialog, AsyncAlertDialogAction } from "@/components/ui/async-alert-dialog";
 import PageHeader from "@/components/PageHeader";
 import { toast } from "@/lib/notify";
 
@@ -80,7 +81,7 @@ function CustomDataTable({ data, basePath = "/dashboard/admin/employees", canMan
 									<span translate='no'>{selectedRows.length}</span> selected
 								</span>
 							)}
-							<AlertDialog>
+							<AsyncAlertDialog>
 								<AlertDialogTrigger asChild>
 									<Button variant='outline' className='gap-2 text-red-600 hover:text-red-700' disabled={selectedRows.length === 0 || isDeleting}>
 										<Trash2 className='h-4 w-4' />
@@ -94,7 +95,7 @@ function CustomDataTable({ data, basePath = "/dashboard/admin/employees", canMan
 									</AlertDialogHeader>
 									<AlertDialogFooter>
 										<AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-										<AlertDialogAction onClick={handleDeleteConfirm} disabled={isDeleting} className='bg-red-600 hover:bg-red-700 text-white'>
+										<AsyncAlertDialogAction onClick={handleDeleteConfirm} disabled={isDeleting} className='bg-red-600 hover:bg-red-700 text-white'>
 											{isDeleting ? (
 												<>
 													<Loading />
@@ -103,10 +104,10 @@ function CustomDataTable({ data, basePath = "/dashboard/admin/employees", canMan
 											) : (
 												"Continue"
 											)}
-										</AlertDialogAction>
+										</AsyncAlertDialogAction>
 									</AlertDialogFooter>
 								</AlertDialogContent>
-							</AlertDialog>
+							</AsyncAlertDialog>
 							<Button className='gap-2' onClick={() => router.push("/dashboard/admin/employees/create")}>
 								<Plus className='h-4 w-4' />
 								Create New

@@ -6,6 +6,8 @@ import { Package, CheckCircle, XCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
+import { usePendingAction } from "@/lib/use-pending-action";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { showAlert, toast } from "@/lib/notify";
@@ -26,14 +28,15 @@ import {
 } from "./inventory-request-approval-actions";
 
 /** A "Reject" button that asks for an optional reason in a dialog. */
-function RejectButton({ title, description, label, onReject, size = "sm", testId }: { title: string; description: string; label: string; onReject: (reason: string) => Promise<boolean>; size?: "sm" | "xs"; testId?: string }) {
+function RejectButton({ title, description, label, onReject, size = "sm", testId, disabled = false }: { title: string; description: string; label: string; onReject: (reason: string) => Promise<boolean>; size?: "sm" | "xs"; testId?: string; disabled?: boolean }) {
 	const [open, setOpen] = useState(false);
 	const [reason, setReason] = useState("");
-	const [busy, setBusy] = useState(false);
+	const reject = usePendingAction();
+	const busy = reject.pending;
 	return (
 		<Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
 			<DialogTrigger asChild>
-				<Button size='sm' variant='destructive' className={size === "xs" ? "h-7 px-2 text-xs" : ""} data-testid={testId}>
+				<Button size='sm' variant='destructive' className={size === "xs" ? "h-7 px-2 text-xs" : ""} data-testid={testId} disabled={disabled}>
 					<XCircle className='h-4 w-4 mr-1' />
 					{label}
 				</Button>
@@ -51,23 +54,20 @@ function RejectButton({ title, description, label, onReject, size = "sm", testId
 				</div>
 				<DialogFooter>
 						<Button variant='outline' onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
-						<Button
+						<PendingButton
 							variant='destructive'
-							disabled={busy}
-							onClick={async () => {
-								setBusy(true);
-								try {
+							pending={busy}
+							onClick={() =>
+								reject.run(async () => {
 									if (await onReject(reason)) {
 										setOpen(false);
 										setReason("");
 									}
-								} finally {
-									setBusy(false);
-								}
-							}}
+								})
+							}
 						>
-							{busy ? "Rejecting..." : "Confirm Rejection"}
-						</Button>
+							Confirm Rejection
+						</PendingButton>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
@@ -89,16 +89,17 @@ interface RequestGroupCardProps {
 
 /** Approver view of a request with several items for one apartment: one card, one row per item. */
 export function RequestGroupCard({ lines, groupId, role, highlightLineId = null, onApprovalChange }: RequestGroupCardProps) {
-	const [busy, setBusy] = useState<string | null>(null);
+	const action = usePendingAction();
+	const busy = action.pending;
 	const first = lines[0];
 	const status = entryStatus(lines);
 	const pendingLines = lines.filter((l) => l.status === "PENDING");
 	const shortLineCount = pendingLines.filter((l) => requestShortfall(l.quantity, l.inventory.quantity) > 0).length;
 	const { notes: ownNotes } = splitRejection(first.notes);
 
+	// One lock for every button of the card (approve/reject, whole group or one line); the clicked one shows the spinner
 	const run = async (key: string, call: () => Promise<ApprovalResult>, quiet = false): Promise<boolean> => {
-		try {
-			setBusy(key);
+		const done = await action.run(async () => {
 			const result = await call();
 			if (!result.success) {
 				showAlert(result.message);
@@ -107,13 +108,8 @@ export function RequestGroupCard({ lines, groupId, role, highlightLineId = null,
 			if (!quiet) toast.success(result.message);
 			onApprovalChange?.();
 			return true;
-		} catch (error) {
-			console.error("Error updating request:", error);
-			showAlert("Something went wrong. Please try again.");
-			return false;
-		} finally {
-			setBusy(null);
-		}
+		}, key);
+		return done === true;
 	};
 
 	return (
@@ -142,17 +138,19 @@ export function RequestGroupCard({ lines, groupId, role, highlightLineId = null,
 
 				{pendingLines.length > 0 && (
 					<div className='flex gap-2'>
-						<Button
+						<PendingButton
 							size='sm'
 							className='bg-green-600 hover:bg-green-700'
-							disabled={busy !== null}
+							pending={action.is("group-approve")}
+							disabled={busy}
 							onClick={() => run("group-approve", () => approveInventoryRequestGroup(groupId))}
 							data-testid='group-approve'
 						>
 							<CheckCircle className='h-4 w-4 mr-1' />
-							{busy === "group-approve" ? "Approving..." : lines.length === pendingLines.length ? "Approve all" : `Approve remaining (${pendingLines.length})`}
-						</Button>
+							{lines.length === pendingLines.length ? "Approve all" : `Approve remaining (${pendingLines.length})`}
+						</PendingButton>
 						<RejectButton
+							disabled={busy}
 							title='Reject Request'
 							description={`Reject ${pendingLines.length === 1 ? "the remaining item" : `all ${pendingLines.length} pending items`} requested by ${first.employee.fullName}`}
 							label={lines.length === pendingLines.length ? "Reject all" : `Reject remaining (${pendingLines.length})`}
@@ -209,18 +207,20 @@ export function RequestGroupCard({ lines, groupId, role, highlightLineId = null,
 							</div>
 							{line.status === "PENDING" && (
 								<div className='flex gap-2'>
-									<Button
+									<PendingButton
 										size='sm'
 										className='h-7 px-2 text-xs bg-green-600 hover:bg-green-700'
-										disabled={busy !== null || short}
+										pending={action.is(`approve-${line.id}`)}
+										disabled={busy || short}
 										onClick={() => run(`approve-${line.id}`, () => approveInventoryRequest(line.id))}
 										title={short ? translateMessage("Not enough stock yet. Approve after the item is restocked.") : undefined}
 										data-testid='line-approve'
 									>
 										<CheckCircle className='h-3 w-3 mr-1' />
-										{busy === `approve-${line.id}` ? "..." : "Approve"}
-									</Button>
+										Approve
+									</PendingButton>
 									<RejectButton
+										disabled={busy}
 										size='xs'
 										title='Reject item'
 										description={`Reject ${line.inventory.itemName} requested by ${line.employee.fullName}`}

@@ -9,6 +9,7 @@ import { ExternalLink, FileText, Pencil, Receipt, Undo2 } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { translateMessage } from "@/lib/messages-ar";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -436,8 +437,10 @@ export function VoidDialog({ open, onOpenChange, title, run }: { open: boolean; 
 				{error && <p className='rounded border border-red-200 bg-red-50 p-3 text-sm text-red-600'>{error}</p>}
 				<AlertDialogFooter className='gap-2'>
 					<AlertDialogCancel disabled={busy}>Back</AlertDialogCancel>
-					<AlertDialogAction onClick={confirm} disabled={busy} className='bg-red-600 hover:bg-red-700'>
-						{busy ? "Working..." : "Void"}
+					<AlertDialogAction asChild>
+						<PendingButton onClick={confirm} pending={busy} className='bg-red-600 hover:bg-red-700'>
+							Void
+						</PendingButton>
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>

@@ -12,7 +12,8 @@ import { Card } from "@/components/ui/card";
 import PageHeader from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Pencil, Package, Banknote, MapPin, Building2, Barcode, Tag, FileText, Calendar, ArrowLeft, Plus, Globe, Trash2, FolderTree, Scale, ArrowRight } from "lucide-react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AsyncAlertDialog, AsyncAlertDialogAction } from "@/components/ui/async-alert-dialog";
 import { toast } from "@/lib/notify";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateInventoryItem, deleteInventoryItem } from "./inventory-actions";
@@ -223,7 +224,7 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 						Edit Item
 					</Button>
 					{role === "admin" && (
-						<AlertDialog>
+						<AsyncAlertDialog>
 							<AlertDialogTrigger asChild>
 								<Button variant='destructive' className='flex items-center gap-2' disabled={isLoading}>
 									<Trash2 size={16} />
@@ -239,12 +240,12 @@ const InventoryItemCard: React.FC<InventoryItemCardProps> = ({ item, role = "inv
 								</AlertDialogHeader>
 								<AlertDialogFooter>
 									<AlertDialogCancel>Cancel</AlertDialogCancel>
-									<AlertDialogAction onClick={handleDelete} className='bg-red-600 hover:bg-red-700' disabled={isLoading}>
+									<AsyncAlertDialogAction onClick={handleDelete} className='bg-red-600 hover:bg-red-700' disabled={isLoading}>
 										{isLoading ? "Deleting..." : "Delete Item"}
-									</AlertDialogAction>
+									</AsyncAlertDialogAction>
 								</AlertDialogFooter>
 							</AlertDialogContent>
-						</AlertDialog>
+						</AsyncAlertDialog>
 					)}
 				</div>
 				}

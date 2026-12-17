@@ -133,6 +133,9 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
 		}
@@ -153,6 +156,9 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
 		}
@@ -187,6 +193,9 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
 		}
@@ -233,6 +242,9 @@ export default function LeaveSection({ rows, employeesBase, recordFor, today, em
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
 		}

@@ -21,7 +21,8 @@ import { generateComplaintPdfById } from "./reportActions";
 // shadcn dialog + inputs
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AsyncAlertDialog, AsyncAlertDialogAction } from "@/components/ui/async-alert-dialog";
 
 // Signature canvas
 import SignatureCanvas from "react-signature-canvas";
@@ -663,7 +664,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 					Filed: {complaint.createdAt}
 				</p>
 				{complaint.currentUser.role === "ADMIN" && (
-					<AlertDialog>
+					<AsyncAlertDialog>
 						<AlertDialogTrigger asChild>
 							<Button variant='destructive' size='sm' disabled={workBusy}>
 								<XCircle className='w-4 h-4 mr-1' />
@@ -677,12 +678,12 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 							</AlertDialogHeader>
 							<AlertDialogFooter>
 								<AlertDialogCancel>Cancel</AlertDialogCancel>
-								<AlertDialogAction onClick={handleDeleteComplaint} className='bg-red-600 hover:bg-red-700' disabled={workBusy}>
+								<AsyncAlertDialogAction onClick={handleDeleteComplaint} className='bg-red-600 hover:bg-red-700' disabled={workBusy}>
 									{isWorkTimesLoading ? "Deleting..." : "Delete"}
-								</AlertDialogAction>
+								</AsyncAlertDialogAction>
 							</AlertDialogFooter>
 						</AlertDialogContent>
-					</AlertDialog>
+					</AsyncAlertDialog>
 				)}
 			</div>
 		</div>

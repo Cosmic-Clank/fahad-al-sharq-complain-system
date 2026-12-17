@@ -10,7 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AsyncAlertDialog, AsyncAlertDialogAction } from "@/components/ui/async-alert-dialog";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Loading } from "@/components/ui/loading";
 import { AlertTriangle, ChevronLeft, ChevronRight, Coins, Pencil, Plus, Trash2, Wallet } from "lucide-react";
@@ -83,6 +84,9 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Allowance action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsSaving(false);
 		}
@@ -140,8 +144,9 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 			() => setPaymentDialogOpen(false)
 		);
 
-	const DeleteButton = ({ title, description, onConfirm }: { title: string; description: string; onConfirm: () => void }) => (
-		<AlertDialog>
+	// Called as a function, not rendered as <DeleteButton/>: a component defined here would be a new type on every render and lose its open/pending state
+	const renderDeleteButton = ({ title, description, onConfirm }: { title: string; description: string; onConfirm: () => unknown }) => (
+		<AsyncAlertDialog>
 			<AlertDialogTrigger asChild>
 				<Button variant='ghost' size='sm' className='text-red-600' aria-label={title}>
 					<Trash2 className='w-3.5 h-3.5' />
@@ -154,12 +159,12 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 				</AlertDialogHeader>
 				<AlertDialogFooter>
 					<AlertDialogCancel>Cancel</AlertDialogCancel>
-					<AlertDialogAction onClick={onConfirm} className='bg-red-600 hover:bg-red-700'>
+					<AsyncAlertDialogAction onClick={onConfirm} className='bg-red-600 hover:bg-red-700'>
 						Delete
-					</AlertDialogAction>
+					</AsyncAlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>
-		</AlertDialog>
+		</AsyncAlertDialog>
 	);
 
 	return (
@@ -247,11 +252,11 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 											<Button variant='ghost' size='sm' onClick={() => openEditAllowance(a)} aria-label='Edit allowance'>
 												<Pencil className='w-3.5 h-3.5' />
 											</Button>
-											<DeleteButton
-												title='Delete allowance?'
-												description={`${allowanceName(a)} of AED ${aed(a.amount)} will disappear from every payslip month it covered (${a.effectiveFrom}${a.endMonth ? ` to ${a.endMonth}` : " onwards"}). To stop it from a month on, edit it and set its last month instead.`}
-												onConfirm={() => run(() => deleteEmployeeAllowance(a.id))}
-											/>
+											{renderDeleteButton({
+												title: "Delete allowance?",
+												description: `${allowanceName(a)} of AED ${aed(a.amount)} will disappear from every payslip month it covered (${a.effectiveFrom}${a.endMonth ? ` to ${a.endMonth}` : " onwards"}). To stop it from a month on, edit it and set its last month instead.`,
+												onConfirm: () => run(() => deleteEmployeeAllowance(a.id)),
+											})}
 										</TableCell>
 									</TableRow>
 								);
@@ -322,7 +327,7 @@ export default function AllowancesSection({ userId, month, monthText, prevMonth,
 											<Button variant='ghost' size='sm' onClick={() => openEditPayment(p)} aria-label='Edit payment'>
 												<Pencil className='w-3.5 h-3.5' />
 											</Button>
-											<DeleteButton title='Delete payment?' description={`${PAY_KIND_LABELS[p.kind]} of AED ${aed(p.amount)} for ${monthText}. It will disappear from that month's payslip.`} onConfirm={() => run(() => deleteMonthlyPayment(p.id))} />
+											{renderDeleteButton({ title: "Delete payment?", description: `${PAY_KIND_LABELS[p.kind]} of AED ${aed(p.amount)} for ${monthText}. It will disappear from that month's payslip.`, onConfirm: () => run(() => deleteMonthlyPayment(p.id)) })}
 										</TableCell>
 									</TableRow>
 								))}

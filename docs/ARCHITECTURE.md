@@ -637,6 +637,36 @@ sidebars were plain `<a href>` links, so every click reloaded the whole app with
   refreshed by `router.refresh()` after logging materials).
 - **Notifications** open their link first and save "read" in the background; the store shows it read until a request started after the save returns.
 
+## Save feedback (what a click shows)
+
+Every click that saves something answers at once. Two tiers; **when unsure, use tier A.**
+- **Tier A, pending state (the default, and required for money, stock, approvals and rejections, signatures, deletes, payroll, leave
+  decisions, attendance, restocks, purchase orders, returns, user and role changes).** The button shows a spinner and is disabled from
+  the click until the action returns, so it cannot be submitted twice; the screen changes only after the server confirms. On failure the
+  translated error toast shows (`lib/notify.ts`) and the form, dialog and typed text stay as they were. Building blocks:
+  - `PendingButton` (`components/ui/pending-button.tsx`): shadcn `Button` with `pending` (spinner in front of the label, its own icon
+    hidden, `aria-busy`, disabled). Other controls that must not be used meanwhile get `disabled` from the same flag.
+  - `usePendingAction()` (`lib/use-pending-action.ts`): `run(task, key?)` marks the action pending, ignores a second call while one runs
+    (a ref lock: a plain `disabled` state only takes effect on the next render, so two submits in one frame both got through), and turns
+    a thrown error into the "Something went wrong" toast. `pending` disables everything, `is(key)` puts the spinner on the clicked button only.
+  - `AsyncAlertDialog` + `AsyncAlertDialogAction` (`components/ui/async-alert-dialog.tsx`): drop-in for `AlertDialog` /
+    `AlertDialogAction` on every confirm and delete question. The dialog stays open with a spinner on the confirm button until the server answers
+    (Esc, the overlay and Cancel are ignored meanwhile), then closes; a handler returning `false` keeps it open. Do not define the dialog
+    as a component inside a component (it would remount on every render and lose its state); call a render function instead.
+  - A form that leaves the page on success (`router.push`) must stay pending until the page changes: set `leaving = true` on success and
+    skip the `finally` reset (otherwise the button is live again before the navigation and the record can be created twice).
+    A save that refreshes in place keeps `router.refresh()` (see Navigation and loading).
+  - Existing `isBusy` / `saving` flags stay; they just feed `PendingButton`'s `pending`. Every `try` needs a `catch` that toasts,
+    otherwise a failed request only ends up in the console.
+- **Tier B, instant with automatic rollback (only low-stakes actions that almost never fail and are easy to undo).** React 19
+  `useOptimistic` inside a transition: the screen shows the expected result at once, the guess is dropped when the action settles (so a
+  failure puts things back by itself) and a toast says why. Used for: marking a notification read (the page list, `NotificationsClient`),
+  the bell's mark-one-read and mark-all-read (a module store, so the override plus a reload in `lib/dashboard-status-client.ts` plays the
+  role of `useOptimistic`: `markNotificationReadLocally` / `markAllNotificationsReadLocally`, then the real state is fetched either way),
+  and moving an item group up or down (`ItemGroupsClient`: only an order, the server renumbers the siblings). The page's "Mark all as read"
+  button stays tier A (its rows are separate components with their own state).
+  Never optimistic: anything that moves money or stock, approvals, deletes, signatures, payroll, leave or attendance, user or role changes.
+
 ## Cross-cutting conventions
 
 - **Clickable table rows:** a row that leads somewhere is a `LinkRow` (`components/ui/link-row.tsx`;

@@ -5,6 +5,7 @@ import React, { useMemo, useState } from "react";
 import { useNavRouter } from "@/lib/use-nav-router";
 import { Package, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ItemsCombobox } from "@/components/ItemsCombobox";
@@ -85,11 +86,13 @@ export function ReturnForm({ mode, technicians, doneHref }: { mode: "technician"
 		if (Object.keys(problems).length > 0) return setError("Please fix the items marked in red.");
 		setError(null);
 		setBusy(true);
+		let leaving = false;
 		try {
 			const payload = { reason: note, lines: lines.map((l) => ({ inventoryId: Number(l.inventoryId), quantity: Number(l.quantity) })) };
 			const res = mode === "direct" ? await recordDirectInventoryReturn({ ...payload, employeeId: technician!.id }) : await createInventoryReturn(payload);
 			if (res.success) {
 				toast.success(res.message);
+				leaving = true; // stay pending while the page changes, so a second click cannot record the return twice
 				router.push(doneHref);
 				router.refresh();
 			} else {
@@ -100,7 +103,7 @@ export function ReturnForm({ mode, technicians, doneHref }: { mode: "technician"
 			console.error("Error submitting return:", err);
 			setError(translateMessage("Something went wrong. Please try again."));
 		} finally {
-			setBusy(false);
+			if (!leaving) setBusy(false);
 		}
 	};
 
@@ -231,10 +234,10 @@ export function ReturnForm({ mode, technicians, doneHref }: { mode: "technician"
 
 			{error && <p className='text-red-500 text-sm bg-red-50 border border-red-200 rounded p-3'>{error}</p>}
 
-			<Button type='submit' className='w-full' disabled={busy || nothingToReturn || lines.some((l) => !l.inventoryId)}>
+			<PendingButton type='submit' className='w-full' pending={busy} disabled={nothingToReturn || lines.some((l) => !l.inventoryId)}>
 				<Undo2 className='h-4 w-4 mr-2' />
-				{busy ? "Saving..." : mode === "direct" ? "Record Return" : "Send Return"}
-			</Button>
+				{mode === "direct" ? "Record Return" : "Send Return"}
+			</PendingButton>
 		</form>
 	);
 }

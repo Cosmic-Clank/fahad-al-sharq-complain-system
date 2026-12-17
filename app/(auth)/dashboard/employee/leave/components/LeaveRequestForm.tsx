@@ -67,6 +67,9 @@ export default function LeaveRequestForm({ today, signatureRequired, signatureRe
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsSaving(false);
 		}

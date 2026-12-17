@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { askConfirm, toast } from "@/lib/notify";
 import { cancelMyLeave } from "../actions";
 
@@ -21,14 +21,17 @@ export default function CancelLeaveButton({ leaveId }: { leaveId: number }) {
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsBusy(false);
 		}
 	};
 
 	return (
-		<Button type='button' variant='outline' size='sm' className='text-red-600' onClick={handleCancel} disabled={isBusy}>
+		<PendingButton type='button' variant='outline' size='sm' className='text-red-600' onClick={handleCancel} pending={isBusy}>
 			Cancel request
-		</Button>
+		</PendingButton>
 	);
 }

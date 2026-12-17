@@ -6,12 +6,12 @@ import { Pencil, Plus, Ruler, Trash2 } from "lucide-react";
 import { toast } from "@/lib/notify";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
 import { Card } from "@/components/ui/card";
 import PageHeader from "@/components/PageHeader";
 import EmptyState from "@/components/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loading } from "@/components/ui/loading";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -35,6 +35,9 @@ export default function UnitsClient({ units }: { units: CustomUnitRow[] }) {
 				toast.success(result.message);
 				router.refresh();
 			} else toast.error(result.message);
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setBusyId(null);
 		}
@@ -50,6 +53,9 @@ export default function UnitsClient({ units }: { units: CustomUnitRow[] }) {
 				setDeleting(null);
 				router.refresh();
 			} else toast.error(result.message);
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setBusyId(null);
 		}
@@ -138,9 +144,9 @@ export default function UnitsClient({ units }: { units: CustomUnitRow[] }) {
 											<Button variant='ghost' size='sm' onClick={() => setDialog({ mode: "edit", unit: u })} disabled={busyId === u.id} aria-label={`Edit ${u.name}`}>
 												<Pencil className='h-4 w-4' />
 											</Button>
-											<Button variant='outline' size='sm' onClick={() => toggleActive(u)} disabled={busyId === u.id}>
+											<PendingButton variant='outline' size='sm' onClick={() => toggleActive(u)} pending={busyId === u.id}>
 												{u.isActive ? "Deactivate" : "Reactivate"}
-											</Button>
+											</PendingButton>
 											{used === 0 && (
 												<Button variant='ghost' size='sm' onClick={() => setDeleting(u)} disabled={busyId === u.id} aria-label={`Delete ${u.name}`}>
 													<Trash2 className='h-4 w-4 text-red-600' />
@@ -166,8 +172,17 @@ export default function UnitsClient({ units }: { units: CustomUnitRow[] }) {
 					</AlertDialogHeader>
 					<AlertDialogFooter className='gap-2'>
 						<AlertDialogCancel disabled={busyId !== null}>Cancel</AlertDialogCancel>
-						<AlertDialogAction onClick={confirmDelete} disabled={busyId !== null} className='bg-red-600 hover:bg-red-700'>
-							Delete Unit
+						<AlertDialogAction asChild>
+							<PendingButton
+								pending={deleting !== null && busyId === deleting.id}
+								disabled={busyId !== null}
+								className='bg-red-600 hover:bg-red-700'
+								onClick={(e) => {
+									e.preventDefault(); // keep the dialog open, with the spinner, until the server answers
+									void confirmDelete();
+								}}>
+								Delete Unit
+							</PendingButton>
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				</AlertDialogContent>
@@ -212,6 +227,9 @@ function UnitDialog({ state, onClose }: { state: DialogState; onClose: () => voi
 			toast.success(result.message);
 			onClose();
 			router.refresh();
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setSaving(false);
 		}
@@ -268,9 +286,9 @@ function UnitDialog({ state, onClose }: { state: DialogState; onClose: () => voi
 						<Button type='button' variant='outline' onClick={onClose} disabled={saving}>
 							Cancel
 						</Button>
-						<Button type='submit' disabled={saving}>
-							{saving ? <Loading /> : shown?.mode === "edit" ? "Save" : "Add Unit"}
-						</Button>
+						<PendingButton type='submit' pending={saving}>
+							{shown?.mode === "edit" ? "Save" : "Add Unit"}
+						</PendingButton>
 					</DialogFooter>
 				</form>
 			</DialogContent>

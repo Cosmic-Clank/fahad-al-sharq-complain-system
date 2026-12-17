@@ -8,7 +8,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { toast } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useNavRouter } from "@/lib/use-nav-router";
-import { allNotificationsReadSaved, markNotificationReadLocally, notificationReadSaved, refreshDashboardStatus, useDashboardStatus, useDashboardStatusPolling } from "@/lib/dashboard-status-client";
+import { NOTIFICATION_MESSAGES } from "@/lib/notification-types";
+import { allNotificationsReadSettled, markAllNotificationsReadLocally, markNotificationReadLocally, notificationReadSaved, refreshDashboardStatus, useDashboardStatus, useDashboardStatusPolling } from "@/lib/dashboard-status-client";
 import { markAllNotificationsRead, markNotificationRead, type NotificationRow } from "./notification-actions";
 import { NotificationIcon, timeAgo } from "./NotificationParts";
 
@@ -37,20 +38,28 @@ export default function NotificationBell({ base }: { base: string }) {
 			router.push(n.link);
 		}
 		if (!n.read) {
+			// Tier B (docs/ARCHITECTURE.md, "Save feedback"): shown read already; if the save fails the reload in
+			// notificationReadSaved puts the real (unread) state back and the toast says why.
 			markNotificationRead(n.id)
-				.catch(() => {
-					// the refresh below shows the true state
+				.then((result) => {
+					if (!result.success) toast.error(NOTIFICATION_MESSAGES.failed);
 				})
+				.catch(() => toast.error(NOTIFICATION_MESSAGES.failed))
 				.finally(() => notificationReadSaved(n.id));
 		}
 	};
 
+	// Tier B as well: the badge and rows turn read at once; allNotificationsReadSettled reloads the real state either way
 	const markAll = async () => {
-		const result = await markAllNotificationsRead();
-		if (result.success) {
-			allNotificationsReadSaved();
-		} else {
-			toast.error(result.message);
+		markAllNotificationsReadLocally();
+		try {
+			const result = await markAllNotificationsRead();
+			if (!result.success) toast.error(result.message);
+		} catch (error) {
+			console.error("Marking all notifications read failed:", error);
+			toast.error(NOTIFICATION_MESSAGES.failed);
+		} finally {
+			await allNotificationsReadSettled();
 		}
 	};
 

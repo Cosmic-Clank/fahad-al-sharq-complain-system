@@ -5,6 +5,8 @@ import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PendingButton } from "@/components/ui/pending-button";
+import { usePendingAction } from "@/lib/use-pending-action";
 import { Package, CheckCircle, XCircle } from "lucide-react";
 import { approveInventoryRequest, rejectInventoryRequest } from "./inventory-request-approval-actions";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -29,33 +31,27 @@ interface RequestApprovalCardProps {
 }
 
 export function RequestApprovalCard({ request, approverId, role, highlight = false, onApprovalChange }: RequestApprovalCardProps) {
-	const [isApproving, setIsApproving] = useState(false);
-	const [isRejecting, setIsRejecting] = useState(false);
+	// One lock for approve and reject: while either runs, both buttons are off
+	const decision = usePendingAction();
+	const isApproving = decision.is("approve");
+	const isRejecting = decision.is("reject");
 	const [rejectionReason, setRejectionReason] = useState("");
 	const [isRejectionDialogOpen, setIsRejectionDialogOpen] = useState(false);
 
 	const { notes: ownNotes, rejection } = splitRejection(request.notes);
 
-	const handleApprove = async () => {
-		try {
-			setIsApproving(true);
+	const handleApprove = () =>
+		decision.run(async () => {
 			const result = await approveInventoryRequest(request.id, approverId);
 			if (!result.success) {
 				showAlert(result.message);
 				return;
 			}
 			onApprovalChange?.();
-		} catch (error) {
-			console.error("Error approving request:", error);
-			showAlert("Something went wrong. Please try again.");
-		} finally {
-			setIsApproving(false);
-		}
-	};
+		}, "approve");
 
-	const handleReject = async () => {
-		try {
-			setIsRejecting(true);
+	const handleReject = () =>
+		decision.run(async () => {
 			const result = await rejectInventoryRequest(request.id, approverId, rejectionReason);
 			if (!result.success) {
 				showAlert(result.message);
@@ -64,13 +60,7 @@ export function RequestApprovalCard({ request, approverId, role, highlight = fal
 			setIsRejectionDialogOpen(false);
 			setRejectionReason("");
 			onApprovalChange?.();
-		} catch (error) {
-			console.error("Error rejecting request:", error);
-			showAlert("Something went wrong. Please try again.");
-		} finally {
-			setIsRejecting(false);
-		}
-	};
+		}, "reject");
 
 	const getStatusColor = (status: string) => {
 		switch (status) {
@@ -201,20 +191,21 @@ export function RequestApprovalCard({ request, approverId, role, highlight = fal
 					{/* Action Buttons */}
 					{isPending && (
 						<div className='flex gap-2 pt-2'>
-							<Button
+							<PendingButton
 								size='sm'
 								className='flex-1 bg-green-600 hover:bg-green-700'
 								onClick={handleApprove}
-								disabled={isApproving || shortBy > 0}
+								pending={isApproving}
+								disabled={decision.pending || shortBy > 0}
 								title={shortBy > 0 ? translateMessage("Not enough stock yet. Approve after the item is restocked.") : undefined}
 								data-testid='request-approve'
 							>
 								<CheckCircle className='h-4 w-4 mr-1' />
-								{isApproving ? "Approving..." : "Approve"}
-							</Button>
+								Approve
+							</PendingButton>
 							<Dialog open={isRejectionDialogOpen} onOpenChange={(o) => !isRejecting && setIsRejectionDialogOpen(o)}>
 								<DialogTrigger asChild>
-									<Button size='sm' variant='destructive' className='flex-1'>
+									<Button size='sm' variant='destructive' className='flex-1' disabled={decision.pending}>
 										<XCircle className='h-4 w-4 mr-1' />
 										Reject
 									</Button>
@@ -246,13 +237,13 @@ export function RequestApprovalCard({ request, approverId, role, highlight = fal
 											>
 												Cancel
 											</Button>
-											<Button
+											<PendingButton
 												variant='destructive'
 												onClick={handleReject}
-												disabled={isRejecting}
+												pending={isRejecting}
 											>
-												{isRejecting ? "Rejecting..." : "Confirm Rejection"}
-											</Button>
+												Confirm Rejection
+											</PendingButton>
 									</DialogFooter>
 								</DialogContent>
 							</Dialog>

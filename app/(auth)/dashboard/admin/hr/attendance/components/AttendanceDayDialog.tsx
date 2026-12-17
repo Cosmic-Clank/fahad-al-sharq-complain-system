@@ -94,6 +94,9 @@ export default function AttendanceDayDialog({ open, onOpenChange, employee, date
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsSaving(false);
 		}
@@ -110,6 +113,9 @@ export default function AttendanceDayDialog({ open, onOpenChange, employee, date
 			} else {
 				toast.error(result.message);
 			}
+		} catch (error) {
+			console.error("Action failed:", error);
+			toast.error("Something went wrong. Please try again.");
 		} finally {
 			setIsDeleting(false);
 		}

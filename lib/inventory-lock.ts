@@ -13,7 +13,8 @@ type Tx = Pick<Prisma.TransactionClient, "$queryRaw">;
 export async function lockInventoryItems(tx: Tx, ids: number[]): Promise<void> {
 	const unique = [...new Set(ids)].filter((id) => Number.isInteger(id)).sort((a, b) => a - b);
 	if (unique.length === 0) return;
-	await tx.$queryRaw`SELECT "id" FROM "Inventory" WHERE "id" IN (${Prisma.join(unique)}) ORDER BY "id" FOR NO KEY UPDATE`;
+	// One Prisma.sql object, never a Prisma.join nested in a $queryRaw`...` template (see restock-cost-actions loadAggregates).
+	await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Inventory" WHERE "id" IN (${Prisma.join(unique)}) ORDER BY "id" FOR NO KEY UPDATE`);
 }
 
 /** Locks every item that uses a custom unit (before that unit's "allow decimals" is turned off). */

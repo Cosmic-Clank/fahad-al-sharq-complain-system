@@ -271,7 +271,9 @@ type AggRow = {
 async function loadAggregates(range: { from?: Date; to?: Date }): Promise<AggRow[]> {
 	const fromSql = range.from ? Prisma.sql`AND "createdAt" >= ${range.from}` : Prisma.empty;
 	const toSql = range.to ? Prisma.sql`AND "createdAt" <= ${range.to}` : Prisma.empty;
-	return prismaClient.$queryRaw<AggRow[]>`
+	// One Prisma.sql object, not fragments nested in a $queryRaw`...` template: in the dev server the shared client can come
+	// from another bundle layer, whose Sql class doesn't recognise these fragments (they became $1 parameters: syntax error).
+	return prismaClient.$queryRaw<AggRow[]>(Prisma.sql`
 		SELECT
 			to_char("createdAt" + interval '4 hours', 'YYYY-MM') AS month,
 			("transactionType" = 'PURCHASE_RETURN') AS is_return,
@@ -288,7 +290,7 @@ async function loadAggregates(range: { from?: Date; to?: Date }): Promise<AggRow
 				"transactionType" = 'PURCHASE_RETURN'
 				OR ("transactionType" = 'ADD' AND ("notes" IS NULL OR "notes" NOT IN (${Prisma.join(NOT_RESTOCK_NOTES)})))
 			)
-		GROUP BY 1, 2`;
+		GROUP BY 1, 2`);
 }
 
 const asAggregate = (rows: AggRow[]): FilsAggregate => ({

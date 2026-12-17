@@ -19,7 +19,8 @@ export function AppHeader({ name, title, base }: { name: string; title: string; 
 			<div className='flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6'>
 				<SidebarTrigger className='-ml-1' />
 				<Separator orientation='vertical' className='mx-2 data-[orientation=vertical]:h-4' />
-				<h1 className='text-base font-medium'>{title}</h1>
+				{/* not an h1: each page's PageHeader title is the page's one h1 */}
+				<p className='text-base font-medium'>{title}</p>
 				<div className='ml-auto flex items-center gap-2'>
 					<NotificationBell base={base} />
 					<Avatar>

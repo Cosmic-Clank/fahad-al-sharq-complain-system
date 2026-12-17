@@ -22,20 +22,21 @@ import {
 	type ComplaintStatusCounts,
 } from "./complaints-list";
 
+// Text columns sort trimmed, so a value saved with leading spaces does not jump to the top.
 const SORT_SQL: Record<ComplaintSortId, Prisma.Sql> = {
 	id: Prisma.sql`id`,
 	type: Prisma.sql`(CASE WHEN "isPrivate" THEN 'Private' ELSE 'Public' END)`,
-	assignedTo: Prisma.sql`lower(NULLIF("assignedTo", ''))`,
-	customerName: Prisma.sql`lower(NULLIF("customerName", ''))`,
-	customerEmail: Prisma.sql`lower(NULLIF("customerEmail", ''))`,
-	customerPhone: Prisma.sql`NULLIF("customerPhone", '')`,
-	buildingName: Prisma.sql`lower(NULLIF("buildingName", ''))`,
-	apartmentNumber: Prisma.sql`lower(NULLIF("apartmentNumber", ''))`,
+	assignedTo: Prisma.sql`lower(NULLIF(btrim("assignedTo"), ''))`,
+	customerName: Prisma.sql`lower(NULLIF(btrim("customerName"), ''))`,
+	customerEmail: Prisma.sql`lower(NULLIF(btrim("customerEmail"), ''))`,
+	customerPhone: Prisma.sql`NULLIF(btrim("customerPhone"), '')`,
+	buildingName: Prisma.sql`lower(NULLIF(btrim("buildingName"), ''))`,
+	apartmentNumber: Prisma.sql`lower(NULLIF(btrim("apartmentNumber"), ''))`,
 	convenientTime: Prisma.sql`"convenientTimeOrder"`,
-	description: Prisma.sql`lower(NULLIF(description, ''))`,
+	description: Prisma.sql`lower(NULLIF(btrim(description), ''))`,
 	createdAt: Prisma.sql`"createdAt"`,
 	status: Prisma.sql`status`,
-	completedBy: Prisma.sql`lower(NULLIF("completedBy", ''))`,
+	completedBy: Prisma.sql`lower(NULLIF(btrim("completedBy"), ''))`,
 	workedOn: Prisma.sql`"workedOn"`,
 };
 

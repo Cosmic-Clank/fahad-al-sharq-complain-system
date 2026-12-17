@@ -1,5 +1,9 @@
 # UI audit (every dashboard page against the UI standard)
 
+**Status 2026-12-17: done.** Batches 0 and T (wave 1) and 1 to 6 (wave 2) are merged into master: every page listed below as
+"not yet compliant" was moved onto the standard. This file stays as the record of what was found; new pages follow
+"UI standard" in `docs/ARCHITECTURE.md`. What the batches could not check in a browser is in `docs/STATE.md`, "Known issues".
+
 Audited 2026-12-16 against "UI standard" in `docs/ARCHITECTURE.md`. Goal of the sweep: every
 page looks and behaves like one app **without changing what it does**. This file is the
 brief for the fix sessions: file paths, concrete differences, and the batches.

@@ -58,7 +58,8 @@ forms) and `login/actions.ts`.
 (`lib/complaints-list-server.ts`, a `DISTINCT ON` of each complaint's latest work time); elsewhere it is computed in code.
 
 **Lists (paged in the database since 2026-12-16):** the 16 list routes (admin + technician, normal + `*IsPrivate`)
-render `ComplaintsTable` (server) with the page's `searchParams` → `getComplaintsPage` (`lib/complaints-list-server.ts`)
+render `ComplaintsTable` (server; it builds the `PageHeader` title per status, and `privateNav` marks the `*IsPrivate` routes,
+which still list ALL complaints with the same titles) with the page's `searchParams` → `getComplaintsPage` (`lib/complaints-list-server.ts`)
 → `data-table.tsx` (client, `DataGrid` in server mode). Only ONE page of rows reaches the browser (it used to be every
 complaint, about 2.8 MB of row data). Everything is in the URL: `page`, `size` (10-50), `sort` (`id` / `-id`, any column),
 `emirate`, `building` (building id), `from` / `to` (Dubai days), `type` (`public` / `private`), `q` (id, customer, phone,
@@ -664,8 +665,8 @@ How a dashboard page must look and behave so the app reads as one product. Writt
 2026-12-16 from the pattern the newest pages already share (Suppliers, Low Stock,
 Item Groups, Purchase Returns, Restock Costs, Buildings, Purchase Orders, Usage by
 Building, Document Alerts, Salary Summary). `docs/UI-AUDIT.md` lists every page against
-this standard and the fix batches. Items marked **DECISION NEEDED** are places where the
-codebase really splits in two; they are not settled until the client/owner picks.
+this standard and the fix batches. Every decision was taken on 2026-12-16 and the sweep is done
+(Batches 0, T and 1 to 6 merged into master on 2026-12-17); new pages follow this section.
 
 ### Page wrapper and header strip
 
@@ -682,7 +683,10 @@ codebase really splits in two; they are not settled until the client/owner picks
 - **Headings:** page title is the only `h1` (`text-3xl font-bold`). Section titles inside a page are `h2`
   `text-lg font-semibold` (optionally with a `h-5 w-5 text-primary` icon). Card-internal titles are `h3 font-semibold`
   (`text-sm` when small). Never use `h2`/`CardTitle text-2xl` as the page title, and never `text-2xl` for a page title.
-  `text-2xl font-bold` is for big numbers in stat cards only.
+  `text-2xl font-bold` is for big numbers in stat cards only. The layout header's title (`shell/AppHeader.tsx`) is a `<p>`,
+  so the `PageHeader` title really is the page's one `h1`.
+- **Toolbar cards:** shadcn `Card` is `flex-col` by default; a toolbar card (filters, buttons in a row) needs
+  `flex-row flex-wrap items-center justify-between gap-3`.
 - A page must not render anything above the strip (alerts, banners go below it).
 
 - **Shared parts (Batch 0, built):** use these instead of copying the markup.
@@ -786,11 +790,14 @@ codebase really splits in two; they are not settled until the client/owner picks
   only for read-only detail). Always `DialogHeader` (title + one-line description), body `space-y-3 py-2`, `DialogFooter`
   with Cancel (outline) then the primary button; Escape and the outside click must not lose typed data silently while saving
   (keep `onOpenChange` ignoring close when `busy`). `AlertDialog` is only for confirm/destructive questions.
+  Width overrides are always `sm:max-w-*`, never a bare `max-w-*` (that would cap the phone width too); return-to-supplier is
+  `sm:max-w-2xl` because it lists lines.
 
 ### Form pages (create / edit / request screens)
 
-- **DECIDED (2026-12-16): form width = the recommendation** (narrow centred form-page variant with an `h1 text-3xl`
-  title; the capped single-column list pages below become full width). Eight create/request/restock/return/PO forms use a narrow centred column:
+- **DECIDED (2026-12-16) and DONE (Batch 3): form width = the recommendation** (narrow centred form-page variant; `PageHeader` renders
+  first inside the narrow column, so the title is the `h1 text-3xl` strip; the capped single-column list pages below are full width now).
+  A form on a full-width page sits in a `max-w-2xl` div inside its card. The text below is the original analysis. Eight create/request/restock/return/PO forms use a narrow centred column:
   `<form className='max-w-2xl mx-auto space-y-3 p-4'>` (PO form `max-w-4xl`), a header strip with the title as `h2 text-2xl`,
   then one `FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'` card per field. Everything
   else is full width. Recommendation: keep the narrow centred column for forms (a 6-field form stretched over a 27-inch screen
@@ -803,7 +810,10 @@ codebase really splits in two; they are not settled until the client/owner picks
 
 ### Employee profile (HR) pages
 
-- **DECIDED (2026-12-16): profile shell = the recommendation** (standard wrapper and strip, tab tables as standard cards). `ProfileShell` (used by admin and HR manager) is a separate design: `w-full px-4 sm:px-6 lg:px-12
+- **DECIDED (2026-12-16) and DONE (Batch 5): profile shell = the recommendation.** `ProfileShell` is now the `p-4 space-y-4` wrapper +
+  `PageHeader` (name as the `h1`, job title as the description, username / role badge / dates as `meta`, the admin-only edit dialog
+  as the `action`), then the unchanged tab bar. Tab tables are `Card p-0 overflow-hidden`, tab spacing `space-y-4`; HR Profile and
+  Payslips are full width; the Overview tab keeps its timeline look. The text below is the original analysis. `ProfileShell` (used by admin and HR manager) is a separate design: `w-full px-4 sm:px-6 lg:px-12
   py-8 space-y-6`, a frosted `bg-white/60 backdrop-blur-md rounded-xl border-primary/20` card, `h1 text-2xl sm:text-3xl font-semibold
   text-primary`, then tab links, then each tab's content. Recommendation: move the shell to the standard wrapper and strip
   (`p-4 space-y-4`, `border-t-4` strip with the name as `h1 text-3xl font-bold`, job title and badges inside it), keep the tab bar, and
@@ -814,7 +824,9 @@ codebase really splits in two; they are not settled until the client/owner picks
 
 ### Complaint detail
 
-- **DECIDED (2026-12-16): complaint detail = wrap only** (standard wrapper and strip, internals untouched). `ComplaintCard` is one 700-line bespoke card (`bg-gray-100` page, `shadow-md` card,
+- **DECIDED (2026-12-16) and DONE (Batch 1): complaint detail = wrap only.** `PageHeader` "Complaint #id" with the Public / Private
+  badge and a back link to the list the viewer came from; `ComplaintCard` inside is unchanged except that it no longer repeats the
+  badge. The text below is the original analysis. `ComplaintCard` is one 700-line bespoke card (`bg-gray-100` page, `shadow-md` card,
   `h3 text-xl`, tiny `text-xs` rows, dialogs `max-w-2xl`) with signatures, photos, charges and stock usage. Recommendation: wrap it
   in the standard wrapper + header strip ("Complaint #id", customer name, public/private badge, back link) and leave the inside
   alone; do not restyle the internals in this sweep (high risk, no behaviour gain). The alternative is a full re-layout into
@@ -860,10 +872,12 @@ The project-wide upload cap is 50 MB (Supabase spend cap is kept on).
   the URL only on a user action and never when nothing changed; keep it that way. Pass
   `null` as the state (`replaceState(null, "", url)`): with `window.history.state` Next
   skips its URL sync and `useSearchParams` would not follow.
-- **Nested `Prisma.sql` fragments inside a `$queryRaw` tagged template** become `$1`
-  parameters in the Next bundle (Postgres syntax error), although they work under tsx.
-  Compose the whole query with the `Prisma.sql` tag and pass that one object to
-  `$queryRaw(...)` (see `lib/complaints-list-server.ts`).
+- **Nested `Prisma.sql` / `Prisma.join` fragments inside a `$queryRaw` tagged template** become `$1`
+  parameters on the dev server (Postgres "syntax error at or near $1"), although they work under tsx. Cause: in dev the
+  client is cached on `global`, so a server action can get the client built by another bundle layer, whose `Sql` class
+  does not recognise this layer's fragments (production does not cache it, which is why the live Restock Costs page worked).
+  Compose the whole query with the `Prisma.sql` tag and pass that one object to `$queryRaw(...)` (see
+  `lib/complaints-list-server.ts`, `loadAggregates` in `restock-cost-actions.ts`, `lib/inventory-lock.ts`).
 - Folders starting with `_` under `app/` are not routable, handy for a throwaway
   debug page.
 - The running dev server (and stray `tsx`/`next` node processes) lock Prisma's

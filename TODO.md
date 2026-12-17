@@ -6,9 +6,8 @@ Goal: every dashboard page looks and behaves like one app, and old hand-written 
 is refactored or deleted, **without changing what any page does**. Everything touched
 gets tested.
 
-**Status 2026-12-16:** steps 1 and 2 done (standard in `docs/ARCHITECTURE.md` "UI standard", all decisions taken;
-audit and fix batches in `docs/UI-AUDIT.md`); step 3 done (legacy cleanup merged). Next: wave 1 (Batch 0 shared parts +
-Batch T TanStack tables / complaints server paging), then wave 2 (Batches 1 to 6).
+**Status 2026-12-17:** steps 1 to 3 done, and every fix batch (0, T, 1 to 6) is merged into master (see `docs/UI-AUDIT.md`).
+Left: step 4's integration check across roles (the verification pass), then push. The Playwright smoke-test idea below is still open.
 
 ### 1. Agree the standard first (write it in docs/ARCHITECTURE.md)
 The most common pattern today (Suppliers, Low Stock, Item Groups, Purchase Returns,
@@ -51,5 +50,3 @@ console errors) so later sweeps are cheap to verify.
 ## Other open items
 - Measure the live site after the Mumbai region move (`x-vercel-id` should show `bom1`), and
   check notification clicks, complaint-page saves and non-admin roles there (not tested yet).
-- Complaints list sends every complaint since 2026-01-01 (~2 MB) to the browser: move paging/filtering to the server if it is still slow.
-- Add indexes on `WorkTimes.complaintId`, `ComplaintResponse.complaintId`, `ComplaintInventoryUsage.complaintId` (additive migration).

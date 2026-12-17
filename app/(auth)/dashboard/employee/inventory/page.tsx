@@ -8,7 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { formatQty } from "@/lib/inventory-units";
-import { requestBuildingLabel, splitRejection } from "@/lib/inventory-requests";
+import { requestBuildingLabel, requestShortfall, splitRejection } from "@/lib/inventory-requests";
 import { withRole } from "@/lib/page-guard";
 import { dubaiDateString } from "@/lib/dubai-time";
 import { isInRange, resolveRange } from "@/lib/request-date-range";
@@ -20,6 +20,12 @@ import { RequestDateFilter } from "../../components/RequestDateFilter";
 type RequestRow = Awaited<ReturnType<typeof getEmployeeInventoryRequests>>[number];
 
 const statusColor = (status: string) => (STATUS_STYLE as Record<string, string>)[status] ?? "bg-gray-100 text-gray-800";
+
+/** A pending request above the current stock waits for a restock (then it is approved in full). */
+function waitingNote(request: RequestRow): string | null {
+	if (request.status !== "PENDING" || requestShortfall(request.quantity, request.inventory.quantity) === 0) return null;
+	return `Waiting for stock: ${formatQty(request.inventory.quantity, request.inventory)} in stock now.`;
+}
 
 function ItemThumb({ item }: { item: RequestRow["inventory"] }) {
 	return item.imageUrl ? (
@@ -52,6 +58,7 @@ function SingleRequestCard({ request }: { request: RequestRow }) {
 						{request.reason && <p><span className='font-medium'>Reason:</span> {request.reason}</p>}
 						{notes && <p><span className='font-medium'>Notes:</span> {notes}</p>}
 						{rejection && <p className='text-red-700'><span className='font-medium'>Rejection reason:</span> {rejection}</p>}
+						{waitingNote(request) && <p className='text-amber-700' data-testid='waiting-for-stock'>{waitingNote(request)}</p>}
 					</div>
 				</div>
 
@@ -110,6 +117,7 @@ function GroupRequestCard({ lines, groupId }: { lines: RequestRow[]; groupId: nu
 							<p className='text-sm'>{formatQty(line.quantity, line.inventory)}</p>
 							<div className='text-xs space-y-1 min-w-[8rem]'>
 								<Badge className={statusColor(line.status)}>{line.status}</Badge>
+								{waitingNote(line) && <p className='text-amber-700' data-testid='waiting-for-stock'>{waitingNote(line)}</p>}
 								{line.approvedAt && line.approver && <p className='text-gray-500'>{line.approver.fullName}</p>}
 								{rejection && <p className='text-red-700'>Rejection reason: {rejection}</p>}
 							</div>

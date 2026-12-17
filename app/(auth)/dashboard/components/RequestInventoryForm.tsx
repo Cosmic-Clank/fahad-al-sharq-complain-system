@@ -18,6 +18,7 @@ import { BuildingsCombobox } from "@/components/BuildingsCombobox";
 import { STOCK_LABEL, STOCK_VALUE } from "@/lib/inventory-request-building";
 import { Package, Plus, Trash2 } from "lucide-react";
 import { formatQty, isValidQtyForUnit, qtyStep, QTY_EPSILON, unitLabel , type UnitRef } from "@/lib/inventory-units";
+import { requestShortfall } from "@/lib/inventory-requests";
 import { MAX_REQUEST_LINES, requestBatchSchema } from "@/lib/inventory-request-schema";
 
 type RequestFormInput = z.input<typeof requestBatchSchema>;
@@ -85,7 +86,6 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 		if (!item) return null;
 		const q = Number(quantity);
 		if (!Number.isFinite(q) || q <= 0) return "Quantity must be greater than 0";
-		if (q > item.quantity + QTY_EPSILON) return `Cannot request more than ${formatQty(item.quantity, item.unit)} available`;
 		if (!isValidQtyForUnit(q, item.unit)) return "Quantity must be a whole number for this unit.";
 		return null;
 	};
@@ -155,7 +155,7 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 			.filter((item) => !taken.has(String(item.id)))
 			.map((item) => ({
 				value: String(item.id),
-				label: `${item.itemName}${item.itemCode ? ` (${item.itemCode})` : ""} - ${formatQty(item.quantity, item.unit)} available`,
+				label: `${item.itemName}${item.itemCode ? ` (${item.itemCode})` : ""} - ${item.quantity > QTY_EPSILON ? `${formatQty(item.quantity, item.unit)} available` : "out of stock"}`,
 			}));
 	};
 
@@ -269,7 +269,6 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 															type='number'
 															min='0'
 															step={qtyStep(item?.unit)}
-															max={item?.quantity}
 															placeholder='Enter quantity'
 															{...field}
 															value={field.value as number | string}
@@ -280,7 +279,16 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 															disabled={isSubmitting || !item}
 														/>
 													</FormControl>
-													{item && <p className='text-xs text-gray-500'>Max available: {formatQty(item.quantity, item.unit)}</p>}
+													{item && <p className='text-xs text-gray-500'>In stock now: {formatQty(item.quantity, item.unit)}</p>}
+													{item && requestShortfall(Number(line?.quantity), item.quantity) > 0 && (
+														<p className='text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2' data-testid='line-shortage' translate='no'>
+															{translateMessage(
+																item.quantity > QTY_EPSILON
+																	? `Only ${formatQty(item.quantity, item.unit)} in stock now. The request will wait until the item is restocked, then be approved in full.`
+																	: "Out of stock now. The request will wait until the item is restocked, then be approved in full.",
+															)}
+														</p>
+													)}
 													{lineErrors[index] && <p className='text-xs text-red-600' data-testid='line-error'>{lineErrors[index]}</p>}
 													<FormMessage />
 												</FormItem>

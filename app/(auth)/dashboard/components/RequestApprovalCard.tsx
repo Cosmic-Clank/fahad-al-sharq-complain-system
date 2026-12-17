@@ -11,8 +11,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { formatQty } from "@/lib/inventory-units";
+import { translateMessage } from "@/lib/messages-ar";
 import { STOCK_LABEL } from "@/lib/inventory-request-building";
-import { splitRejection } from "@/lib/inventory-requests";
+import { requestShortfall, splitRejection } from "@/lib/inventory-requests";
 import { formatDubaiDate, formatDubaiDateTime } from "@/lib/dubai-time";
 import RequestMovements from "./RequestMovements";
 import type { InventoryRequestLine } from "./inventory-request-approval-actions";
@@ -85,6 +86,8 @@ export function RequestApprovalCard({ request, approverId, role, highlight = fal
 	};
 
 	const isPending = request.status === "PENDING";
+	// More requested than is in stock: it waits for a restock and can only be approved whole (the server refuses it too)
+	const shortBy = isPending ? requestShortfall(request.quantity, request.inventory.quantity) : 0;
 	return (
 		<Card className={highlight ? "p-6 ring-2 ring-blue-400" : "p-6"} id={`request-${request.id}`}>
 			<div className='grid grid-cols-1 lg:grid-cols-3 gap-4'>
@@ -117,6 +120,11 @@ export function RequestApprovalCard({ request, approverId, role, highlight = fal
 						<p><span className='font-medium'>Division:</span> {request.inventory.division === "DUBAI" ? "Dubai" : "Sharjah"}</p>
 						<p><span className='font-medium'>Available Qty:</span> <span className='font-semibold text-blue-600'>{formatQty(request.inventory.quantity, request.inventory)}</span></p>
 					</div>
+					{shortBy > 0 && (
+						<p className='ml-7 text-sm text-red-700 bg-red-50 border border-red-200 rounded p-2' data-testid='request-short' translate='no'>
+							{translateMessage(`In stock: ${formatQty(request.inventory.quantity, request.inventory)}, short by ${formatQty(shortBy, request.inventory)}. Waiting for a restock: it can only be approved in full.`)}
+						</p>
+					)}
 				</div>
 
 				{/* Middle Column - Request Details */}
@@ -197,7 +205,9 @@ export function RequestApprovalCard({ request, approverId, role, highlight = fal
 								size='sm'
 								className='flex-1 bg-green-600 hover:bg-green-700'
 								onClick={handleApprove}
-								disabled={isApproving}
+								disabled={isApproving || shortBy > 0}
+								title={shortBy > 0 ? translateMessage("Not enough stock yet. Approve after the item is restocked.") : undefined}
+								data-testid='request-approve'
 							>
 								<CheckCircle className='h-4 w-4 mr-1' />
 								{isApproving ? "Approving..." : "Approve"}

@@ -4,7 +4,7 @@ import { z } from "zod";
 import prismaClient from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { lockInventoryItems } from "@/lib/inventory-lock";
-import { isValidQtyForUnit, QTY_EPSILON, unitLabel, UNIT_SELECT, WITH_UNIT, flattenUnit, QTY_WHOLE_MESSAGE } from "@/lib/inventory-units";
+import { isValidQtyForUnit, unitLabel, UNIT_SELECT, WITH_UNIT, flattenUnit, QTY_WHOLE_MESSAGE } from "@/lib/inventory-units";
 import { logActivity } from "@/lib/activity-log";
 import { STOCK_VALUE } from "@/lib/inventory-request-building";
 import { getActor, requireRole } from "@/lib/authz";
@@ -13,6 +13,7 @@ import { LINKED_BUILDING, withLinkedBuildingName } from "@/lib/building-link";
 import { notify } from "@/lib/notifications";
 import { inventoryRequestsPathForRole } from "@/lib/notification-types";
 import { requestBatchSchema, type RequestBatchInput } from "@/lib/inventory-request-schema";
+import { requestShortfall } from "@/lib/inventory-requests";
 
 /** A rule broken inside the transaction: rolls it back, its message is shown to the user. */
 class BatchError extends Error {}
@@ -22,7 +23,8 @@ class BatchError extends Error {}
  * One line = a plain request (as before). Two or more lines share an InventoryRequestGroup, and every
  * line is still its own InventoryRequest row (with its own copy of building, flat, technician, reason
  * and notes) so approval, stock movement and the usage report keep working per item. All lines are
- * saved together or not at all. The stock check here is only early feedback, approval re-checks it atomically.
+ * saved together or not at all. A line may ask for MORE than is in stock (owner's decision 2026-12-17): it then waits as
+ * PENDING and can only be approved whole once stock covers it. Stock is checked only at approval, atomically.
  */
 export async function createInventoryRequestBatch(input: RequestBatchInput) {
 	const actor = await requireRole(["EMPLOYEE"]);
@@ -51,12 +53,6 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 			if (!item) return { success: false, message: "Item not found" };
 			if (!isValidQtyForUnit(line.quantity, item)) {
 				return { success: false, message: QTY_WHOLE_MESSAGE };
-			}
-			if (line.quantity > item.quantity + QTY_EPSILON) {
-				return {
-					success: false,
-					message: `Insufficient inventory. Available: ${Number(item.quantity.toFixed(3))} ${unitLabel(item)}, Requested: ${line.quantity} ${unitLabel(item)} (${item.itemName})`,
-				};
 			}
 		}
 
@@ -107,11 +103,12 @@ export async function createInventoryRequestBatch(input: RequestBatchInput) {
 		// One notification per submission (not per line); notify() never throws
 		const where = isStock ? "Stock" : [building?.buildingName, shared.location].filter(Boolean).join(", ");
 		const firstItem = itemById.get(lines[0].itemId)!;
+		const shortLines = lines.filter((l) => requestShortfall(l.quantity, itemById.get(l.itemId)!.quantity) > 0).length;
 		await notify({
 			roles: ["ADMIN", "INVENTORY_MANAGER"],
 			type: "INVENTORY_REQUEST",
 			title: "New inventory request",
-			message: `${actor.name} requested ${lines.length > 1 ? `${lines.length} items` : `${lines[0].quantity} ${unitLabel(firstItem)} of ${firstItem.itemName}`} for ${where}`,
+			message: `${actor.name} requested ${lines.length > 1 ? `${lines.length} items` : `${lines[0].quantity} ${unitLabel(firstItem)} of ${firstItem.itemName}`} for ${where}${shortLines > 0 ? ` (${shortLines} above current stock)` : ""}`,
 			link: inventoryRequestsPathForRole,
 		});
 
@@ -173,16 +170,12 @@ export async function getEmployeeInventoryRequests(_employeeId?: number) {
 	}
 }
 
-// Get all inventory items for dropdown (only items with quantity > 0)
+// Every inventory item for the request dropdown, also the ones with no stock left: a request may ask for more than is in
+// stock and then waits for a restock (see createInventoryRequestBatch)
 export async function getAvailableInventoryItems() {
 	if (!(await getActor())) return [];
 	try {
 		const items = await prismaClient.inventory.findMany({
-			where: {
-				quantity: {
-					gt: QTY_EPSILON, // Only items with stock left (ignores float leftovers like 1e-16)
-				},
-			},
 			select: {
 				id: true,
 				itemName: true,

@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { showAlert, toast } from "@/lib/notify";
-import { formatQty, QTY_EPSILON } from "@/lib/inventory-units";
+import { formatQty } from "@/lib/inventory-units";
+import { translateMessage } from "@/lib/messages-ar";
 import { STOCK_LABEL } from "@/lib/inventory-request-building";
-import { splitRejection } from "@/lib/inventory-requests";
+import { requestShortfall, splitRejection } from "@/lib/inventory-requests";
 import { entryStatus, STATUS_LABEL, STATUS_STYLE, type EntryStatus } from "@/lib/inventory-request-groups";
 import { formatDubaiDate, formatDubaiDateTime } from "@/lib/dubai-time";
 import RequestMovements from "./RequestMovements";
@@ -92,6 +93,7 @@ export function RequestGroupCard({ lines, groupId, role, highlightLineId = null,
 	const first = lines[0];
 	const status = entryStatus(lines);
 	const pendingLines = lines.filter((l) => l.status === "PENDING");
+	const shortLineCount = pendingLines.filter((l) => requestShortfall(l.quantity, l.inventory.quantity) > 0).length;
 	const { notes: ownNotes } = splitRejection(first.notes);
 
 	const run = async (key: string, call: () => Promise<ApprovalResult>, quiet = false): Promise<boolean> => {
@@ -161,10 +163,17 @@ export function RequestGroupCard({ lines, groupId, role, highlightLineId = null,
 				)}
 			</div>
 
+			{shortLineCount > 0 && (
+				<p className='text-sm text-red-700 bg-red-50 border border-red-200 rounded p-2' data-testid='group-short' translate='no'>
+					{translateMessage(`${shortLineCount} ${shortLineCount === 1 ? "item is" : "items are"} above the current stock. They wait for a restock and can only be approved in full. "Approve all" is refused until every item is covered; approve the covered items one by one meanwhile.`)}
+				</p>
+			)}
+
 			<div className='divide-y rounded border'>
 				{lines.map((line) => {
 					const { rejection } = splitRejection(line.notes);
-					const short = line.status === "PENDING" && line.quantity > line.inventory.quantity + QTY_EPSILON;
+					const shortBy = line.status === "PENDING" ? requestShortfall(line.quantity, line.inventory.quantity) : 0;
+						const short = shortBy > 0;
 					const lineStatus = line.status as EntryStatus;
 					return (
 						<div key={line.id} id={`request-${line.id}`} className={`flex flex-wrap items-center gap-3 p-3${highlightLineId === line.id ? " ring-2 ring-inset ring-blue-400" : ""}`} data-testid='group-line'>
@@ -183,9 +192,8 @@ export function RequestGroupCard({ lines, groupId, role, highlightLineId = null,
 								<p>
 									<span className='text-gray-500'>Requested:</span> <b>{formatQty(line.quantity, line.inventory)}</b>
 								</p>
-								<p className={short ? "text-red-600" : "text-gray-500"}>
-									In stock: {formatQty(line.inventory.quantity, line.inventory)}
-									{short ? " (not enough)" : ""}
+								<p className={short ? "text-red-600" : "text-gray-500"} data-testid={short ? "line-short" : undefined} translate='no'>
+									{translateMessage(short ? `In stock: ${formatQty(line.inventory.quantity, line.inventory)}, short by ${formatQty(shortBy, line.inventory)}` : `In stock: ${formatQty(line.inventory.quantity, line.inventory)}`)}
 								</p>
 							</div>
 							<div className='text-xs space-y-1 min-w-[8rem]'>
@@ -204,8 +212,9 @@ export function RequestGroupCard({ lines, groupId, role, highlightLineId = null,
 									<Button
 										size='sm'
 										className='h-7 px-2 text-xs bg-green-600 hover:bg-green-700'
-										disabled={busy !== null}
+										disabled={busy !== null || short}
 										onClick={() => run(`approve-${line.id}`, () => approveInventoryRequest(line.id))}
+										title={short ? translateMessage("Not enough stock yet. Approve after the item is restocked.") : undefined}
 										data-testid='line-approve'
 									>
 										<CheckCircle className='h-3 w-3 mr-1' />

@@ -254,7 +254,14 @@ export async function approveInventoryRequest(requestId: number, _approverId?: n
 		return { success: true, message: "Inventory request approved." };
 	} catch (error) {
 		if (error instanceof InsufficientStockError) {
-			return { success: false, message: "Not enough stock to approve this request." };
+			// The transaction rolled back (the request is PENDING again): name the item and how much is in stock
+			const line = await prisma.inventoryRequest.findUnique({ where: { id: requestId }, include: { inventory: WITH_UNIT } }).catch(() => null);
+			return {
+				success: false,
+				message: line
+					? `Not enough stock to approve ${line.inventory.itemName}: in stock ${formatQty(line.inventory.quantity, line.inventory)}, requested ${formatQty(line.quantity, line.inventory)}. Approve it after the item is restocked.`
+					: "Not enough stock to approve this request.",
+			};
 		}
 		console.error("Error approving inventory request:", error);
 		return { success: false, message: "Failed to approve the request. Please try again." };
@@ -295,7 +302,7 @@ export async function approveInventoryRequestGroup(groupId: number): Promise<App
 			return {
 				success: false,
 				message: short
-					? `Not enough stock to approve: ${short}. Nothing was approved. Approve the other items one by one, or reject these.`
+					? `Not enough stock to approve: ${short}. Nothing was approved. Approve the covered items one by one, or wait for a restock.`
 					: "Not enough stock to approve this request. Nothing was approved.",
 			};
 		}

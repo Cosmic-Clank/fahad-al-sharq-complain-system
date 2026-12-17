@@ -346,8 +346,16 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
   rows submitted together share a nullable `groupId` → `InventoryRequestGroup` (id, employeeId, createdAt only;
   `onDelete: SetNull`). So approval, stock movement, the usage report and old requests are unchanged. One line =
   a plain request with no group; a group exists only for 2+ lines (max 30). The same item can't be on two lines.
-- `createInventoryRequestBatch` (EMPLOYEE) validates everything first (stock check is only early feedback, approval
-  re-checks), then creates group + lines in one transaction. One `INVENTORY_REQUEST_CREATE` log per line.
+- `createInventoryRequestBatch` (EMPLOYEE) validates the building, items and unit step (`isValidQtyForUnit`), then creates group + lines in one
+  transaction. One `INVENTORY_REQUEST_CREATE` log per line. **There is no stock limit on a request** (owner's decision 2026-12-17): a line may
+  ask for more than is in stock, and `getAvailableInventoryItems` lists every item, also those with 0 stock. Such a line simply stays PENDING
+  and is approved **whole** after a restock (no partial hand-over, no schema change). `requestShortfall(requested, inStock)`
+  (`lib/inventory-requests.ts`) is the one helper for "short by": the form's amber note, the approver cards (`RequestApprovalCard`: red note and
+  Approve disabled; `RequestGroupCard`: per line "In stock X, short by Y", line Approve disabled, banner when any pending line is short) and the
+  technician's "Waiting for stock" note use it. Only approval checks stock, atomically as before (conditional `updateMany` + `QTY_EPSILON`;
+  `approveInventoryRequest` refuses with the item, stock and requested quantity; "Approve all" / "Approve remaining" refuse the whole group while any
+  line is short, and the covered lines can be approved one by one). The "new inventory request" notification adds "(N above current stock)".
+  The disabled buttons follow the data the page loaded; after a restock reload the page (a stale page is still refused by the server).
 - Group status is **derived**, never stored (`entryStatus`): any line PENDING → PENDING; else all approved → APPROVED,
   all rejected → REJECTED, mixed → PARTIAL ("Partly approved"). `buildRequestEntries(rows)` turns the flat row list
   into entries (group or single); lists, counts and the technician's view all go through it.

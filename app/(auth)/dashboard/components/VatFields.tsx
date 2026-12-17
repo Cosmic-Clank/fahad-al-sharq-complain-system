@@ -73,7 +73,7 @@ export function VatSummary({
 		return <p className='rounded-md bg-gray-50 border px-3 py-2 text-xs text-gray-600'>{notRecordedText}</p>;
 	}
 	return (
-		<div className='rounded-md bg-gray-50 border px-3 py-2 text-sm grid grid-cols-3 gap-2' data-testid='vat-summary'>
+		<div className='rounded-md bg-gray-50 border px-3 py-2 text-sm grid grid-cols-1 sm:grid-cols-3 gap-2' data-testid='vat-summary'>
 			<div>
 				<span className='block text-xs text-gray-500'>{netLabel}</span>
 				<span className='font-medium' data-testid='vat-net'>{breakdown ? `AED ${aed(breakdown.net)}` : "-"}</span>

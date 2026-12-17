@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Card } from "@/components/ui/card";
+import EmptyState from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { RequestApprovalCard } from "./RequestApprovalCard";
 import { Package, CheckCircle, XCircle, Clock } from "lucide-react";
@@ -66,10 +66,7 @@ export function RequestFilterClient({ allRequests, approverId, role, focusReques
 					)}
 				</div>
 				{requests.length === 0 ? (
-					<Card className='p-8 text-center'>
-						<Package className='h-12 w-12 text-gray-300 mx-auto mb-4' />
-						<p className='text-gray-500'>Request #{focusRequestId} was not found.</p>
-					</Card>
+					<EmptyState icon={Package}>Request #{focusRequestId} was not found.</EmptyState>
 				) : (
 					<div className='space-y-3'>
 						{requests.map((entry) =>
@@ -115,16 +112,13 @@ export function RequestFilterClient({ allRequests, approverId, role, focusReques
 
 			{/* Requests List */}
 			{requests.length === 0 ? (
-				<Card className='p-8 text-center'>
-					<Package className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-					<p className='text-gray-500 mb-4'>
-						{range.key !== "all"
-							? `No ${selectedFilter === "ALL" ? "" : selectedFilter.toLowerCase() + " "}requests in this period`
-							: selectedFilter === "ALL"
-								? "No inventory requests yet"
-								: `No ${selectedFilter.toLowerCase()} requests`}
-					</p>
-				</Card>
+				<EmptyState icon={Package}>
+					{range.key !== "all"
+						? `No ${selectedFilter === "ALL" ? "" : selectedFilter.toLowerCase() + " "}requests in this period`
+						: selectedFilter === "ALL"
+							? "No inventory requests yet"
+							: `No ${selectedFilter.toLowerCase()} requests`}
+				</EmptyState>
 			) : (
 				<div className='space-y-3'>
 					{requests.map((entry) =>

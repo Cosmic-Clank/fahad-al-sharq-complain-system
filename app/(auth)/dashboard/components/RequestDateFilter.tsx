@@ -77,11 +77,11 @@ export function RequestDateFilter({ counts, labels = REQUEST_LABELS }: { counts:
 					))}
 				</div>
 				<div className='flex flex-wrap items-end gap-3'>
-					<label className='text-xs text-gray-600'>
+					<label className='text-xs font-medium text-gray-600 block'>
 						From
 						<Input type='date' className='mt-1 w-40' value={range.from ?? ""} onChange={(e) => onDate("from", e.target.value)} />
 					</label>
-					<label className='text-xs text-gray-600'>
+					<label className='text-xs font-medium text-gray-600 block'>
 						To
 						<Input type='date' className='mt-1 w-40' value={range.to ?? ""} onChange={(e) => onDate("to", e.target.value)} />
 					</label>
@@ -97,7 +97,7 @@ export function RequestDateFilter({ counts, labels = REQUEST_LABELS }: { counts:
 			<div className='flex flex-wrap items-center gap-x-8 gap-y-2 border-t pt-3' data-testid='request-counts'>
 				<div className='flex items-baseline gap-2'>
 					<CalendarDays className='h-5 w-5 text-primary self-center' />
-					<span className='text-3xl font-bold text-primary' data-testid='request-count-total'>{counts.requests}</span>
+					<span className='text-2xl font-bold text-primary' data-testid='request-count-total'>{counts.requests}</span>
 					<span className='text-sm text-gray-600'>
 						{counts.requests === 1 ? labels.one : labels.many} · {filtered ? range.label : "All time"}
 					</span>

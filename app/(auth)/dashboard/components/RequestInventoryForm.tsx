@@ -1,5 +1,6 @@
 "use client";
 
+import PageHeader from "@/components/PageHeader";
 import { translateMessage } from "@/lib/messages-ar";
 import { zodResolver } from "@hookform/resolvers/zod";
 import React, { useState, useEffect } from "react";
@@ -163,13 +164,11 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 	return (
 		<Form {...form}>
 			<form onSubmit={form.handleSubmit(onSubmit)} className='max-w-2xl mx-auto space-y-3 p-4'>
-				<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-					<div className="flex items-center gap-2 mb-4">
-						<Plus className="h-6 w-6 text-primary" />
-						<h2 className='text-2xl font-bold'>Request Inventory Items</h2>
-					</div>
-					<p className='text-gray-600'>Pick the building and flat once, then add every item you need for it. An inventory manager will review and approve your request.</p>
-				</div>
+				<PageHeader
+					icon={Plus}
+					title='Request Inventory Items'
+					description='Pick the building and flat once, then add every item you need for it. An inventory manager will review and approve your request.'
+				/>
 
 				{/* Building, drives the Usage by Building report */}
 				<FormField

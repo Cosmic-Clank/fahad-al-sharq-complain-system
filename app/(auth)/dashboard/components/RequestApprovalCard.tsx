@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Package, CheckCircle, XCircle } from "lucide-react";
 import { approveInventoryRequest, rejectInventoryRequest } from "./inventory-request-approval-actions";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { formatQty } from "@/lib/inventory-units";
@@ -202,21 +202,21 @@ export function RequestApprovalCard({ request, approverId, role, highlight = fal
 								<CheckCircle className='h-4 w-4 mr-1' />
 								{isApproving ? "Approving..." : "Approve"}
 							</Button>
-							<Dialog open={isRejectionDialogOpen} onOpenChange={setIsRejectionDialogOpen}>
+							<Dialog open={isRejectionDialogOpen} onOpenChange={(o) => !isRejecting && setIsRejectionDialogOpen(o)}>
 								<DialogTrigger asChild>
 									<Button size='sm' variant='destructive' className='flex-1'>
 										<XCircle className='h-4 w-4 mr-1' />
 										Reject
 									</Button>
 								</DialogTrigger>
-								<DialogContent>
+								<DialogContent className='sm:max-w-md'>
 									<DialogHeader>
 										<DialogTitle>Reject Request</DialogTitle>
 										<DialogDescription>
 											Rejection request from {request.employee.fullName} for {request.inventory.itemName}
 										</DialogDescription>
 									</DialogHeader>
-									<div className='space-y-4 py-4'>
+									<div className='space-y-3 py-2'>
 										<div>
 											<p className='text-sm font-medium mb-2'>Rejection Reason (Optional)</p>
 											<Textarea
@@ -224,12 +224,15 @@ export function RequestApprovalCard({ request, approverId, role, highlight = fal
 												value={rejectionReason}
 												onChange={(e) => setRejectionReason(e.target.value)}
 												className='min-h-[100px]'
+												disabled={isRejecting}
 											/>
 										</div>
-										<div className='flex gap-2 justify-end'>
+									</div>
+									<DialogFooter>
 											<Button
 												variant='outline'
 												onClick={() => setIsRejectionDialogOpen(false)}
+												disabled={isRejecting}
 											>
 												Cancel
 											</Button>
@@ -240,8 +243,7 @@ export function RequestApprovalCard({ request, approverId, role, highlight = fal
 											>
 												{isRejecting ? "Rejecting..." : "Confirm Rejection"}
 											</Button>
-										</div>
-									</div>
+									</DialogFooter>
 								</DialogContent>
 							</Dialog>
 						</div>

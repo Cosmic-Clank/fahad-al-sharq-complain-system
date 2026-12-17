@@ -12,10 +12,10 @@ import NotAuthorized from "./NotAuthorized";
 type SearchParams = Record<string, string | string[] | undefined>;
 
 const HEADINGS = {
-	all: { icon: ClipboardList, title: "All Complaints", what: "Every complaint" },
-	Completed: { icon: CheckCircle2, title: "Completed Complaints", what: "Complaints whose work is finished" },
-	"In Progress": { icon: Clock, title: "Pending Complaints", what: "Complaints with work in progress" },
-	Incomplete: { icon: XCircle, title: "Incomplete Complaints", what: "Complaints nobody has started work on" },
+	all: { icon: ClipboardList, title: "All Complaints", what: "Every complaint submitted" },
+	Completed: { icon: CheckCircle2, title: "Completed Complaints", what: "Complaints whose work is finished, submitted" },
+	"In Progress": { icon: Clock, title: "Pending Complaints", what: "Complaints with work in progress, submitted" },
+	Incomplete: { icon: XCircle, title: "Incomplete Complaints", what: "Complaints nobody has started work on, submitted" },
 } as const;
 
 /**
@@ -36,7 +36,7 @@ async function ComplaintsTable({ role, status, privateNav, searchParams }: { rol
 
 	const filters = { emirate: params.emirate, building: params.building, from: params.from, to: params.to, type: params.type, q: params.q };
 	const heading = HEADINGS[status ?? "all"];
-	const description = `${heading.what} submitted since 1 January 2026. ${role === "employee" ? "Yours are highlighted and listed first. " : ""}${privateNav ? "Use the Type filter to show private jobs only. " : ""}Click a row to open it.`;
+	const description = `${heading.what} since 1 January 2026. ${role === "employee" ? "Yours are highlighted and listed first. " : ""}${privateNav ? "Use the Type filter to show private jobs only. " : ""}Click a row to open it.`;
 	return (
 		<div className='p-4 space-y-4'>
 			<PageHeader icon={heading.icon} title={heading.title} description={description} />

@@ -1,5 +1,5 @@
-import PageLoading from "@/components/PageLoading";
+import { FormPageSkeleton } from "@/components/skeletons/pages";
 
 export default function Loading() {
-	return <PageLoading />;
+	return <FormPageSkeleton fields={5} />;
 }

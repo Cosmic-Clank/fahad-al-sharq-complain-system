@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import PageHeader from "@/components/PageHeader";
@@ -16,6 +16,7 @@ import InventoryExportButtons from "./InventoryExportButtons";
 import { formatQty } from "@/lib/inventory-units";
 import { currentMonthDubai, daysInMonth, monthLabel } from "@/lib/hr-dates";
 import { inventoryBasePath } from "@/lib/inventory-paths";
+import { ReportBodySkeleton } from "@/components/skeletons/pages";
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -33,17 +34,15 @@ function previousMonth(month: string): string {
  * Shared server component: every restock with what it cost and a link to its bill,
  * with the total material cost. Rendered by the admin and inventory_manager routes.
  */
-export default async function RestockCostsReport({ filters: rawFilters, role }: { filters: RestockCostFilters; role: "admin" | "inventory_manager" }) {
-	const isAdmin = role === "admin";
+export default function RestockCostsReport({ filters: rawFilters, role }: { filters: RestockCostFilters; role: "admin" | "inventory_manager" }) {
 	// A date that isn't a real day (a hand-typed ?from=2026-02-30) or an empty box is left out, with a note below
 	const clean = cleanRestockFilters(rawFilters);
 	const filters: RestockCostFilters = { from: clean.from, to: clean.to };
-	const [report, voided] = await Promise.all([getRestockCostReport(filters), isAdmin ? getVoidedRestocks(filters) : Promise.resolve([] as RestockCostRow[])]);
 	const base = `${inventoryBasePath(role)}/restock-costs`;
 	const thisMonth = monthRange(currentMonthDubai());
 	const lastMonth = monthRange(previousMonth(currentMonthDubai()));
-	const rangeLabel = filters.from || filters.to ? `${filters.from || "…"} to ${filters.to || "…"}` : "All time";
 
+	// The strip and the filters need no data, so they show at once; the figures stream in below them
 	return (
 		<div className='p-4 space-y-4'>
 			<PageHeader
@@ -96,6 +95,21 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 				</form>
 			</Card>
 
+			<Suspense fallback={<ReportBodySkeleton tiles={5} rows={6} cols={8} />}>
+				<RestockCostsBody filters={filters} ignored={clean.ignored} role={role} />
+			</Suspense>
+		</div>
+	);
+}
+
+/** Everything under the filters: the queries run here (in parallel) so the page frame does not wait for them. */
+async function RestockCostsBody({ filters, ignored, role }: { filters: RestockCostFilters; ignored: string[]; role: "admin" | "inventory_manager" }) {
+	const isAdmin = role === "admin";
+	const [report, voided] = await Promise.all([getRestockCostReport(filters), isAdmin ? getVoidedRestocks(filters) : Promise.resolve([] as RestockCostRow[])]);
+	const rangeLabel = filters.from || filters.to ? `${filters.from || "…"} to ${filters.to || "…"}` : "All time";
+
+	return (
+		<>
 			{/* Summary */}
 			<div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-5'>
 				<Card className='p-4'>
@@ -127,9 +141,9 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 				</Card>
 			</div>
 
-			{clean.ignored.length > 0 && (
+			{ignored.length > 0 && (
 				<p className='rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900' data-testid='bad-date-note'>
-					{clean.ignored.join(" and ")} {clean.ignored.length === 1 ? "is not a real date" : "are not real dates"}, so {clean.ignored.length === 1 ? "it was" : "they were"} ignored. Pick the dates again above.
+					{ignored.join(" and ")} {ignored.length === 1 ? "is not a real date" : "are not real dates"}, so {ignored.length === 1 ? "it was" : "they were"} ignored. Pick the dates again above.
 				</p>
 			)}
 
@@ -341,6 +355,6 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 					</div>
 				</Card>
 			)}
-		</div>
+		</>
 	);
 }

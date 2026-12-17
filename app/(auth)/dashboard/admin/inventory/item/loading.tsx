@@ -1,5 +1,5 @@
-import PageLoading from "@/components/PageLoading";
+import { DetailPageSkeleton } from "@/components/skeletons/pages";
 
 export default function Loading() {
-	return <PageLoading />;
+	return <DetailPageSkeleton rows={5} />;
 }

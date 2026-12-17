@@ -623,7 +623,7 @@ sidebars were plain `<a href>` links, so every click reloaded the whole app with
 - **Progress bar:** `components/NavigationProgress.tsx` (root layout) shows a top bar and a progress cursor from the click until the URL changes.
   Link clicks are caught automatically; code that navigates must use `useNavRouter()` (`lib/use-nav-router.ts`) instead of `useRouter()` for
   `push` / `replace`. Table rows go through `components/ui/link-row.tsx`, which also dims the clicked row (`[data-row-opening]`).
-- **Loading screens:** `loading.tsx` (`components/PageLoading.tsx`) shows when the CHILD segment of its folder changes, so a section whose sibling
+- **Loading screens:** `loading.tsx` (skeletons, see "Loading states" under UI standard) shows when the CHILD segment of its folder changes, so a section whose sibling
   pages link to each other needs one in the parent folder (e.g. `inventory/item/loading.tsx` for item 5 to item 6). A page that only redirects
   belongs in `next.config.ts` `redirects` (`/dashboard/hr_manager`), not under a loading.tsx (it would become a client redirect after the loading screen).
 - **After a save** refresh in place: `startTransition(() => router.refresh())` and keep the button busy while it is pending; never
@@ -742,7 +742,7 @@ this standard and the fix batches. Every decision was taken on 2026-12-16 and th
   - `app/(auth)/dashboard/error.tsx`: the dashboard error boundary (message + "Try again" calling `reset()`, Arabic through
     `translateMessage`). Nothing to import; a page that throws now shows it inside the role layout. Add a nearer `error.tsx` only if a
     section needs its own wording.
-  - Loading: every `loading.tsx` is `return <PageLoading />` (no hand-written spinner copies).
+  - Loading: every dashboard `loading.tsx` returns a skeleton from `components/skeletons/` (see "Loading states" below).
   Reference ports: Suppliers (`components/SuppliersClient.tsx`) and Buildings (`admin/buildings/BuildingsClient.tsx`).
 
 ### Cards, stat tiles and sections
@@ -814,16 +814,46 @@ this standard and the fix batches. Every decision was taken on 2026-12-16 and th
   `<TableCell colSpan={n} className='text-center text-muted-foreground py-8'>` (about 11 uses). Recommendation: use (1) when
   the page has no data at all (and say what to click), (2) when filters are active (keep the header and the filters visible).
   First-use screens with a call to action may add a `h-12 w-12 text-gray-300` icon above the sentence (technician stock, requests).
-- **Loading:** every dashboard section has a `loading.tsx` that returns `<PageLoading />` (`components/PageLoading.tsx`,
-  centred spinner with "Loading..."). A folder whose child pages link to each other needs one in the parent folder (see
-  "Navigation and loading"). `components/ui/skeleton.tsx` is not used by any page; do not introduce skeletons piecemeal.
-  Buttons that save show `disabled` + a label like "Saving..." (never leave a button clickable during a request).
+- **Loading:** see "Loading states" below. A folder whose child pages link to each other needs a `loading.tsx` in the parent folder (see
+  "Navigation and loading"). Buttons that save show `disabled` + a label like "Saving..." (never leave a button clickable during a request).
 - **Error:** no `error.tsx` exists anywhere today, so a failing server query shows Next's blank error page. Standard: one
   `app/(auth)/dashboard/error.tsx` (client component, `Card p-8 text-center`, message + "Try again" calling `reset()`).
   Action failures use `toast.error(result.message)` from `lib/notify.ts` (never an inline banner, never `alert`).
   Forbidden-access uses the existing `NotAuthorized` component.
 - Messages: success `toast.success`, failure `toast.error`, destructive confirm `AlertDialog` (or `askConfirm` for a one-liner);
   every string needs its Arabic in `MESSAGES_AR`.
+
+### Loading states
+
+Added 2026-12-17 (perceived speed; no query changed). Two layers, both built from `components/skeletons/`
+(shadcn `Skeleton` bars copying the real classes, so the real page replaces them without a jump):
+
+1. **Route level, `loading.tsx`** (the click-to-first-paint screen, shown while the page's auth check and first await resolve):
+   - Folder whose pages all look alike: return the variant directly. `ListPageSkeleton` (strip + filters + stat chips or tiles + table),
+     `CardListPageSkeleton` (strip + stack of cards: requests, returns, leave, notifications), `DetailPageSkeleton` (record page; `single` =
+     the complaint card), `FormPageSkeleton` (narrow centred form), `ToolPageSkeleton` (Reports), `ProfileTabSkeleton` (only the tab area, for
+     `employees/[slug]/loading.tsx`, where the profile header and tab bar are already on screen), `ProfilePageSkeleton` (whole profile).
+   - Folder with pages of different shapes (each role's root, `employees/`, `hr/`, `inventory/`, `purchase-orders/`, `returns/`): return
+     `<RouteSkeleton />` (`components/skeletons/RouteSkeleton.tsx`). It reads `usePathname()` (already the NEW path while the fallback is up)
+     and draws the variant of that page from `variantFor`. **A page that is not listed there gets the generic list skeleton**: add a rule
+     only when its shape differs. Next shows the NEAREST loading boundary on a dev server but can show the outermost new one after a
+     prefetch, so do not rely on a deeper `loading.tsx` to pick the shape: `RouteSkeleton` is right either way.
+   - Match the real size: `lines` = lines the strip's description takes on a desktop screen (most are 1), `meta`, `action`, number of
+     filter fields, `cols`, `rows`. Check by comparing the strip height and the first card's top with the real page (within a few px;
+     the strip is 116 px with a one-line description).
+   - Every skeleton page is wrapped in `LoadingStatus` (`role='status'` + sr-only "Loading"). Login keeps its own spinner.
+2. **Suspense inside a page, for heavy data** (the strip and filters show at once, the slow part streams in):
+   - Keep `withRole` / `requireRole`, `notFound()` and redirects at the top of the page, then render `PageHeader` and anything that needs no
+     data (filters built from the URL), then one `<Suspense fallback={...}>` around an async server component that runs the queries
+     (`Promise.all` for independent ones) and returns the rest of the page as a fragment (the wrapper's `space-y-4` still applies).
+   - **One boundary per page, two at most** when parts are independent (Technician Report: filter card and compiled report). More
+     boundaries pop in one after another. A single-query page whose header comes from the same query gains little: leave it.
+   - Fallback = the matching piece (`TableSkeleton`, `StatTilesSkeleton`, `StatChipsSkeleton`, `FiltersSkeleton`, `CardSkeleton`) inside
+     `LoadingStatus`, or `ReportBodySkeleton` (tiles + table).
+   - No `key` on the boundary: a filter or page change keeps the old content on screen (dimmed by `pending`) instead of flashing the skeleton.
+   - Done on: complaints lists (`ComplaintsTable.tsx`), All Items (`InventoryTable.tsx`), Restock Costs, Salary Summary, Technician Report,
+     Private Earnings, Customers, Attendance Sheet. Left alone on purpose: employee profile (tab pages already use `Promise.all` and are
+     covered by `[slug]/loading.tsx`), Notifications and Buildings (one query; the header depends on it or lives in a client component).
 
 ### Buttons, icons, dialogs
 
@@ -896,7 +926,7 @@ this standard and the fix batches. Every decision was taken on 2026-12-16 and th
 
 Wrapper `p-4 space-y-4` + strip with `h1 text-3xl` + icon + description + one primary action; filters in one `Card p-4`; tables in
 `Card p-0 overflow-hidden` with right-aligned numbers and actions; "-" for empty; badge colours from the list above; empty state
-text; a `loading.tsx`; toasts via `lib/notify.ts`; dates via `lib/dubai-time.ts`; Arabic strings; checked at 375 px.
+text; a loading skeleton (a rule in `RouteSkeleton` if the shape is new, a Suspense boundary if the data is slow); toasts via `lib/notify.ts`; dates via `lib/dubai-time.ts`; Arabic strings; checked at 375 px.
 
 ## Storage (Supabase)
 

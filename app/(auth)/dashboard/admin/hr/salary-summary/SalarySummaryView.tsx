@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,14 +11,13 @@ import PageHeader from "@/components/PageHeader";
 import { EmptyRow } from "@/components/EmptyState";
 import DownloadPdfButton from "../components/DownloadPdfButton";
 import { exportSalarySummaryPdf, exportSalarySummaryXlsx } from "../hrReportActions";
+import { LoadingStatus, TableSkeleton } from "@/components/skeletons/parts";
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Salary summary for every staff member in one month. Route access is enforced by the role layouts. */
-export default async function SalarySummaryView({ month: monthParam, employeesBase }: { month?: string; employeesBase: string }) {
+export default function SalarySummaryView({ month: monthParam, employeesBase }: { month?: string; employeesBase: string }) {
 	const month = monthParam && /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : currentMonthDubai();
-	const { rows, totals } = await getSalarySummary(month);
-	const profileless = rows.filter((r) => !r.hasProfile);
 	const isCurrentMonth = month === currentMonthDubai();
 
 	return (
@@ -53,6 +52,25 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 				<p className='text-xs text-gray-500'>This month is still in progress, so totals will change as bonuses, overtime, deductions and attendance are recorded.</p>
 			)}
 
+			{/* The strip, month picker and note need no data; the figures stream in below them */}
+			<Suspense
+				fallback={
+					<LoadingStatus>
+						<TableSkeleton rows={8} cols={13} footer={false} />
+					</LoadingStatus>
+				}>
+				<SalarySummaryBody month={month} employeesBase={employeesBase} />
+			</Suspense>
+		</div>
+	);
+}
+
+async function SalarySummaryBody({ month, employeesBase }: { month: string; employeesBase: string }) {
+	const { rows, totals } = await getSalarySummary(month);
+	const profileless = rows.filter((r) => !r.hasProfile);
+
+	return (
+		<>
 			{profileless.length > 0 && (
 				<div className='flex items-start gap-2 text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-md p-3'>
 					<AlertTriangle className='w-4 h-4 mt-0.5 shrink-0' />
@@ -136,6 +154,6 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 					)}
 				</Table>
 			</Card>
-		</div>
+		</>
 	);
 }

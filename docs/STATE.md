@@ -27,6 +27,7 @@ _Last updated: 2026-12-17_
 
 ## Recently shipped (newest first)
 
+- 2026-12-17: **Skeleton loading screens + streaming on the heavy pages** (perceived speed; no query changed). The 25 dashboard `loading.tsx` spinners are page-shaped skeletons (`components/skeletons/`; `RouteSkeleton` picks the shape from the URL; `PageLoading` is gone). The complaints lists, All Items, Restock Costs, Salary Summary, Technician Report, Private Earnings, Customers and Attendance render their header first and stream the data in a `<Suspense>` below it (header 2 to 4 times sooner on the dev server, e.g. Restock Costs 1.6 s to 0.4 s). Convention: ARCHITECTURE, "Loading states". Checked as admin only; the technician, HR manager and inventory manager pages were not opened.
 - 2026-12-17: **Click feedback on every save** (no query-speed change). Every button that calls a server action now shows a spinner and
   is disabled until the server answers, so it cannot be submitted twice, and a failure leaves the form as it was with the translated error toast
   (shared `PendingButton`, `usePendingAction`, `AsyncAlertDialog`; rules in ARCHITECTURE, "Save feedback"). Confirm and delete dialogs stay open with a spinner

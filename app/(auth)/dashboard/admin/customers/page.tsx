@@ -1,12 +1,30 @@
-import React from "react";
+import React, { Suspense } from "react";
 import prismaClient from "@/lib/prisma";
 import { Users } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CustomersTable from "./components/CustomersTable";
 import { withRole } from "@/lib/page-guard";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
+import { LoadingStatus, TableSkeleton } from "@/components/skeletons/parts";
 
-async function page() {
+function page() {
+	// The strip shows at once; the grouping query (the slow part) streams the table in below it
+	return (
+		<div className='p-4 space-y-4'>
+			<PageHeader icon={Users} title='Customers' description='One row per building and apartment, with the contact details from its latest complaint. Red cells mark 2 or more complaints this month.' />
+			<Suspense
+				fallback={
+					<LoadingStatus>
+						<TableSkeleton rows={8} cols={9} />
+					</LoadingStatus>
+				}>
+				<CustomersBody />
+			</Suspense>
+		</div>
+	);
+}
+
+async function CustomersBody() {
 	type RawDataRow = {
 		buildingName: string;
 		apartmentNumber: string;
@@ -65,12 +83,7 @@ async function page() {
 		latestComplaintAtText: formatDubaiDateTime(new Date(row.latestComplaintAt)),
 	}));
 
-	return (
-		<div className='p-4 space-y-4'>
-			<PageHeader icon={Users} title='Customers' description='One row per building and apartment, with the contact details from its latest complaint. Red cells mark 2 or more complaints this month.' />
-			<CustomersTable data={data} />
-		</div>
-	);
+	return <CustomersTable data={data} />;
 }
 
 export default withRole(["ADMIN"], page);

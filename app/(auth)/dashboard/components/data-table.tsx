@@ -200,14 +200,14 @@ export default function CustomDataTable({ rows, counts, role, emirates, building
 				</div>
 			</Card>
 
-			{/* Status summary (counts follow the current filters) */}
-			<div className='grid gap-3 grid-cols-2 lg:grid-cols-4'>
-				<StatTile label='Completed' value={counts.completed} />
-				<StatTile label='Pending' value={counts.inProgress} />
-				<StatTile label='Incomplete' value={counts.incomplete} />
-				<StatTile label='Total' value={counts.total} />
+			{/* Status summary: one compact row of colour-coded chips (counts follow the current filters) */}
+			<div className='flex flex-wrap items-center gap-2'>
+				<StatChip label='Completed' value={counts.completed} className='bg-green-100 text-green-800' />
+				<StatChip label='Pending' value={counts.inProgress} className='bg-yellow-100 text-yellow-800' />
+				<StatChip label='Incomplete' value={counts.incomplete} className='bg-red-100 text-red-800' />
+				<StatChip label='Total' value={counts.total} className='bg-secondary text-secondary-foreground' />
+				<span className='text-xs text-gray-500'>Counts reflect current filters</span>
 			</div>
-			<p className='-mt-2 text-xs text-gray-500'>Counts reflect current filters</p>
 
 			<Card className='p-0 overflow-hidden'>
 				<DataGrid
@@ -226,13 +226,13 @@ export default function CustomDataTable({ rows, counts, role, emirates, building
 	);
 }
 
-function StatTile({ label, value }: { label: string; value: number }) {
+function StatChip({ label, value, className }: { label: string; value: number; className: string }) {
 	return (
-		<Card className='p-4 gap-0'>
-			<div className='text-xs text-gray-500'>{label}</div>
-			<div className='text-2xl font-bold' translate='no'>
+		<Badge className={className}>
+			{label}:
+			<span className='font-bold' translate='no'>
 				{value}
-			</div>
-		</Card>
+			</span>
+		</Badge>
 	);
 }

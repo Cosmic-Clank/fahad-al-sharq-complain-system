@@ -291,7 +291,7 @@ export function DataGrid<T extends RowData>(props: DataGridProps<T>) {
 										<button
 											type='button'
 											onClick={() => toggleSort(c.id)}
-											className={cn("inline-flex items-center gap-1 rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", c.align === "right" && "flex-row-reverse", active && "text-primary")}>
+											className={cn("inline-flex items-center gap-1 rounded-sm text-left hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", c.align === "right" && "flex-row-reverse text-right", active && "text-primary")}>
 											{c.header}
 											<Icon className={cn("h-3.5 w-3.5 shrink-0", !active && "opacity-40")} aria-hidden />
 										</button>

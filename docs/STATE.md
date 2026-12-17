@@ -27,6 +27,9 @@ _Last updated: 2026-12-17_
 
 ## Recently shipped (newest first)
 
+- 2026-12-17: **Compact status chips + wrapping table headers**, on branch `claude/competent-wilbur-5cc5d7`, not merged. The complaints
+  lists' status summary is one row of colour-coded chips again (green, yellow, red, grey; same counts) instead of four big tiles;
+  `TableHead` no longer forces one line, so two-word headers wrap and columns shrink to their data (every table and `DataGrid`).
 - 2026-12-17: **UI sweep, wave 2 (Batches 1 to 6) + four fixes**, merged into master, not live yet. Every dashboard page is on the
   UI standard (`PageHeader` strip, `p-4 space-y-4`, table cards, `EmptyState`, full width except forms): complaint lists (stat
   tiles, filters card; full-word column headers) + complaint detail header (Batch 1), inventory lists and reports (2), inventory

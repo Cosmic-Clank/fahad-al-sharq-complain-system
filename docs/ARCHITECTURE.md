@@ -711,6 +711,9 @@ this standard and the fix batches. Every decision was taken on 2026-12-16 and th
   sideways, so no extra `overflow-x-auto` wrapper is needed; existing ones are harmless). No `p-6` around a table.
 - **Stat tiles** (totals above a report): `grid gap-3 sm:grid-cols-2 lg:grid-cols-4` (or 5) of `<Card className='p-4'>` with a
   `text-xs text-gray-500` label and a `text-2xl font-bold` value; "-" when there is no figure.
+- **Status summary on the complaints lists** is NOT stat tiles: one compact row of colour-coded `Badge` chips (`StatChip` in
+  `dashboard/components/data-table.tsx`): Completed green, Pending yellow, Incomplete red, Total secondary, plus the grey
+  "Counts reflect current filters" note. Use chips, not big cards, for a short status tally.
 - **Content cards** (forms, detail text, lists of items): `<Card className='p-6'>`; a list of small items inside
   uses `p-4` cards with `space-y-3` between them.
 - Cards never nest a Card. A section = optional `h2` + one card; spacing between sections is the wrapper's `space-y-4`.
@@ -750,6 +753,9 @@ this standard and the fix batches. Every decision was taken on 2026-12-16 and th
   - Wrap it in the table card; on a phone the table scrolls sideways inside the card and the footer wraps.
 - Background (the app before Batch T): about 35 plain shadcn tables on about 40 routes, plus four react-data-table lists
   (own grey styling, client-only, `DataTableRowNav` for row links, the complaints list shipped every complaint to the browser).
+- **Column headers wrap:** `TableHead` (`components/ui/table.tsx`) has no `whitespace-nowrap`, so a multi-word header breaks onto two lines
+  (`leading-tight`) and the column is only as wide as its data; body cells stay `whitespace-nowrap`. The `DataGrid` sort button is
+  `inline-flex items-center` with a `shrink-0` arrow, so the arrow stays beside the text. Do not re-add `nowrap` to headers.
 - **Columns:** numbers and money are `text-right` (header too); the actions column is last, `text-right`, header "Actions".
   Row actions are `Button size='sm' variant='outline'` with an icon `h-3.5 w-3.5` or `h-4 w-4` (not text-only unless one word),
   destructive ones `variant='outline'` with red text, confirm through an `AlertDialog`.

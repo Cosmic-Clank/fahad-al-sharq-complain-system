@@ -9,6 +9,8 @@ import { currentMonthDubai, todayYmdDubai } from "@/lib/hr-dates";
 import { compileTechnicianReport, listTechnicians } from "@/lib/technician-report-server";
 import { HOURS_NOTE, materialsText, visitDaysText, visitsText } from "@/lib/technician-report-files";
 import { decimalHours, formatMinutes, monthName, PERIOD_MODES, type DetailedReport, type PeriodMode, type YearReport } from "@/lib/technician-report";
+import PageHeader from "@/components/PageHeader";
+import { EmptyRow } from "@/components/EmptyState";
 import DownloadPdfButton from "../components/DownloadPdfButton";
 import { exportTechnicianReportPdf, exportTechnicianReportXlsx } from "./actions";
 import TechnicianReportForm, { type ReportFormValues } from "./TechnicianReportForm";
@@ -21,7 +23,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: React.ReactN
 	return (
 		<Card className='p-4'>
 			<p className='text-xs text-gray-500'>{label}</p>
-			<p className={`text-xl font-semibold ${tone ?? ""}`}>{value}</p>
+			<p className={`text-2xl font-bold ${tone ?? ""}`}>{value}</p>
 			{hint && <p className='text-xs text-gray-500 mt-0.5'>{hint}</p>}
 		</Card>
 	);
@@ -40,7 +42,7 @@ function Detail({ report, complaintBase }: { report: DetailedReport; complaintBa
 	const { attendance: a, totals: t } = report;
 	return (
 		<>
-			<div className='grid grid-cols-2 lg:grid-cols-4 gap-3'>
+			<div className='grid gap-3 grid-cols-2 lg:grid-cols-4'>
 				<Stat label='Jobs worked' value={t.jobs} />
 				<Stat label='Visits' value={t.visits} />
 				<Stat label='Hours worked' value={formatMinutes(t.minutes)} hint='Overlaps counted once' />
@@ -60,7 +62,7 @@ function Detail({ report, complaintBase }: { report: DetailedReport; complaintBa
 
 			<div>
 				<h2 className='text-lg font-semibold mb-2'>Jobs worked ({t.jobs})</h2>
-				<Card className='p-0 overflow-x-auto'>
+				<Card className='p-0 overflow-hidden'>
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -76,13 +78,7 @@ function Detail({ report, complaintBase }: { report: DetailedReport; complaintBa
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{report.jobs.length === 0 && (
-								<TableRow>
-									<TableCell colSpan={9} className='text-center text-sm text-gray-500 py-6'>
-										This technician has no recorded visits in this period.
-									</TableCell>
-								</TableRow>
-							)}
+							{report.jobs.length === 0 && <EmptyRow colSpan={9}>This technician has no recorded visits in this period.</EmptyRow>}
 							{report.jobs.map((j) => (
 								<LinkRow href={complaintBase ? `${complaintBase}/${j.complaintId}` : null} key={j.complaintId} className='align-top'>
 									<TableCell className='font-medium'>
@@ -134,7 +130,7 @@ function Detail({ report, complaintBase }: { report: DetailedReport; complaintBa
 
 			<div>
 				<h2 className='text-lg font-semibold mb-2'>Materials used</h2>
-				<Card className='p-0 overflow-x-auto'>
+				<Card className='p-0 overflow-hidden'>
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -144,13 +140,7 @@ function Detail({ report, complaintBase }: { report: DetailedReport; complaintBa
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{report.materials.length === 0 && (
-								<TableRow>
-									<TableCell colSpan={3} className='text-center text-sm text-gray-500 py-6'>
-										No materials were logged by this technician on these jobs in the period.
-									</TableCell>
-								</TableRow>
-							)}
+							{report.materials.length === 0 && <EmptyRow colSpan={3}>No materials were logged by this technician on these jobs in the period.</EmptyRow>}
 							{report.materials.map((m) => (
 								<TableRow key={m.itemName}>
 									<TableCell translate='no'>{m.itemName}</TableCell>
@@ -170,14 +160,14 @@ function Year({ report }: { report: YearReport }) {
 	const t = report.totals;
 	return (
 		<>
-			<div className='grid grid-cols-2 lg:grid-cols-4 gap-3'>
+			<div className='grid gap-3 grid-cols-2 lg:grid-cols-4'>
 				<Stat label='Jobs worked' value={t.jobs} hint='Each job once' />
 				<Stat label='Visits' value={t.visits} />
 				<Stat label='Hours worked' value={formatMinutes(t.minutes)} hint='Overlaps counted once' />
 				<Stat label='Days with visits' value={t.daysWithVisits} />
 			</div>
 			{notTimed(t.openVisits, t.longVisits)}
-			<Card className='p-0 overflow-x-auto'>
+			<Card className='p-0 overflow-hidden'>
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -269,15 +259,15 @@ export async function TechnicianReportBody({ searchParams, employeesBase, compla
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<ClipboardList className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>Technician Activity Report</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>What a technician did in a day, week, month or year, compiled from the jobs they worked, their visit times, notes, materials and attendance. Nothing is typed in; it is read from what the system already records.</p>
-			</div>
+			<PageHeader
+				icon={ClipboardList}
+				title='Technician Activity Report'
+				description='What a technician did in a day, week, month or year, compiled from the jobs they worked, their visit times, notes, materials and attendance. Nothing is typed in; it is read from what the system already records.'
+			/>
 
-			<TechnicianReportForm technicians={technicians} initial={initial} years={years} />
+			<Card className='p-4'>
+				<TechnicianReportForm technicians={technicians} initial={initial} years={years} />
+			</Card>
 
 			{!searchParams.tech && <p className='text-sm text-gray-500'>Choose a technician and a period, then press Show report.</p>}
 			{compiled && !compiled.ok && <p className='text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2'>{compiled.message}</p>}

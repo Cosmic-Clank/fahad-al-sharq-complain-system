@@ -2,6 +2,7 @@ import React from "react";
 import { HR_STAFF_ROLES } from "@/lib/hr-roles";
 import prismaClient from "@/lib/prisma";
 import { CalendarCheck } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
 import AttendanceSheet, { type SheetRecords } from "./components/AttendanceSheet";
 import DownloadPdfButton from "../components/DownloadPdfButton";
 import { exportAttendanceSheetPdf, exportAttendanceSheetXlsx } from "../hrReportActions";
@@ -64,13 +65,7 @@ async function page({ searchParams }: { searchParams: Promise<{ month?: string }
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<CalendarCheck className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>Attendance Sheet</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>Record daily sign-ins for every employee. Status is computed from each employee&apos;s scheduled start time.</p>
-			</div>
+			<PageHeader icon={CalendarCheck} title='Attendance Sheet' description="Record daily sign-ins for every employee. Status is computed from each employee's scheduled start time." />
 
 			<AttendanceSheet month={month} employees={employees} records={records} leaveDays={leaveDays}>
 				<DownloadPdfButton getPdf={exportAttendanceSheetPdf.bind(null, month)} label='Export PDF' />

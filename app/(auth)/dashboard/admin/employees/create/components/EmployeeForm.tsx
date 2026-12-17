@@ -1,6 +1,8 @@
 "use client";
 
-import { translateMessage } from "@/lib/messages-ar";
+import { toast } from "@/lib/notify";
+import { UserPlus } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
 import { zodResolver } from "@hookform/resolvers/zod";
 import React, { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -33,8 +35,6 @@ type EmployeeFormValues = z.infer<typeof employeeFormSchema>;
 function EmployeeForm() {
 	const router = useNavRouter();
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [submitError, setSubmitError] = useState<string | null>(null);
-	const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
 	const form = useForm<EmployeeFormValues>({
 		resolver: zodResolver(employeeFormSchema),
@@ -49,8 +49,6 @@ function EmployeeForm() {
 	// Handle form submission
 	const onSubmit = async (values: EmployeeFormValues) => {
 		setIsSubmitting(true);
-		setSubmitError(null); // Clear previous errors
-		setSubmitSuccess(null); // Clear previous success messages
 
 		const formData = new FormData();
 		formData.append("fullName", values.fullName);
@@ -62,14 +60,14 @@ function EmployeeForm() {
 			const result = await createEmployee(formData); // Call the server action
 
 			if (result.success) {
-				setSubmitSuccess(translateMessage(result.message));
+				toast.success(result.message);
 				form.reset(); // Reset form fields on success
 				// Optional: Redirect after a short delay or show success and let user navigate
 				setTimeout(() => {
 					router.push("/dashboard/admin/employees"); // Redirect to the employees list page
 				}, 2000);
 			} else {
-				setSubmitError(translateMessage(result.message || "An unknown error occurred."));
+				toast.error(result.message || "An unknown error occurred.");
 				// If the server action returns specific field errors, you could map them
 				// back to react-hook-form fields like this:
 				// if (result.errors) {
@@ -80,7 +78,7 @@ function EmployeeForm() {
 			}
 		} catch (error) {
 			console.error("Client-side error during form submission:", error);
-			setSubmitError("An unexpected error occurred. Please try again.");
+			toast.error("An unexpected error occurred. Please try again.");
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -88,18 +86,15 @@ function EmployeeForm() {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className='w-full max-w-md space-y-4 rounded-lg bg-white p-6 shadow-md'>
-				<div className='border-b pb-4'>
-					<h2 className='text-2xl font-semibold text-gray-800'>Create New Employee</h2>
-					<p className='text-sm text-gray-600 mt-1'>Enter the details for the new employee account.</p>
-				</div>
+			<form onSubmit={form.handleSubmit(onSubmit)} className='max-w-2xl mx-auto space-y-3 p-4'>
+				<PageHeader icon={UserPlus} title='Create New Employee' description='Enter the details for the new employee account.' />
 
 				{/* Full Name */}
 				<FormField
 					control={form.control}
 					name='fullName'
 					render={({ field }) => (
-						<FormItem>
+						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>Full Name</FormLabel>
 							<FormControl>
 								<Input placeholder='John Doe' {...field} disabled={isSubmitting} />
@@ -114,7 +109,7 @@ function EmployeeForm() {
 					control={form.control}
 					name='username'
 					render={({ field }) => (
-						<FormItem>
+						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>Username</FormLabel>
 							<FormControl>
 								<Input placeholder='john' {...field} disabled={isSubmitting} />
@@ -129,7 +124,7 @@ function EmployeeForm() {
 					control={form.control}
 					name='password'
 					render={({ field }) => (
-						<FormItem>
+						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>Password</FormLabel>
 							<FormControl>
 								<Input placeholder='••••••••' type='password' {...field} disabled={isSubmitting} />
@@ -144,7 +139,7 @@ function EmployeeForm() {
 					control={form.control}
 					name='role'
 					render={({ field }) => (
-						<FormItem>
+						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-primary'>
 							<FormLabel>Role</FormLabel>
 							<Select onValueChange={field.onChange} defaultValue={field.value} disabled={isSubmitting}>
 								<FormControl>
@@ -162,10 +157,6 @@ function EmployeeForm() {
 						</FormItem>
 					)}
 				/>
-
-				{submitError && <p className='text-red-600 text-sm bg-red-50 border border-red-200 rounded-md p-3'>{submitError}</p>}
-
-				{submitSuccess && <p className='text-green-600 text-sm bg-green-50 border border-green-200 rounded-md p-3'>{submitSuccess}</p>}
 
 				<Button type='submit' className='w-full hover:cursor-pointer' disabled={isSubmitting}>
 					{isSubmitting ? (

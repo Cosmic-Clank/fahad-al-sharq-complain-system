@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import AttendanceDayDialog, { type AttendanceCellRecord } from "./AttendanceDayDialog";
 import { daysInMonth, shiftMonth, monthLabel, todayYmdDubai } from "@/lib/hr-dates";
 import { ATTENDANCE_TEXT } from "@/lib/hr-attendance-labels";
@@ -60,7 +61,7 @@ export default function AttendanceSheet({
 
 	return (
 		<div className='space-y-4'>
-			<div className='flex items-center justify-between flex-wrap gap-3'>
+			<Card className='p-4 flex-row flex-wrap items-center justify-between gap-3'>
 				<div className='flex items-center gap-2'>
 					<Button variant='outline' size='sm' asChild>
 						<Link href={`?month=${shiftMonth(month, -1)}`}>
@@ -85,7 +86,7 @@ export default function AttendanceSheet({
 					</div>
 					{children}
 				</div>
-			</div>
+			</Card>
 
 			{profileless.length > 0 && (
 				<div className='flex items-start gap-2 text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-md p-3'>
@@ -96,7 +97,8 @@ export default function AttendanceSheet({
 				</div>
 			)}
 
-			<div className='overflow-x-auto rounded-md border bg-white'>
+			<Card className='p-0 overflow-hidden'>
+				<div className='overflow-x-auto'>
 				<table className='text-xs border-collapse w-full'>
 					<thead>
 						<tr>
@@ -145,7 +147,8 @@ export default function AttendanceSheet({
 						))}
 					</tbody>
 				</table>
-			</div>
+				</div>
+			</Card>
 			<p className='text-xs text-gray-500'>
 				Click any cell to record the day. A purple ring marks days with an early leave. Every 3rd &quot;Other&quot; early leave in a month automatically deducts 2 days of basic salary.
 			</p>

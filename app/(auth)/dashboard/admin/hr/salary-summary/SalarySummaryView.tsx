@@ -7,6 +7,8 @@ import { LinkRow } from "@/components/ui/link-row";
 import { AlertTriangle, ChevronLeft, ChevronRight, Wallet } from "lucide-react";
 import { currentMonthDubai, monthLabel, shiftMonth } from "@/lib/hr-dates";
 import { getSalarySummary } from "@/lib/hr-salary-summary";
+import PageHeader from "@/components/PageHeader";
+import { EmptyRow } from "@/components/EmptyState";
 import DownloadPdfButton from "../components/DownloadPdfButton";
 import { exportSalarySummaryPdf, exportSalarySummaryXlsx } from "../hrReportActions";
 
@@ -21,15 +23,13 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<Wallet className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>Salary Summary</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>Every employee&apos;s salary for the month: basic + allowances (housing, transportation, phone, other) + bonuses + incentives + overtime − salary deductions, with attendance days. &quot;Other &amp; general&quot; = itemised &quot;Other&quot; allowances plus the older general (not itemised) allowance. Figures match each employee&apos;s Payslips tab. &quot;Leave salary paid&quot; is leave salary paid in this month (by payment date); it is shown for information and is not part of Net Pay.</p>
-			</div>
+			<PageHeader
+				icon={Wallet}
+				title='Salary Summary'
+				description="Every employee's salary for the month: basic + allowances (housing, transportation, phone, other) + bonuses + incentives + overtime − salary deductions, with attendance days. “Other & general” = itemised “Other” allowances plus the older general (not itemised) allowance. Figures match each employee's Payslips tab. “Leave salary paid” is leave salary paid in this month (by payment date); it is shown for information and is not part of Net Pay."
+			/>
 
-			<div className='flex items-center justify-between flex-wrap gap-3'>
+			<Card className='p-4 flex-row flex-wrap items-center justify-between gap-3'>
 				<div className='flex items-center gap-2'>
 					<Button variant='outline' size='sm' asChild>
 						<Link href={`?month=${shiftMonth(month, -1)}`}>
@@ -47,7 +47,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 					<DownloadPdfButton getPdf={exportSalarySummaryPdf.bind(null, month)} label='Export PDF' />
 					<DownloadPdfButton getPdf={exportSalarySummaryXlsx.bind(null, month)} label='Export Excel' />
 				</div>
-			</div>
+			</Card>
 
 			{isCurrentMonth && (
 				<p className='text-xs text-gray-500'>This month is still in progress, so totals will change as bonuses, overtime, deductions and attendance are recorded.</p>
@@ -60,7 +60,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 				</div>
 			)}
 
-			<Card className='p-0 overflow-x-auto'>
+			<Card className='p-0 overflow-hidden'>
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -85,13 +85,7 @@ export default async function SalarySummaryView({ month: monthParam, employeesBa
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{rows.length === 0 && (
-							<TableRow>
-								<TableCell colSpan={16} className='text-center text-sm text-gray-500 py-6'>
-									No employees found.
-								</TableCell>
-							</TableRow>
-						)}
+						{rows.length === 0 && <EmptyRow colSpan={16}>No employees found.</EmptyRow>}
 						{rows.map((row) => (
 							<LinkRow href={`${employeesBase}/${row.userId}/payslips?month=${month}`} key={row.userId} className={row.hasProfile ? "" : "bg-amber-50/50"}>
 								<TableCell>

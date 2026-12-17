@@ -4,7 +4,7 @@ import { translateMessage } from "@/lib/messages-ar";
 import { showAlert, askConfirm } from "@/lib/notify";
 import React, { useState, useRef, useEffect, useTransition } from "react";
 import { useNavRouter } from "@/lib/use-nav-router";
-import { Phone, FileText, Calendar, Image as ImageIcon, CornerDownRight, XCircle, MessageSquare, User, PersonStandingIcon, PinIcon, House, Download, RotateCcw, Lock, Globe, Package, Video as VideoIcon } from "lucide-react";
+import { Phone, FileText, Calendar, Image as ImageIcon, CornerDownRight, XCircle, MessageSquare, User, PersonStandingIcon, PinIcon, House, Download, RotateCcw, Package, Video as VideoIcon } from "lucide-react";
 
 import ComplaintResponseForm from "./ComplaintResponseForm";
 import ComplaintInventoryForm from "./ComplaintInventoryForm";
@@ -212,15 +212,7 @@ const ComplaintCard: React.FC<ComplaintCardProps> = ({ complaint }) => {
 			<div className='p-5 pb-3 border-b border-gray-100 bg-gray-50'>
 				<div className='flex items-center gap-2 mb-1'>
 					<h3 className='text-xl font-semibold text-gray-800'>{complaint.customerName}</h3>
-					{complaint.isPrivate ? (
-						<span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800'>
-							<Lock className='w-3 h-3' /> Private
-						</span>
-					) : (
-						<span className='inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800'>
-							<Globe className='w-3 h-3' /> Public
-						</span>
-					)}
+					{/* the Public / Private badge is in the page's header strip (ComplaintDetailPage) */}
 				</div>
 				<p className='text-xs text-gray-500 flex items-center'>
 					<PersonStandingIcon className='w-3.5 h-3.5 mr-1 text-gray-400' />

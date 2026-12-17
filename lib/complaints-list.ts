@@ -37,6 +37,7 @@ export type ComplaintFilters = {
 	/** Submission date range, Dubai calendar days (YYYY-MM-DD) */
 	from: string | null;
 	to: string | null;
+	/** null = all complaints. On `privateNav` pages a missing `type` param means "private" and all is `type=all`. */
 	type: "public" | "private" | null;
 	/** Free text: id, customer, phone, email, building, apartment, description, assigned username */
 	q: string | null;
@@ -49,7 +50,8 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const validYmd = (s: string) => YMD.test(s) && !isNaN(new Date(`${s}T00:00:00Z`).getTime());
 
-export function parseComplaintFilters(sp: ParamSource): ComplaintFilters {
+/** `defaultType`: what a missing `type` param means (the "Private Complaints" pages open on "private"; `type=all` is then the explicit all). */
+export function parseComplaintFilters(sp: ParamSource, opts?: { defaultType?: "private" }): ComplaintFilters {
 	const emirate = one(sp.emirate).trim().slice(0, 60);
 	const buildingText = one(sp.building);
 	const building = /^\d{1,9}$/.test(buildingText) && Number(buildingText) > 0 ? Number(buildingText) : null;
@@ -62,13 +64,13 @@ export function parseComplaintFilters(sp: ParamSource): ComplaintFilters {
 		building,
 		from: validYmd(from) ? from : null,
 		to: validYmd(to) ? to : null,
-		type: type === "public" || type === "private" ? type : null,
+		type: type === "public" || type === "private" ? type : type === "all" ? null : (opts?.defaultType ?? null),
 		q: q || null,
 	};
 }
 
-export function parseComplaintListParams(sp: ParamSource): ComplaintListParams {
-	return { ...parseGridParams(sp, { pageSizeOptions: COMPLAINT_PAGE_SIZES, sortable: COMPLAINT_SORTABLE }), ...parseComplaintFilters(sp) };
+export function parseComplaintListParams(sp: ParamSource, opts?: { defaultType?: "private" }): ComplaintListParams {
+	return { ...parseGridParams(sp, { pageSizeOptions: COMPLAINT_PAGE_SIZES, sortable: COMPLAINT_SORTABLE }), ...parseComplaintFilters(sp, opts) };
 }
 
 export type ComplaintListRow = {

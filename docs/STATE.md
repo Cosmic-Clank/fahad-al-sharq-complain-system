@@ -27,6 +27,9 @@ _Last updated: 2026-12-17_
 
 ## Recently shipped (newest first)
 
+- 2026-12-17: **Private Complaints pages are private by default**, on branch `claude/eloquent-lehmann-65a52c`, not merged. The `*IsPrivate`
+  lists (admin + technician) open with Type = Private when the URL has no `type`; "All" is the explicit `type=all` there, so All and
+  Public stick across refresh, back and paging. Normal complaints pages unchanged.
 - 2026-12-17: **Compact status chips + wrapping table headers**, on branch `claude/competent-wilbur-5cc5d7`, not merged. The complaints
   lists' status summary is one row of colour-coded chips again (green, yellow, red, grey; same counts) instead of four big tiles;
   `TableHead` no longer forces one line, so two-word headers wrap and columns shrink to their data (every table and `DataGrid`).

@@ -80,7 +80,7 @@ app/
         customers/          # Customer list
         employees/          # Employee management
         reports/            # PDF report generation
-        *IsPrivate/         # "Private Complaints" nav pages (list all complaints, by design)
+        *IsPrivate/         # "Private Complaints" nav pages (open on Type = Private; type=all shows everything)
         private-earnings/   # Amounts charged on private jobs, per month
         inventory/          # Items, restock (+costs), requests, transactions, usage report
         hr/                 # Attendance, alerts, leave, salary summary, technician report (+ hrReportActions PDFs)

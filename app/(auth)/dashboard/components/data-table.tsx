@@ -68,9 +68,11 @@ type Props = {
 	/** Buildings of the chosen emirate (empty when none is chosen) */
 	buildings: Building[];
 	filters: ComplaintFilters;
+	/** "Private Complaints" pages: a missing type means Private, so "All" is written as type=all */
+	privateNav?: boolean;
 };
 
-export default function CustomDataTable({ rows, counts, role, emirates, buildings, filters }: Props) {
+export default function CustomDataTable({ rows, counts, role, emirates, buildings, filters, privateNav }: Props) {
 	const { setParams, pending } = useGridUrl();
 	// Any filter change goes back to page 1; the server renders the new page
 	const setFilter = (updates: Record<string, string | null>) => setParams({ ...updates, [GRID_PAGE_KEY]: null }, { navigate: true });
@@ -159,7 +161,7 @@ export default function CustomDataTable({ rows, counts, role, emirates, building
 							<Label htmlFor='complaint-type' className='text-xs font-medium text-gray-600 block'>
 								Type
 							</Label>
-							<select id='complaint-type' className='h-9 rounded-md border border-input bg-white px-3 text-sm' value={filters.type ?? ""} onChange={(e) => setFilter({ type: e.target.value || null })}>
+							<select id='complaint-type' className='h-9 rounded-md border border-input bg-white px-3 text-sm' value={filters.type ?? ""} onChange={(e) => setFilter({ type: e.target.value || (privateNav ? "all" : null) })}>
 								<option value=''>All</option>
 								<option value='public'>Public</option>
 								<option value='private'>Private</option>

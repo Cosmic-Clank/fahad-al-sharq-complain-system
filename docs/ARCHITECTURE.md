@@ -59,10 +59,10 @@ forms) and `login/actions.ts`.
 
 **Lists (paged in the database since 2026-12-16):** the 16 list routes (admin + technician, normal + `*IsPrivate`)
 render `ComplaintsTable` (server; it builds the `PageHeader` title per status, and `privateNav` marks the `*IsPrivate` routes,
-which still list ALL complaints with the same titles) with the page's `searchParams` → `getComplaintsPage` (`lib/complaints-list-server.ts`)
+which open on Type = Private with the same titles) with the page's `searchParams` → `getComplaintsPage` (`lib/complaints-list-server.ts`)
 → `data-table.tsx` (client, `DataGrid` in server mode). Only ONE page of rows reaches the browser (it used to be every
 complaint, about 2.8 MB of row data). Everything is in the URL: `page`, `size` (10-50), `sort` (`id` / `-id`, any column),
-`emirate`, `building` (building id), `from` / `to` (Dubai days), `type` (`public` / `private`), `q` (id, customer, phone,
+`emirate`, `building` (building id), `from` / `to` (Dubai days), `type` (`public` / `private` / `all`), `q` (id, customer, phone,
 email, building, apartment, description, assigned username); `parseComplaintListParams` (`lib/complaints-list.ts`) validates
 them. Filter changes go back to page 1 and navigate with `router.replace` (no history entry), so the back button from a
 complaint returns to the same page, sort and filters. Rules kept from the old browser-side list (an old-vs-new compare
@@ -74,8 +74,10 @@ script matched ids, order and counts on 444 cases, 2026-12-16):
   current name is exactly its text), emirate compared case-insensitively; the building buttons come from the server for
   the emirate in the URL;
 - the Status Summary counts are for the current filters (and the list's own status), from one `GROUP BY status` query.
-The "Private Complaints" nav pages (`*IsPrivate`) intentionally list all complaints, same as the normal pages (client's
-choice, 2026-11-01), private rows carry a badge; the `type` filter narrows to one kind.
+The "Private Complaints" nav pages (`*IsPrivate`) are private by default (owner's request, 2026-12-17): with no `type` param
+`parseComplaintListParams(sp, { defaultType: "private" })` applies Private to the rows, paging, status chips and exports. The
+Type select there writes `type=all` for "All" (a missing param would fall back to Private), so All and Public survive refresh,
+back and paging. Normal pages are unchanged (no `type` = all; `type=all` is accepted and means the same).
 
 **Working a complaint** (`ComplaintDetailPage.tsx`, actions in
 `dashboard/components/actions.ts`): admin assigns (`assignComplaintToUser`);

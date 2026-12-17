@@ -10,6 +10,7 @@ import { getCurrentLanguage, type Language } from "./language";
  * handled by PATTERNS below.
  */
 const MESSAGES_AR: Record<string, string> = {
+	"Private jobs are shown by default; change the Type filter to see public ones too.": "تظهر الأعمال الخاصة افتراضيا؛ غيّر فلتر النوع لعرض الأعمال العامة أيضا.",
 	// ── Generic ──
 	"Something went wrong. Please try again.": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
 	"Something went wrong": "حدث خطأ ما",

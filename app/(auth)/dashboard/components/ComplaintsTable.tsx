@@ -23,11 +23,11 @@ const HEADINGS = {
  * (see lib/complaints-list-server.ts). Admins and technicians both see every complaint since the cutoff;
  * the ones assigned to the viewer sort first. Who is viewing comes from the session, never from the URL.
  */
-async function ComplaintsTable({ role, status, privateNav, searchParams }: { role: "admin" | "employee"; status?: ComplaintStatus; /** Opened from the "Private Complaints" sidebar group (same list; the Type filter narrows it) */ privateNav?: boolean; searchParams: SearchParams }) {
+async function ComplaintsTable({ role, status, privateNav, searchParams }: { role: "admin" | "employee"; status?: ComplaintStatus; /** Opened from the "Private Complaints" sidebar group (opens on Type = Private; `type=all` shows everything) */ privateNav?: boolean; searchParams: SearchParams }) {
 	const actor = await requireRole([role === "admin" ? "ADMIN" : "EMPLOYEE"]);
 	if (!actor) return <NotAuthorized />;
 
-	const params = parseComplaintListParams(searchParams);
+	const params = parseComplaintListParams(searchParams, privateNav ? { defaultType: "private" } : undefined);
 	const [{ rows, counts }, emirates, buildings] = await Promise.all([
 		getComplaintsPage(params, status, actor.id),
 		listEmirates(),
@@ -36,11 +36,11 @@ async function ComplaintsTable({ role, status, privateNav, searchParams }: { rol
 
 	const filters = { emirate: params.emirate, building: params.building, from: params.from, to: params.to, type: params.type, q: params.q };
 	const heading = HEADINGS[status ?? "all"];
-	const description = `${heading.what} since 1 January 2026. ${role === "employee" ? "Yours are highlighted and listed first. " : ""}${privateNav ? "Use the Type filter to show private jobs only. " : ""}Click a row to open it.`;
+	const description = `${heading.what} since 1 January 2026. ${role === "employee" ? "Yours are highlighted and listed first. " : ""}${privateNav ? "Private jobs are shown by default; change the Type filter to see public ones too. " : ""}Click a row to open it.`;
 	return (
 		<div className='p-4 space-y-4'>
 			<PageHeader icon={heading.icon} title={heading.title} description={description} />
-			<CustomDataTable rows={rows} counts={counts} role={role} emirates={emirates} buildings={buildings} filters={filters} />
+			<CustomDataTable rows={rows} counts={counts} role={role} emirates={emirates} buildings={buildings} filters={filters} privateNav={privateNav} />
 		</div>
 	);
 }

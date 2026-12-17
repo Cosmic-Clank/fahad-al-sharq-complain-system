@@ -4,6 +4,7 @@ import * as React from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { EmptyRow } from "@/components/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/lib/notify";
@@ -108,11 +109,7 @@ export default function MinimumStockTable({ rows }: { rows: MinimumRow[] }) {
 					</TableHeader>
 					<TableBody>
 						{visible.length === 0 ? (
-							<TableRow>
-								<TableCell colSpan={3} className='text-center text-muted-foreground py-8'>
-									No items match.
-								</TableCell>
-							</TableRow>
+							<EmptyRow colSpan={3}>No items match.</EmptyRow>
 						) : (
 							visible.map((r) => {
 								const min = saved.get(r.id) ?? null;

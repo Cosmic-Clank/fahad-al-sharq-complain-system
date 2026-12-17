@@ -2,6 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { ClipboardList, Plus, Truck } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import PageHeader from "@/components/PageHeader";
+import { EmptyRow } from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -36,29 +38,27 @@ export default async function PurchaseOrderList({ filter, supplierId, role }: { 
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary flex flex-wrap items-center justify-between gap-3'>
-				<div>
-					<div className='flex items-center gap-2'>
-						<ClipboardList className='h-6 w-6 text-primary' />
-						<h1 className='text-3xl font-bold'>Purchase Orders</h1>
+			<PageHeader
+				icon={ClipboardList}
+				title='Purchase Orders'
+				description='Orders to suppliers and what has been delivered on them.'
+				action={
+					<div className='flex gap-2'>
+						<Button asChild variant='outline' className='gap-2'>
+							<Link href={`${inventoryBasePath(role)}/suppliers`}>
+								<Truck className='h-4 w-4' />
+								Suppliers
+							</Link>
+						</Button>
+						<Button asChild className='gap-2'>
+							<Link href={`${base}/new${supplierId ? `?supplier=${supplierId}` : ""}`}>
+								<Plus className='h-4 w-4' />
+								New Purchase Order
+							</Link>
+						</Button>
 					</div>
-					<p className='text-gray-600 mt-1'>Orders to suppliers and what has been delivered on them.</p>
-				</div>
-				<div className='flex gap-2'>
-					<Button asChild variant='outline' className='gap-2'>
-						<Link href={`${inventoryBasePath(role)}/suppliers`}>
-							<Truck className='h-4 w-4' />
-							Suppliers
-						</Link>
-					</Button>
-					<Button asChild className='gap-2'>
-						<Link href={`${base}/new${supplierId ? `?supplier=${supplierId}` : ""}`}>
-							<Plus className='h-4 w-4' />
-							New Purchase Order
-						</Link>
-					</Button>
-				</div>
-			</div>
+				}
+			/>
 
 			{/* Summary */}
 			<div className='grid gap-3 sm:grid-cols-4'>
@@ -121,11 +121,7 @@ export default async function PurchaseOrderList({ filter, supplierId, role }: { 
 						</TableHeader>
 						<TableBody>
 							{list.rows.length === 0 ? (
-								<TableRow>
-									<TableCell colSpan={7} className='text-center text-muted-foreground py-8'>
-										No purchase orders here yet.
-									</TableCell>
-								</TableRow>
+								<EmptyRow colSpan={7}>No purchase orders here yet.</EmptyRow>
 							) : (
 								list.rows.map((r) => (
 									<LinkRow href={`${base}/${r.id}`} key={r.id}>

@@ -7,6 +7,8 @@ import { toast } from "@/lib/notify";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loading } from "@/components/ui/loading";
@@ -54,21 +56,21 @@ export default function UnitsClient({ units }: { units: CustomUnitRow[] }) {
 	};
 
 	return (
-		<div className='p-4 sm:p-6 space-y-6'>
-			<div className='flex flex-wrap items-center justify-between gap-3'>
-				<div>
-					<h1 className='text-2xl font-bold flex items-center gap-2'>
-						<Ruler className='h-6 w-6' /> Units of Measure
-					</h1>
-					<p className='text-sm text-gray-500 mt-1'>The units an item can be counted in. Add your own if the built-in ones don&apos;t fit.</p>
-				</div>
-				<Button onClick={() => setDialog({ mode: "create" })}>
-					<Plus className='h-4 w-4 mr-1' /> Add unit
-				</Button>
-			</div>
+		<div className='p-4 space-y-4'>
+			<PageHeader
+				icon={Ruler}
+				title='Units of Measure'
+				description={<>The units an item can be counted in. Add your own if the built-in ones don&apos;t fit.</>}
+				action={
+					<Button className='gap-2' onClick={() => setDialog({ mode: "create" })}>
+						<Plus className='h-4 w-4' />
+						Add unit
+					</Button>
+				}
+			/>
 
-			<Card className='p-4'>
-				<h2 className='font-semibold mb-3'>Built-in units</h2>
+			<h2 className='text-lg font-semibold'>Built-in units</h2>
+			<Card className='p-0 overflow-hidden'>
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -93,11 +95,11 @@ export default function UnitsClient({ units }: { units: CustomUnitRow[] }) {
 				</Table>
 			</Card>
 
-			<Card className='p-4'>
-				<h2 className='font-semibold mb-3'>Your units</h2>
-				{units.length === 0 ? (
-					<p className='text-sm text-gray-500 py-6 text-center'>No custom units yet. Use &quot;Add unit&quot; to create one.</p>
-				) : (
+			<h2 className='text-lg font-semibold'>Your units</h2>
+			{units.length === 0 ? (
+				<EmptyState>No custom units yet. Use &quot;Add unit&quot; to create one.</EmptyState>
+			) : (
+				<Card className='p-0 overflow-hidden'>
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -150,9 +152,9 @@ export default function UnitsClient({ units }: { units: CustomUnitRow[] }) {
 							})}
 						</TableBody>
 					</Table>
-				)}
-				<p className='text-xs text-gray-500 mt-3'>A unit that items use can&apos;t be deleted. Deactivate it instead. A deactivated unit stays on the items that already use it but can&apos;t be picked for new ones.</p>
-			</Card>
+				</Card>
+			)}
+			<p className='text-xs text-gray-500'>A unit that items use can&apos;t be deleted. Deactivate it instead. A deactivated unit stays on the items that already use it but can&apos;t be picked for new ones.</p>
 
 			<UnitDialog state={dialog} onClose={() => setDialog(null)} />
 

@@ -4,6 +4,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Package } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
+import EmptyState, { EmptyRow } from "@/components/EmptyState";
 import { formatQty, UNIT_SELECT } from "@/lib/inventory-units";
 import { formatDubaiDateTime } from "@/lib/dubai-time";
 import { formatYmd } from "@/lib/stock-adjustment";
@@ -63,42 +65,39 @@ export default async function InventoryTransactionsPage({ searchParams, role = "
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<Package className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>All Transactions</h1>
-				</div>
-				<p className='text-gray-600'>Plain view of all inventory transactions</p>
-			</div>
+			<PageHeader icon={Package} title='All Transactions' description='Plain view of all inventory transactions' />
 
-			<Card className='p-6'>
-					<div className='mb-4 flex flex-wrap items-center gap-2'>
-						<span className='text-sm font-medium'>Type</span>
-						{TYPE_FILTERS.map((f) => (
-							<Link
-								key={f.value || "all"}
-								href={`?${[f.value ? `type=${f.value}` : "", requestId ? `request=${requestId}` : ""].filter(Boolean).join("&")}`}
-								className={cn("rounded-full border px-3 py-1 text-sm", f.value === type ? "border-primary bg-primary text-primary-foreground" : "bg-white hover:bg-gray-50")}
-							>
-								{f.label}
-							</Link>
-						))}
-						<div className='ml-auto'>
-							<InventoryExportButtons request={{ kind: "transactions", type: type || undefined, request: requestId ?? undefined }} />
-						</div>
+			<Card className='p-4'>
+				<div className='flex flex-wrap items-center gap-2'>
+					<span className='text-sm font-medium'>Type</span>
+					{TYPE_FILTERS.map((f) => (
+						<Link
+							key={f.value || "all"}
+							href={`?${[f.value ? `type=${f.value}` : "", requestId ? `request=${requestId}` : ""].filter(Boolean).join("&")}`}
+							className={cn("rounded-full border px-3 py-1 text-sm", f.value === type ? "border-primary bg-primary text-primary-foreground" : "bg-white hover:bg-gray-50")}
+						>
+							{f.label}
+						</Link>
+					))}
+					<div className='ml-auto'>
+						<InventoryExportButtons request={{ kind: "transactions", type: type || undefined, request: requestId ?? undefined }} />
 					</div>
-					{requestId && (
-						<div className='mb-4 flex flex-wrap items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-sm' data-testid='request-filter-chip'>
-							<span>
-								Showing only the stock movement of request #{requestId}.
-							</span>
-							<Link href={inventoryRequestLink(role, requestId)} className='font-medium text-blue-700 underline'>View the request</Link>
-							<Link href={inventoryTransactionsPath(role)} className='font-medium text-blue-700 underline'>Show all transactions</Link>
-						</div>
-					)}
-					{transactions.length === 0 ? (
-						<p className='text-sm text-gray-500'>{requestId ? "This request has no linked stock movement (it is not approved, or was approved before requests were linked to the history)." : type ? "No transactions of this type." : "No transactions recorded."}</p>
-				) : (
+				</div>
+				{requestId && (
+					<div className='mt-3 flex flex-wrap items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-sm' data-testid='request-filter-chip'>
+						<span>
+							Showing only the stock movement of request #{requestId}.
+						</span>
+						<Link href={inventoryRequestLink(role, requestId)} className='font-medium text-blue-700 underline'>View the request</Link>
+						<Link href={inventoryTransactionsPath(role)} className='font-medium text-blue-700 underline'>Show all transactions</Link>
+					</div>
+				)}
+			</Card>
+
+			{transactions.length === 0 && !type && !requestId ? (
+				<EmptyState>No transactions recorded.</EmptyState>
+			) : (
+				<Card className='p-0 overflow-hidden'>
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -111,6 +110,9 @@ export default async function InventoryTransactionsPage({ searchParams, role = "
 							</TableRow>
 						</TableHeader>
 						<TableBody>
+							{transactions.length === 0 && (
+								<EmptyRow colSpan={6}>{requestId ? "This request has no linked stock movement (it is not approved, or was approved before requests were linked to the history)." : "No transactions of this type."}</EmptyRow>
+							)}
 							{transactions.map((txn) => (
 								<TableRow key={txn.id}>
 									<TableCell>{formatDubaiDateTime(txn.createdAt)}</TableCell>
@@ -173,8 +175,8 @@ export default async function InventoryTransactionsPage({ searchParams, role = "
 							))}
 						</TableBody>
 					</Table>
-				)}
-			</Card>
+				</Card>
+			)}
 		</div>
 	);
 }

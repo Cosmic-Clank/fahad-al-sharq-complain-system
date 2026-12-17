@@ -11,6 +11,8 @@ import { toast } from "@/lib/notify";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -93,36 +95,34 @@ export default function ItemGroupsClient({ groups, ungroupedItems, role }: { gro
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary flex flex-wrap items-center justify-between gap-3'>
-				<div>
-					<div className='flex items-center gap-2'>
-						<FolderTree className='h-6 w-6 text-primary' />
-						<h1 className='text-3xl font-bold'>Item Groups</h1>
+			<PageHeader
+				icon={FolderTree}
+				title='Item Groups'
+				description='Organise items into main groups and subgroups. Counts include the items in every subgroup below.'
+				action={
+					<div className='flex flex-wrap gap-2'>
+						{flat.length > 0 && (
+							<>
+								<Button variant='outline' onClick={() => setCollapsed(new Set())}>
+									Expand all
+								</Button>
+								<Button variant='outline' onClick={() => setCollapsed(new Set(flat.filter((n) => n.children.length > 0).map((n) => n.id)))}>
+									Collapse all
+								</Button>
+							</>
+						)}
+						<Button className='gap-2' onClick={() => setDialog({ mode: "create", parentId: null })}>
+							<Plus className='h-4 w-4' />
+							Add Main Group
+						</Button>
 					</div>
-					<p className='text-gray-600 mt-1'>Organise items into main groups and subgroups. Counts include the items in every subgroup below.</p>
-				</div>
-				<div className='flex flex-wrap gap-2'>
-					{flat.length > 0 && (
-						<>
-							<Button variant='outline' onClick={() => setCollapsed(new Set())}>
-								Expand all
-							</Button>
-							<Button variant='outline' onClick={() => setCollapsed(new Set(flat.filter((n) => n.children.length > 0).map((n) => n.id)))}>
-								Collapse all
-							</Button>
-						</>
-					)}
-					<Button className='gap-2' onClick={() => setDialog({ mode: "create", parentId: null })}>
-						<Plus className='h-4 w-4' />
-						Add Main Group
-					</Button>
-				</div>
-			</div>
+				}
+			/>
 
-			<Card className='p-0 overflow-hidden'>
-				{flat.length === 0 ? (
-					<p className='text-center text-muted-foreground py-10'>No groups yet. Click &ldquo;Add Main Group&rdquo; to start your tree.</p>
-				) : (
+			{flat.length === 0 ? (
+				<EmptyState>No groups yet. Click &ldquo;Add Main Group&rdquo; to start your tree.</EmptyState>
+			) : (
+				<Card className='p-0 overflow-hidden'>
 					<ul className='divide-y'>
 						{flat.map((node) => {
 							if (hiddenIds.has(node.id)) return null;
@@ -178,16 +178,16 @@ export default function ItemGroupsClient({ groups, ungroupedItems, role }: { gro
 							);
 						})}
 					</ul>
-				)}
-				<div className='flex flex-wrap items-center justify-between gap-2 border-t bg-gray-50 px-4 py-2 text-sm text-gray-600'>
-					<span>
-						<span translate='no'>{groups.length}</span> group(s) · <span translate='no'>{totalItems}</span> item(s) in a group
-					</span>
-					<Link href={`${base}?group=none`} className='text-primary hover:underline'>
-						<span translate='no'>{ungroupedItems}</span> item(s) not in any group
-					</Link>
-				</div>
-			</Card>
+					<div className='flex flex-wrap items-center justify-between gap-2 border-t bg-gray-50 px-4 py-2 text-sm text-gray-600'>
+						<span>
+							<span translate='no'>{groups.length}</span> group(s) · <span translate='no'>{totalItems}</span> item(s) in a group
+						</span>
+						<Link href={`${base}?group=none`} className='text-primary hover:underline'>
+							<span translate='no'>{ungroupedItems}</span> item(s) not in any group
+						</Link>
+					</div>
+				</Card>
+			)}
 
 			<GroupDialog state={dialog} groups={groups} onClose={() => setDialog(null)} />
 

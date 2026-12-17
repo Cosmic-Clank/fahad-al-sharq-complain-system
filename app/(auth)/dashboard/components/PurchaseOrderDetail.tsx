@@ -1,7 +1,9 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, Truck } from "lucide-react";
+import { ArrowLeft, ClipboardList, ExternalLink, Truck } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LinkRow } from "@/components/ui/link-row";
@@ -27,12 +29,12 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 	if (!po) {
 		return (
 			<div className='p-4'>
-				<Card className='p-8 text-center text-gray-600'>
+				<EmptyState>
 					Purchase order not found.{" "}
 					<Link href={`${base}/purchase-orders`} className='text-primary underline'>
 						Back to purchase orders
 					</Link>
-				</Card>
+				</EmptyState>
 			</div>
 		);
 	}
@@ -50,39 +52,44 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 	const showReceived = po.status !== "DRAFT" && po.status !== "CANCELLED";
 
 	return (
-		<div className='p-4 space-y-4 max-w-6xl'>
+		<div className='p-4 space-y-4'>
 			<Link href={`${base}/purchase-orders`} className='inline-flex items-center gap-1 text-sm text-gray-600 hover:text-primary'>
 				<ArrowLeft className='h-4 w-4' /> All purchase orders
 			</Link>
 
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary space-y-3'>
-				<div className='flex flex-wrap items-center gap-3'>
-					<h1 className='text-3xl font-bold' translate='no'>
-						{po.number}
-					</h1>
-					<Badge className={PO_STATUS_STYLES[po.status]}>{PO_STATUS_LABELS[po.status]}</Badge>
-					{po.overdue && <Badge className='bg-red-100 text-red-700 hover:bg-red-100'>Overdue</Badge>}
-					{sentBack !== "NONE" && (
-						<Badge className='bg-orange-100 text-orange-800 hover:bg-orange-100' data-testid='return-state'>
-							{RETURN_STATE_LABELS[sentBack]}
-						</Badge>
-					)}
-				</div>
-				<p className='text-gray-600'>
-					To <span className='font-medium text-gray-900'>{po.supplier.name}</span>
-					{po.total !== null && (
-						<>
-							{" "}
-							· AED {aed(po.total)}
-							{po.hasUnpricedLines && " (some items unpriced)"}
-						</>
-					)}
-				</p>
-				<div className='flex flex-wrap items-center gap-2'>
-					<PurchaseOrderButtons id={po.id} number={po.number} status={po.status} role={role} />
-					{(canReturn || liveReturns.length > 0) && <ReturnToSupplierButton poId={po.id} poNumber={po.number} deliveries={returnableDeliveries} />}
-				</div>
-			</div>
+			<PageHeader
+				icon={ClipboardList}
+				title={<span translate='no'>{po.number}</span>}
+				description={
+					<>
+						To <span className='font-medium text-gray-900'>{po.supplier.name}</span>
+						{po.total !== null && (
+							<>
+								{" "}
+								· AED {aed(po.total)}
+								{po.hasUnpricedLines && " (some items unpriced)"}
+							</>
+						)}
+					</>
+				}
+				meta={
+					<div className='space-y-3'>
+						<div className='flex flex-wrap items-center gap-2'>
+							<Badge className={PO_STATUS_STYLES[po.status]}>{PO_STATUS_LABELS[po.status]}</Badge>
+							{po.overdue && <Badge className='bg-red-100 text-red-700 hover:bg-red-100'>Overdue</Badge>}
+							{sentBack !== "NONE" && (
+								<Badge className='bg-orange-100 text-orange-800 hover:bg-orange-100' data-testid='return-state'>
+									{RETURN_STATE_LABELS[sentBack]}
+								</Badge>
+							)}
+						</div>
+						<div className='flex flex-wrap items-center gap-2'>
+							<PurchaseOrderButtons id={po.id} number={po.number} status={po.status} role={role} />
+							{(canReturn || liveReturns.length > 0) && <ReturnToSupplierButton poId={po.id} poNumber={po.number} deliveries={returnableDeliveries} />}
+						</div>
+					</div>
+				}
+			/>
 
 			<div className='grid gap-4 md:grid-cols-2'>
 				<Card className='p-4 space-y-1 text-sm'>

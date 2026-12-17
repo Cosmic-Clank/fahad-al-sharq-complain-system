@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import Image from "next/image";
 import { useNavRouter } from "@/lib/use-nav-router";
 import { FolderInput, Plus, Scale, X } from "lucide-react";
@@ -193,8 +194,9 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 	);
 
 	return (
-		<div className='p-4'>
-			<div className='mb-3 flex flex-wrap items-center gap-3 rounded-md border bg-white p-3'>
+		<div className='space-y-4'>
+			<Card className='gap-3 p-4'>
+				<div className='flex flex-wrap items-center gap-3'>
 				<ItemSearchBox value={query} onSearch={changeQuery} className='w-full sm:w-96' />
 				<div className='sm:ml-auto'>
 					<InventoryExportButtons request={{ kind: "items", q: query || undefined, group: groupFilter === ALL ? undefined : groupFilter }} />
@@ -212,7 +214,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 				)}
 			</div>
 
-			<div className='mb-3 flex flex-wrap items-center gap-3 rounded-md border bg-white p-3'>
+				<div className='flex flex-wrap items-center gap-3'>
 				<label htmlFor='group-filter' className='text-sm font-medium'>
 					Group
 				</label>
@@ -237,7 +239,8 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 						Clear filter
 					</Button>
 				)}
-			</div>
+				</div>
+			</Card>
 
 			{selected.length > 0 && (
 				<div className='mb-3 flex flex-wrap items-center gap-3 rounded-md border border-blue-200 bg-blue-50 p-3'>
@@ -258,7 +261,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 				</div>
 			)}
 
-			<div className='rounded-md border overflow-hidden'>
+			<Card className='p-0 overflow-hidden'>
 				<DataGrid
 					columns={columns}
 					data={visibleData}
@@ -285,7 +288,7 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 						)
 					}
 				/>
-			</div>
+			</Card>
 
 			<AdjustStockDialog item={adjusting} open={adjustOpen} onOpenChange={setAdjustOpen} />
 		</div>

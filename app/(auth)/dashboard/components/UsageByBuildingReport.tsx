@@ -1,5 +1,7 @@
 import React from "react";
 import { Card } from "@/components/ui/card";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Building2 } from "lucide-react";
@@ -30,13 +32,11 @@ export default async function UsageByBuildingReport({ filters }: { filters: Usag
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<Building2 className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>Usage by Building</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>Materials issued to each building, from approved store requests and from items logged on complaint jobs. Technician stock that isn&apos;t tied to a building is grouped under &quot;Stock&quot;.</p>
-			</div>
+			<PageHeader
+				icon={Building2}
+				title='Usage by Building'
+				description={<>Materials issued to each building, from approved store requests and from items logged on complaint jobs. Technician stock that isn&apos;t tied to a building is grouped under &quot;Stock&quot;.</>}
+			/>
 
 			{/* Filters (plain GET form; no client JS needed) */}
 			<Card className='p-4'>
@@ -77,7 +77,7 @@ export default async function UsageByBuildingReport({ filters }: { filters: Usag
 			</Card>
 
 			{rows.length === 0 ? (
-				<Card className='p-8 text-center text-gray-500 text-sm'>No inventory usage recorded for the selected filters.</Card>
+				<EmptyState>No inventory usage recorded for the selected filters.</EmptyState>
 			) : (
 				<>
 					{[...byBuilding.entries()].map(([key, items]) => {

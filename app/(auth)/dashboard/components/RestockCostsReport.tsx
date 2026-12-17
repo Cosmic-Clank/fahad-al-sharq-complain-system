@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LinkRow } from "@/components/ui/link-row";
@@ -44,19 +46,19 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 
 	return (
 		<div className='p-4 space-y-4'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<Receipt className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>Restock Costs</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>
+			<PageHeader
+				icon={Receipt}
+				title='Restock Costs'
+				description={
+					<>
 						Every restock with what it cost and its bill, and the total spent on materials. Goods sent back to a supplier (
 						<Link href={`${inventoryBasePath(role)}/purchase-returns`} className='underline text-primary'>
 							purchase returns
 						</Link>
 						) appear as negative rows, so the totals are net of returns.
-					</p>
-			</div>
+					</>
+				}
+			/>
 
 			{/* Filters (plain GET form) */}
 			<Card className='p-4'>
@@ -147,7 +149,7 @@ export default async function RestockCostsReport({ filters: rawFilters, role }: 
 			)}
 
 			{report.rows.length === 0 ? (
-				<Card className='p-8 text-center text-gray-500 text-sm'>No restocks in this period.</Card>
+				<EmptyState>No restocks in this period.</EmptyState>
 			) : (
 				<>
 					{/* Monthly totals */}

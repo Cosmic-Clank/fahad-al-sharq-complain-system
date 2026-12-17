@@ -155,7 +155,7 @@ function RequestInventoryForm({ buildings }: RequestInventoryFormProps) {
 			.filter((item) => !taken.has(String(item.id)))
 			.map((item) => ({
 				value: String(item.id),
-				label: `${item.itemName}${item.itemCode ? ` (${item.itemCode})` : ""} - ${item.quantity > QTY_EPSILON ? `${formatQty(item.quantity, item.unit)} available` : "out of stock"}`,
+				label: `${item.itemName}${item.itemCode ? ` (${item.itemCode})` : ""} - ${item.quantity > QTY_EPSILON ? `${formatQty(item.quantity, item.unit)} available` : `out of stock (${formatQty(0, item.unit)})`}`,
 			}));
 	};
 

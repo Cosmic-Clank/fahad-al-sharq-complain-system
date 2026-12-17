@@ -27,7 +27,7 @@ _Last updated: 2026-12-17_
 
 ## Recently shipped (newest first)
 
-- 2026-12-17: **Technicians can request more than is in stock** (owner's request). The "cannot request more than available" limit is gone (form and server); out-of-stock items can be requested too. Such a line stays Pending and can only be approved whole once stock covers it (no partial hand-over). The form shows a non-blocking note; approver cards show "In stock X, short by Y" with Approve disabled (the server still refuses atomically); the technician's list says "Waiting for stock". No schema change.
+- 2026-12-17: **Technicians can request more than is in stock** (owner's request). The "cannot request more than available" limit is gone (form and server); out-of-stock items (0 stock) are listed in the request menu as "out of stock (0 pcs)" and can be requested too. Such a line stays Pending and can only be approved whole once stock covers it (no partial hand-over). The form shows a non-blocking note; approver cards show "In stock X, short by Y" with Approve disabled (the server still refuses atomically); the technician's list says "Waiting for stock". No schema change.
 - 2026-12-17: **Private Complaints pages are private by default**. The `*IsPrivate` lists (admin + technician) open with
   Type = Private when the URL has no `type`; "All" is the explicit `type=all` there, so All and Public stick across refresh,
   back and paging. Normal complaints pages unchanged.

@@ -39,7 +39,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 	const infoPenalties = penalties.filter((p) => p.type !== "SALARY_DEDUCTION");
 
 	return (
-		<div className='space-y-4 max-w-3xl'>
+		<div className='space-y-4'>
 			<div className='flex items-center justify-between flex-wrap gap-3'>
 				<h2 className='text-lg font-semibold flex items-center gap-2'>
 					<Receipt className='w-5 h-5 text-primary' /> Payslip - {monthLabel(month)}
@@ -66,7 +66,7 @@ async function page({ params, searchParams }: { params: Promise<{ slug: string }
 				</div>
 			)}
 
-			<Card className='p-6'>
+			<Card className='p-0 overflow-hidden'>
 				<Table>
 					<TableHeader>
 						<TableRow>

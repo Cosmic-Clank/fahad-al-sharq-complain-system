@@ -257,7 +257,7 @@ export default function LeaveSalarySection({
 			{rows.length === 0 ? (
 				<Card className='p-8 text-center text-gray-500 text-sm'>No leave salary recorded yet.</Card>
 			) : (
-				<div className='rounded-md border bg-white overflow-x-auto'>
+				<Card className='p-0 overflow-hidden'>
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -353,13 +353,13 @@ export default function LeaveSalarySection({
 							</TableRow>
 						</TableFooter>
 					</Table>
-				</div>
+				</Card>
 			)}
 
 			{payments.length > 0 && (
 				<div className='space-y-2'>
 					<h3 className='text-sm font-semibold'>Payments</h3>
-					<div className='rounded-md border bg-white overflow-x-auto'>
+					<Card className='p-0 overflow-hidden'>
 						<Table>
 							<TableHeader>
 								<TableRow>
@@ -406,7 +406,7 @@ export default function LeaveSalarySection({
 								))}
 							</TableBody>
 						</Table>
-					</div>
+					</Card>
 				</div>
 			)}
 

@@ -40,10 +40,10 @@ async function page({ params }: { params: Promise<{ slug: string }> }) {
 	};
 
 	return (
-		<div className='space-y-6'>
+		<div className='space-y-4'>
 			<HrProfileForm userId={userId} initial={initial} />
 			<LeaveSalaryCard result={leaveSalary} />
-			<div className='max-w-2xl flex justify-end'>
+			<div className='flex justify-end'>
 				<DownloadPdfButton getPdf={exportClearancePdf.bind(null, userId)} label='Accounting Clearance Form (PDF)' />
 			</div>
 		</div>

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import AttendanceDayDialog, { type AttendanceCellRecord } from "@/app/(auth)/dashboard/admin/hr/attendance/components/AttendanceDayDialog";
 import { daysInMonth, shiftMonth, monthLabel, todayYmdDubai } from "@/lib/hr-dates";
@@ -86,7 +87,7 @@ export default function EmployeeAttendance({
 				</div>
 			</div>
 
-			<div className='rounded-md border bg-white overflow-x-auto'>
+			<Card className='p-0 overflow-hidden'>
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -145,7 +146,7 @@ export default function EmployeeAttendance({
 							})}
 					</TableBody>
 				</Table>
-			</div>
+			</Card>
 
 			<AttendanceDayDialog open={dialogOpen} onOpenChange={setDialogOpen} employee={employee} date={selectedDate} record={selectedDate ? records[selectedDate] ?? null : null} />
 		</div>

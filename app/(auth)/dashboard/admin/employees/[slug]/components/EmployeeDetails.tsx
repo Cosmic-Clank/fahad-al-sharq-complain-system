@@ -51,11 +51,11 @@ export default async function EmployeeDetails({ slug }: { slug: string }) {
 	}
 
 	return (
-		<div className='w-full space-y-10'>
+		<div className='w-full space-y-4'>
 			{/* Timeline */}
-			<div className='relative border-l-2 border-primary/30 pl-4 sm:pl-6 space-y-10'>
-				<h2 className='text-xl sm:text-2xl font-semibold text-primary flex items-center gap-2 mb-2'>
-					<Clock className='w-5 h-5' />
+			<div className='relative border-l-2 border-primary/30 pl-4 sm:pl-6 space-y-6'>
+				<h2 className='text-lg font-semibold flex items-center gap-2 mb-2'>
+					<Clock className='w-5 h-5 text-primary' />
 					Work Timeline
 				</h2>
 

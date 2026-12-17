@@ -304,7 +304,7 @@ via `ItemGroupsPage` → `ItemGroupsClient`; `GroupSelect.tsx` = tree-aware pick
   A moved group goes last among its new siblings; `reorderItemGroup` swaps and renumbers.
 - Items: `groupId` is optional in `inventoryItemFields`. The edit dialog / `updateInventoryItem`
   only change the group when the form sent the `groupId` field (blank = ungroup), like
-  `minQuantity`. `moveItemsToGroup` (≤500 ids) backs the bulk bar on All Items.
+  `minQuantity`. `moveItemsToGroup` (≤500 ids) backs the bulk bar on All Items, which asks `askConfirm` first ("select all" picks every item, and a move has no undo).
 - All Items filters client-side (all items are loaded anyway): a group includes its
   subgroups; `?group=<id>` / `?group=none` set the initial filter (the tree page links there).
 

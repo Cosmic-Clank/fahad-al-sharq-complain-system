@@ -691,6 +691,8 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
 	[/^(.+) created successfully!$/, (m) => (ROLE_AR[m[1]] ? `تم إنشاء ${ROLE_AR[m[1]]} بنجاح!` : m[0])],
 	[/^(\d+) employee\(s\) deleted successfully\.$/, (m) => `تم حذف ${m[1]} موظف بنجاح.`],
 	[/^"(.+)" deleted\.$/, (m) => `تم حذف "${m[1]}".`],
+	[/^Move (\d+) item\(s\) to "(.+)"\?$/, (m) => `نقل ${m[1]} صنف إلى "${m[2]}"؟`],
+	[/^Take (\d+) item\(s\) out of their group\?$/, (m) => `إخراج ${m[1]} صنف من مجموعتها؟`],
 	[/^Must be at most (\d+) characters long$/, (m) => `يجب ألا يزيد عن ${m[1]} حرفاً`],
 	[/^A single leave request can be at most (\d+) days\.$/, (m) => `يمكن أن يكون طلب الإجازة الواحد ${m[1]} يوماً كحد أقصى.`],
 	[/^Sick leave can only start up to (\d+) days in the past\.$/, (m) => `يمكن أن تبدأ الإجازة المرضية قبل ${m[1]} يوماً كحد أقصى.`],

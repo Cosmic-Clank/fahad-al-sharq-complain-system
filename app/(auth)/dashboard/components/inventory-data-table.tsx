@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import Image from "next/image";
 import { useNavRouter } from "@/lib/use-nav-router";
 import { FolderInput, Plus, Scale, X } from "lucide-react";
-import { toast } from "@/lib/notify";
+import { askConfirm, toast } from "@/lib/notify";
 import { descendantIds, groupOptions, NO_GROUP, type ItemGroupRow } from "@/lib/item-groups";
 import { GroupSelect } from "./GroupSelect";
 import { moveItemsToGroup } from "./item-group-actions";
@@ -106,6 +106,10 @@ export default function CustomInventoryDataTable({ data, role = "inventory_manag
 
 	const moveSelected = async () => {
 		if (!moveTarget || selected.length === 0) return;
+		// Confirm first: "select all" can pick every item, and a move can't be undone (their old groups aren't kept)
+		const targetPath = options.find((o) => String(o.id) === moveTarget)?.path;
+		const question = moveTarget === NO_GROUP || !targetPath ? `Take ${selected.length} item(s) out of their group?` : `Move ${selected.length} item(s) to "${targetPath}"?`;
+		if (!askConfirm(question)) return;
 		setMoving(true);
 		try {
 			const result = await moveItemsToGroup(

@@ -68,11 +68,12 @@ _Last updated: 2026-12-17_
 
 ## Known issues / tech debt
 
-- UI sweep wave 2: the non-admin views of Batches 1, 3, 4 and 5 (technician complaint lists / reports / detail, inventory manager
-  and technician use of the inventory forms, HR manager pages and profile, technician leave form) were not opened in a browser by
-  their sessions (creating temporary users was blocked); the orchestrator's verification pass covers them. The Arabic toggle could
-  not be judged in the browser pane (Google Translate does not run there), and the items list's bulk "Move selected" has no confirm step
-  (unchanged behaviour).
+- UI sweep, verification pass on merged master (2026-12-17): every sidebar page of all four roles, complaint detail, item and PO
+  detail, PO new/edit, create employee and all 13 profile tabs return without error and with one `h1`; other roles are refused
+  admin URLs; technician, HR manager and inventory manager pages fit 375 px; customer-name sort and the single badge checked; no
+  server errors. Not checked: the Arabic toggle (Google Translate does not run in the browser pane), the employees "Delete Selected"
+  dialog after the batch (auto mode blocks opening it; Batch 4 opened and cancelled it), and the items list's bulk "Move selected"
+  still has no confirm step (unchanged behaviour).
 - 28 old complaints (13 test or unidentifiable names) stay unlinked to a building and show their own text. Buildings re-created from old names are inactive with the canonical name chosen in the plan (styles are inconsistent, e.g. "HAFEET TOWER 6" vs "HAFEET TOWER -7"): rename them on the Buildings page if wanted, linked records follow.
 - One duplicate-name pair of buildings exists (one inactive); `createBuilding` can no longer add another. There is no unique index (the pair would block it); name checks run under an advisory lock instead, so a direct database write could still duplicate.
 - The Prisma client no longer uses the Accelerate extension (it did nothing with a `postgresql://` URL). If Vercel's `DATABASE_URL` were ever a `prisma://` Accelerate URL, restore `withAccelerate()` in `lib/prisma.ts`.

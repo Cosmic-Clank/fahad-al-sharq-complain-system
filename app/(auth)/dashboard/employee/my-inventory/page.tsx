@@ -8,6 +8,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { formatQty, QTY_EPSILON , UNIT_SELECT } from "@/lib/inventory-units";
 import { withRole } from "@/lib/page-guard";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import { getMyReturnableStock } from "../../components/inventory-return-actions";
 
 async function page() {
@@ -41,33 +43,32 @@ async function page() {
 	return (
 		<div className="p-4 space-y-4">
 			{/* Header */}
-			<div className="p-6 bg-white rounded-sm border-t-4 border-primary">
-				<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-					<div className="flex items-center gap-2">
-						<PackageOpen className="h-6 w-6 text-primary" />
-						<h1 className="text-3xl font-bold">My Stock</h1>
-					</div>
-					{stock.length > 0 && (
-						<Link href="/dashboard/employee/returns/new">
-							<Button variant="outline" className="flex items-center gap-2" data-testid="return-to-warehouse">
-								<Undo2 className="h-4 w-4" />
+			<PageHeader
+				icon={PackageOpen}
+				title='My Stock'
+				description='Items currently in your possession'
+				action={
+					stock.length > 0 ? (
+						<Link href='/dashboard/employee/returns/new'>
+							<Button variant='outline' className='gap-2' data-testid='return-to-warehouse'>
+								<Undo2 className='h-4 w-4' />
 								Return to warehouse
 							</Button>
 						</Link>
-					)}
-				</div>
-				<p className="text-gray-600">Items currently in your possession</p>
-			</div>
+					) : undefined
+				}
+			/>
 
 			{stock.length === 0 ? (
-				<Card className="p-8 text-center">
-					<Package className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-					<p className="text-gray-500 mb-2 font-medium">No items in your inventory</p>
-					<p className="text-gray-400 text-sm mb-6">Request items from the inventory manager to stock up.</p>
-					<Link href="/dashboard/employee/inventory/request">
-						<Button variant="outline">Make a Request</Button>
-					</Link>
-				</Card>
+				<EmptyState
+					icon={Package}
+					action={
+						<Link href='/dashboard/employee/inventory/request'>
+							<Button variant='outline'>Make a Request</Button>
+						</Link>
+					}>
+					No items in your inventory. Request items from the inventory manager to stock up.
+				</EmptyState>
 			) : (
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
 					{stock.map((item) => (

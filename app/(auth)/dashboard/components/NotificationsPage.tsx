@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { getNotificationPage } from "./notification-actions";
@@ -18,17 +20,8 @@ export default async function NotificationsPage({ base, filter, page }: { base: 
 	};
 
 	return (
-		<div className='p-4 space-y-4 max-w-3xl'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary flex flex-wrap items-center justify-between gap-3'>
-				<div>
-					<div className='flex items-center gap-2'>
-						<Bell className='h-6 w-6 text-primary' />
-						<h1 className='text-3xl font-bold'>Notifications</h1>
-					</div>
-					<p className='text-gray-600 mt-1'>Alerts meant for you. Click one to open what it is about.</p>
-				</div>
-				{data.unread > 0 && <MarkAllReadButton />}
-			</div>
+		<div className='p-4 space-y-4'>
+			<PageHeader icon={Bell} title='Notifications' description='Alerts meant for you. Click one to open what it is about.' action={data.unread > 0 ? <MarkAllReadButton /> : undefined} />
 
 			<div className='flex gap-2'>
 				{(["all", "unread"] as const).map((f) => (
@@ -41,13 +34,15 @@ export default async function NotificationsPage({ base, filter, page }: { base: 
 				))}
 			</div>
 
-			<Card className='p-0 overflow-hidden gap-0'>
-				{data.rows.length === 0 ? (
-					<p className='px-4 py-10 text-center text-sm text-gray-500'>{filter === "unread" ? "No unread notifications." : "No notifications yet."}</p>
-				) : (
-					data.rows.map((n) => <NotificationListItem key={n.id} n={n} />)
-				)}
-			</Card>
+			{data.rows.length === 0 ? (
+				<EmptyState icon={Bell}>{filter === "unread" ? "No unread notifications." : "No notifications yet."}</EmptyState>
+			) : (
+				<Card className='p-0 overflow-hidden gap-0'>
+					{data.rows.map((n) => (
+						<NotificationListItem key={n.id} n={n} />
+					))}
+				</Card>
+			)}
 
 			{data.pages > 1 && (
 				<div className='flex items-center justify-between text-sm'>

@@ -6,6 +6,8 @@ import { CalendarHeart } from "lucide-react";
 import { todayYmdDubai } from "@/lib/hr-dates";
 import { yearsOfServiceCompleted } from "@/lib/hr-payroll";
 import { formatLeaveDate, leaveSignatureRequired, LEAVE_SIGNATURE_MIN_YEARS, LEAVE_STATUS_LABELS, LEAVE_STATUS_STYLES, LEAVE_TYPE_LABELS } from "@/lib/hr-leave";
+import PageHeader from "@/components/PageHeader";
+import EmptyState from "@/components/EmptyState";
 import LeaveRequestForm from "./components/LeaveRequestForm";
 import CancelLeaveButton from "./components/CancelLeaveButton";
 import EditLeaveButton from "./components/EditLeaveButton";
@@ -29,23 +31,19 @@ async function page() {
 		: `You have worked here ${years} year${years === 1 ? "" : "s"} (${LEAVE_SIGNATURE_MIN_YEARS} or more), so your signature is required.`;
 
 	return (
-		<div className='p-4 space-y-4 max-w-2xl'>
-			<div className='p-6 bg-white rounded-sm border-t-4 border-primary'>
-				<div className='flex items-center gap-2'>
-					<CalendarHeart className='h-6 w-6 text-primary' />
-					<h1 className='text-3xl font-bold'>My Leave</h1>
-				</div>
-				<p className='text-gray-600 mt-1'>Ask for time off here. The admin will approve or reject your request. You can see the answer below.</p>
-			</div>
+		<div className='p-4 space-y-4'>
+			<PageHeader icon={CalendarHeart} title='My Leave' description='Ask for time off here. The admin will approve or reject your request. You can see the answer below.' />
 
 			<Card className='p-6'>
-				<LeaveRequestForm today={todayYmdDubai()} signatureRequired={signatureRequired} signatureReason={signatureReason} />
+				<div className='max-w-2xl'>
+					<LeaveRequestForm today={todayYmdDubai()} signatureRequired={signatureRequired} signatureReason={signatureReason} />
+				</div>
 			</Card>
 
 			<div className='space-y-3'>
 				<h2 className='text-lg font-semibold'>My requests</h2>
 				{requests.length === 0 ? (
-					<Card className='p-6 text-center text-gray-500 text-sm'>You have not requested any leave yet.</Card>
+					<EmptyState>You have not requested any leave yet.</EmptyState>
 				) : (
 					requests.map((r) => (
 						<Card key={r.id} className='p-4 text-sm space-y-2'>

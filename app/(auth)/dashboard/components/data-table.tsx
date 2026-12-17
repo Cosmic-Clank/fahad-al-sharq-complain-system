@@ -6,6 +6,7 @@
 import * as React from "react";
 import { Lock, Globe, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,11 +39,11 @@ const COLUMNS: GridColumn<ComplaintListRow>[] = [
 			),
 	},
 	{ id: "assignedTo", header: "Assigned To", value: (r) => r.assignedTo, sortable: true, cellClassName: (r) => (r.mine ? "bg-yellow-100 text-green-800" : undefined) },
-	{ id: "customerName", header: "Cust Name", value: (r) => r.customerName, sortable: true },
-	{ id: "customerEmail", header: "Cust Email", value: (r) => r.customerEmail, sortable: true },
-	{ id: "customerPhone", header: "Cust Phone", value: (r) => r.customerPhone, sortable: true },
-	{ id: "buildingName", header: "Bldg Name", value: (r) => r.buildingName, sortable: true },
-	{ id: "apartmentNumber", header: "Apt Number", value: (r) => r.apartmentNumber, sortable: true },
+	{ id: "customerName", header: "Customer Name", value: (r) => r.customerName, sortable: true },
+	{ id: "customerEmail", header: "Customer Email", value: (r) => r.customerEmail, sortable: true },
+	{ id: "customerPhone", header: "Customer Phone", value: (r) => r.customerPhone, sortable: true },
+	{ id: "buildingName", header: "Building Name", value: (r) => r.buildingName, sortable: true },
+	{ id: "apartmentNumber", header: "Apartment Number", value: (r) => r.apartmentNumber, sortable: true },
 	{ id: "convenientTime", header: "Convenient Time", value: (r) => r.convenientTime, sortable: true },
 	{ id: "description", header: "Description", value: (r) => r.description, sortable: true, className: "min-w-64 max-w-md whitespace-normal" },
 	{ id: "createdAt", header: "Submitted On", value: (r) => r.createdAt, sortable: true },
@@ -85,142 +86,130 @@ export default function CustomDataTable({ rows, counts, role, emirates, building
 
 	return (
 		<div className='space-y-4'>
-			{/* Layer 1: Emirate */}
-			<div className='rounded-md border p-3 space-y-2'>
-				<Label className='text-sm font-semibold'>Select Emirate</Label>
-				<div className='flex flex-wrap gap-2'>
-					<Button variant={!selectedEmirate ? "default" : "outline"} onClick={() => setFilter({ emirate: null, building: null })}>
-						All Emirates
-					</Button>
-					{emirates.length === 0 ? (
-						<Button variant='outline' disabled>
-							No emirates
-						</Button>
-					) : (
-						emirates.map((e) => (
-							<Button key={e} variant={selectedEmirate === e ? "default" : "outline"} onClick={() => setFilter({ emirate: e, building: null })}>
-								{e}
+			{/* Filters bar: one card, emirate and building chips, then date / type / search */}
+			<Card className='p-4'>
+				<div className='space-y-4'>
+					<div className='space-y-1'>
+						<Label className='text-xs font-medium text-gray-600 block'>Emirate</Label>
+						<div className='flex flex-wrap gap-2'>
+							<Button size='sm' variant={!selectedEmirate ? "default" : "outline"} onClick={() => setFilter({ emirate: null, building: null })}>
+								All Emirates
 							</Button>
-						))
-					)}
-				</div>
-			</div>
-
-			{/* Layer 2: Buildings */}
-			{selectedEmirate && (
-				<div className='rounded-md border p-3 space-y-2'>
-					<Label className='text-sm font-semibold'>Buildings in {selectedEmirate}</Label>
-					<div className='flex flex-wrap gap-2'>
-						<Button variant={selectedBuilding === null ? "default" : "outline"} onClick={() => setFilter({ building: null })}>
-							All {selectedEmirate}
-						</Button>
-						{buildings.length === 0 ? (
-							<Button variant='outline' disabled>
-								No buildings
-							</Button>
-						) : (
-							buildings.map((b) => (
-								<Button key={b.id} variant={selectedBuilding === b.id ? "default" : "outline"} onClick={() => setFilter({ building: String(b.id) })}>
-									{b.buildingName}
+							{emirates.length === 0 ? (
+								<Button size='sm' variant='outline' disabled>
+									No emirates
 								</Button>
-							))
-						)}
-					</div>
-
-					<div className='mt-1 flex gap-2 flex-wrap'>
-						<Badge variant='secondary'>{selectedEmirate}</Badge>
-						{selectedBuilding !== null && <Badge variant='outline'>{buildings.find((b) => b.id === selectedBuilding)?.buildingName}</Badge>}
-					</div>
-				</div>
-			)}
-
-			{/* Date range, type and search */}
-			<div className='rounded-md border p-3 space-y-2'>
-				<Label className='text-sm font-semibold'>Filter</Label>
-				<div className='flex flex-wrap items-end gap-3'>
-					<div className='space-y-1'>
-						<Label htmlFor='date-from' className='text-xs text-gray-600'>
-							From
-						</Label>
-						<Input id='date-from' type='date' value={filters.from ?? ""} max={filters.to || undefined} onChange={(e) => setFilter({ from: e.target.value || null })} className='w-fit' />
-					</div>
-					<div className='space-y-1'>
-						<Label htmlFor='date-to' className='text-xs text-gray-600'>
-							To
-						</Label>
-						<Input id='date-to' type='date' value={filters.to ?? ""} min={filters.from || undefined} onChange={(e) => setFilter({ to: e.target.value || null })} className='w-fit' />
-					</div>
-					{(filters.from || filters.to) && (
-						<Button variant='outline' onClick={() => setFilter({ from: null, to: null })}>
-							Clear
-						</Button>
-					)}
-					<div className='space-y-1'>
-						<Label htmlFor='complaint-type' className='text-xs text-gray-600'>
-							Type
-						</Label>
-						<select id='complaint-type' className='h-9 rounded-md border border-input bg-white px-3 text-sm' value={filters.type ?? ""} onChange={(e) => setFilter({ type: e.target.value || null })}>
-							<option value=''>All</option>
-							<option value='public'>Public</option>
-							<option value='private'>Private</option>
-						</select>
-					</div>
-					<form
-						className='flex items-end gap-2'
-						onSubmit={(e) => {
-							e.preventDefault();
-							setFilter({ q: query.trim() || null });
-						}}>
-						<div className='space-y-1'>
-							<Label htmlFor='complaint-search' className='text-xs text-gray-600'>
-								Search
-							</Label>
-							<Input id='complaint-search' type='search' value={query} onChange={(e) => setQuery(e.target.value)} placeholder='ID, customer, phone, building, apt...' className='w-64 max-w-full' maxLength={100} />
+							) : (
+								emirates.map((e) => (
+									<Button key={e} size='sm' variant={selectedEmirate === e ? "default" : "outline"} onClick={() => setFilter({ emirate: e, building: null })}>
+										{e}
+									</Button>
+								))
+							)}
 						</div>
-						<Button type='submit' variant='outline' className='gap-1'>
-							<Search className='h-4 w-4' />
-							Search
-						</Button>
-						{filters.q && (
-							<Button
-								type='button'
-								variant='ghost'
-								className='gap-1'
-								onClick={() => {
-									setQuery("");
-									setFilter({ q: null });
-								}}>
-								<X className='h-4 w-4' />
-								Clear search
+					</div>
+
+					{selectedEmirate && (
+						<div className='space-y-1'>
+							<Label className='text-xs font-medium text-gray-600 block'>Buildings in {selectedEmirate}</Label>
+							<div className='flex flex-wrap gap-2'>
+								<Button size='sm' variant={selectedBuilding === null ? "default" : "outline"} onClick={() => setFilter({ building: null })}>
+									All {selectedEmirate}
+								</Button>
+								{buildings.length === 0 ? (
+									<Button size='sm' variant='outline' disabled>
+										No buildings
+									</Button>
+								) : (
+									buildings.map((b) => (
+										<Button key={b.id} size='sm' variant={selectedBuilding === b.id ? "default" : "outline"} onClick={() => setFilter({ building: String(b.id) })}>
+											{b.buildingName}
+										</Button>
+									))
+								)}
+							</div>
+
+							<div className='pt-1 flex gap-2 flex-wrap'>
+								<Badge variant='secondary'>{selectedEmirate}</Badge>
+								{selectedBuilding !== null && <Badge variant='outline'>{buildings.find((b) => b.id === selectedBuilding)?.buildingName}</Badge>}
+							</div>
+						</div>
+					)}
+
+					{/* Date range, type and search */}
+					<div className='flex flex-wrap items-end gap-3'>
+						<div className='space-y-1'>
+							<Label htmlFor='date-from' className='text-xs font-medium text-gray-600 block'>
+								From
+							</Label>
+							<Input id='date-from' type='date' value={filters.from ?? ""} max={filters.to || undefined} onChange={(e) => setFilter({ from: e.target.value || null })} className='w-fit' />
+						</div>
+						<div className='space-y-1'>
+							<Label htmlFor='date-to' className='text-xs font-medium text-gray-600 block'>
+								To
+							</Label>
+							<Input id='date-to' type='date' value={filters.to ?? ""} min={filters.from || undefined} onChange={(e) => setFilter({ to: e.target.value || null })} className='w-fit' />
+						</div>
+						{(filters.from || filters.to) && (
+							<Button size='sm' variant='outline' onClick={() => setFilter({ from: null, to: null })}>
+								Clear
 							</Button>
 						)}
-					</form>
-				</div>
-			</div>
-
-			{/* Status summary */}
-			<div className='rounded-md border p-3 flex flex-wrap items-center justify-between gap-2'>
-				<div>
-					<Label className='text-sm font-semibold'>Status Summary</Label>
-					<div className='mt-1 flex flex-wrap gap-2 items-center'>
-						<Badge className='bg-green-100 text-green-800'>
-							Completed: <span translate='no'>{counts.completed}</span>
-						</Badge>
-						<Badge className='bg-yellow-100 text-yellow-800'>
-							Pending: <span translate='no'>{counts.inProgress}</span>
-						</Badge>
-						<Badge className='bg-red-100 text-red-800'>
-							Incomplete: <span translate='no'>{counts.incomplete}</span>
-						</Badge>
-						<Badge variant='secondary'>
-							Total: <span translate='no'>{counts.total}</span>
-						</Badge>
+						<div className='space-y-1'>
+							<Label htmlFor='complaint-type' className='text-xs font-medium text-gray-600 block'>
+								Type
+							</Label>
+							<select id='complaint-type' className='h-9 rounded-md border border-input bg-white px-3 text-sm' value={filters.type ?? ""} onChange={(e) => setFilter({ type: e.target.value || null })}>
+								<option value=''>All</option>
+								<option value='public'>Public</option>
+								<option value='private'>Private</option>
+							</select>
+						</div>
+						<form
+							className='flex flex-wrap items-end gap-2'
+							onSubmit={(e) => {
+								e.preventDefault();
+								setFilter({ q: query.trim() || null });
+							}}>
+							<div className='space-y-1'>
+								<Label htmlFor='complaint-search' className='text-xs font-medium text-gray-600 block'>
+									Search
+								</Label>
+								<Input id='complaint-search' type='search' value={query} onChange={(e) => setQuery(e.target.value)} placeholder='ID, customer, phone, building, apt...' className='w-64 max-w-full' maxLength={100} />
+							</div>
+							<Button type='submit' size='sm' variant='outline' className='gap-1'>
+								<Search className='h-4 w-4' />
+								Search
+							</Button>
+							{filters.q && (
+								<Button
+									type='button'
+									size='sm'
+									variant='ghost'
+									className='gap-1'
+									onClick={() => {
+										setQuery("");
+										setFilter({ q: null });
+									}}>
+									<X className='h-4 w-4' />
+									Clear search
+								</Button>
+							)}
+						</form>
 					</div>
 				</div>
-				<div className='text-sm text-gray-600'>Counts reflect current filters</div>
-			</div>
+			</Card>
 
-			<div className='rounded-md border overflow-hidden'>
+			{/* Status summary (counts follow the current filters) */}
+			<div className='grid gap-3 grid-cols-2 lg:grid-cols-4'>
+				<StatTile label='Completed' value={counts.completed} />
+				<StatTile label='Pending' value={counts.inProgress} />
+				<StatTile label='Incomplete' value={counts.incomplete} />
+				<StatTile label='Total' value={counts.total} />
+			</div>
+			<p className='-mt-2 text-xs text-gray-500'>Counts reflect current filters</p>
+
+			<Card className='p-0 overflow-hidden'>
 				<DataGrid
 					mode='server'
 					columns={COLUMNS}
@@ -232,7 +221,18 @@ export default function CustomDataTable({ rows, counts, role, emirates, building
 					pending={pending}
 					emptyMessage='No complaints match these filters.'
 				/>
-			</div>
+			</Card>
 		</div>
+	);
+}
+
+function StatTile({ label, value }: { label: string; value: number }) {
+	return (
+		<Card className='p-4 gap-0'>
+			<div className='text-xs text-gray-500'>{label}</div>
+			<div className='text-2xl font-bold' translate='no'>
+				{value}
+			</div>
+		</Card>
 	);
 }

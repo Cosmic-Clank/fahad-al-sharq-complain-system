@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { Card } from "@/components/ui/card";
+import EmptyState from "@/components/EmptyState";
 import { DataGrid, type GridColumn } from "@/components/ui/data-grid";
 
 type RowData = {
@@ -33,19 +35,20 @@ const COLUMNS: GridColumn<RowData>[] = [
 		cellClassName: (r) => (r.thisMonthCount >= 2 ? "bg-red-100 text-red-800 font-semibold" : undefined),
 	},
 	{ id: "latestComplaintAt", header: "Latest Complaint At", value: (r) => r.latestComplaintAt, cell: (r) => r.latestComplaintAtText },
-	{ id: "customerName", header: "Cust Name", value: (r) => r.customerName },
-	{ id: "customerEmail", header: "Cust Email", value: (r) => r.customerEmail },
-	{ id: "customerPhone", header: "Cust Phone", value: (r) => r.customerPhone },
-	{ id: "customerAddress", header: "Cust Address", value: (r) => r.customerAddress, className: "min-w-48 whitespace-normal" },
+	{ id: "customerName", header: "Customer Name", value: (r) => r.customerName },
+	{ id: "customerEmail", header: "Customer Email", value: (r) => r.customerEmail },
+	{ id: "customerPhone", header: "Customer Phone", value: (r) => r.customerPhone },
+	{ id: "customerAddress", header: "Customer Address", value: (r) => r.customerAddress, className: "min-w-48 whitespace-normal" },
 ];
 
 const rowId = (r: RowData) => r.key;
 
 function CustomersTable({ data }: { data: RowData[] }) {
+	if (data.length === 0) return <EmptyState>No customers yet. They appear here once complaints are submitted.</EmptyState>;
 	return (
-		<div className='rounded-md border overflow-hidden'>
-			<DataGrid columns={COLUMNS} data={data} getRowId={rowId} urlSync emptyMessage='No customers yet.' />
-		</div>
+		<Card className='p-0 overflow-hidden'>
+			<DataGrid columns={COLUMNS} data={data} getRowId={rowId} urlSync emptyMessage='No customers match.' />
+		</Card>
 	);
 }
 

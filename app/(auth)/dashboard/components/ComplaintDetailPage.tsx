@@ -1,4 +1,7 @@
 import React from "react";
+import { ArrowLeft, ClipboardList, Globe, Lock } from "lucide-react";
+import PageHeader from "@/components/PageHeader";
+import { NavLink } from "@/components/NavLink";
 import { publicVideoUrl } from "@/lib/complaint-evidence";
 import { notFound } from "next/navigation";
 import prismaClient from "@/lib/prisma";
@@ -211,8 +214,33 @@ async function ComplaintDetailPage({ slug }: ComplaintDetailPageProps) {
 			: null,
 	};
 
+	// Back to the list the viewer came from (the sidebar group of a private job is the "Private Complaints" one)
+	const listHref = `/dashboard/${session!.user!.role === "ADMIN" ? "admin" : "employee"}${formattedComplaint.isPrivate ? "/allIsPrivate" : ""}`;
+
 	return (
-		<div className=' bg-gray-100 h-full'>
+		<div className='p-4 space-y-4'>
+			<PageHeader
+				icon={ClipboardList}
+				title={`Complaint #${formattedComplaint.id}`}
+				description={`Submitted ${formattedComplaint.createdAt}`}
+				meta={
+					<div className='flex flex-wrap items-center gap-3'>
+						{formattedComplaint.isPrivate ? (
+							<span className='inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800'>
+								<Lock className='w-3 h-3' /> Private
+							</span>
+						) : (
+							<span className='inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800'>
+								<Globe className='w-3 h-3' /> Public
+							</span>
+						)}
+						<NavLink href={listHref} className='inline-flex items-center gap-1 text-sm underline text-primary'>
+							<ArrowLeft className='h-4 w-4' />
+							Back to complaints
+						</NavLink>
+					</div>
+				}
+			/>
 			<ComplaintCard complaint={formattedComplaint} />
 		</div>
 	);

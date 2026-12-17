@@ -1,5 +1,5 @@
-import PageLoading from "@/components/PageLoading";
+import { ProfileTabSkeleton } from "@/components/skeletons/pages";
 
 export default function Loading() {
-	return <PageLoading />;
+	return <ProfileTabSkeleton />;
 }

@@ -27,6 +27,8 @@ _Last updated: 2026-12-17_
 
 ## Recently shipped (newest first)
 
+- 2026-12-17: **Skeleton loading screens + streaming on the heavy pages** (perceived speed; no query changed). The 25 dashboard `loading.tsx` spinners are page-shaped skeletons (`components/skeletons/`; `RouteSkeleton` picks the shape from the URL; `PageLoading` is gone). The complaints lists, All Items, Restock Costs, Salary Summary, Technician Report, Private Earnings, Customers and Attendance render their header first and stream the data in a `<Suspense>` below it (header 2 to 4 times sooner on the dev server, e.g. Restock Costs 1.6 s to 0.4 s). Convention: ARCHITECTURE, "Loading states". Checked as admin only; the technician, HR manager and inventory manager pages were not opened.
+
 - 2026-12-17: **Technicians can request more than is in stock** (owner's request). The "cannot request more than available" limit is gone (form and server); out-of-stock items (0 stock) are listed in the request menu as "out of stock (0 pcs)" and can be requested too. Such a line stays Pending and can only be approved whole once stock covers it (no partial hand-over). The form shows a non-blocking note; approver cards show "In stock X, short by Y" with Approve disabled (the server still refuses atomically); the technician's list says "Waiting for stock". No schema change.
 - 2026-12-17: **Private Complaints pages are private by default**. The `*IsPrivate` lists (admin + technician) open with
   Type = Private when the URL has no `type`; "All" is the explicit `type=all` there, so All and Public stick across refresh,

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -14,6 +14,8 @@ import { EmptyRow } from "@/components/EmptyState";
 import DownloadPdfButton from "../components/DownloadPdfButton";
 import { exportTechnicianReportPdf, exportTechnicianReportXlsx } from "./actions";
 import TechnicianReportForm, { type ReportFormValues } from "./TechnicianReportForm";
+import { ReportBodySkeleton } from "@/components/skeletons/pages";
+import { FiltersSkeleton } from "@/components/skeletons/parts";
 
 type Params = { tech?: string; mode?: string; date?: string; month?: string; from?: string; to?: string; year?: string };
 
@@ -229,8 +231,7 @@ export default async function TechnicianReportView(props: ViewProps) {
 }
 
 /** The page body for a viewer already checked by the caller (`viewerName` null = not allowed: the report is not compiled). */
-export async function TechnicianReportBody({ searchParams, employeesBase, complaintBase, viewerName }: ViewProps & { viewerName: string | null }) {
-	const technicians = await listTechnicians();
+export function TechnicianReportBody({ searchParams, employeesBase, complaintBase, viewerName }: ViewProps & { viewerName: string | null }) {
 	const today = todayYmdDubai();
 	const mode: PeriodMode = (PERIOD_MODES as readonly string[]).includes(searchParams.mode ?? "") ? (searchParams.mode as PeriodMode) : "MONTH";
 	const thisYear = Number(today.slice(0, 4));
@@ -251,12 +252,8 @@ export async function TechnicianReportBody({ searchParams, employeesBase, compla
 	if (!years.includes(Number(initial.year))) initial.year = String(thisYear);
 
 	const input = { technicianId: searchParams.tech, mode, date: searchParams.date, month: searchParams.month, from: searchParams.from, to: searchParams.to, year: searchParams.year };
-	const compiled = searchParams.tech && viewerName ? await compileTechnicianReport(input, viewerName) : null;
-	// What the download buttons send: only the parts the chosen period uses, so a stale value in the URL is never exported
-	const exportInput = compiled?.ok
-		? { technicianId: compiled.report.header.technicianId, mode, ...(mode === "DAY" || mode === "WEEK" ? { date: searchParams.date } : {}), ...(mode === "MONTH" ? { month: searchParams.month } : {}), ...(mode === "CUSTOM" ? { from: searchParams.from, to: searchParams.to } : {}), ...(mode === "YEAR" ? { year: searchParams.year } : {}) }
-		: null;
 
+	// The strip needs no data. The form (technician list) and the compiled report are two independent parts: each streams in on its own
 	return (
 		<div className='p-4 space-y-4'>
 			<PageHeader
@@ -265,11 +262,41 @@ export async function TechnicianReportBody({ searchParams, employeesBase, compla
 				description='What a technician did in a day, week, month or year, compiled from the jobs they worked, their visit times, notes, materials and attendance. Nothing is typed in; it is read from what the system already records.'
 			/>
 
-			<Card className='p-4'>
-				<TechnicianReportForm technicians={technicians} initial={initial} years={years} />
-			</Card>
+			<Suspense fallback={<FiltersSkeleton fields={5} />}>
+				<TechnicianFormCard initial={initial} years={years} />
+			</Suspense>
 
-			{!searchParams.tech && <p className='text-sm text-gray-500'>Choose a technician and a period, then press Show report.</p>}
+			{!searchParams.tech ? (
+				<p className='text-sm text-gray-500'>Choose a technician and a period, then press Show report.</p>
+			) : (
+				<Suspense fallback={<ReportBodySkeleton tiles={0} rows={6} cols={5} />}>
+					<TechnicianReportResult input={input} mode={mode} searchParams={searchParams} viewerName={viewerName} employeesBase={employeesBase} complaintBase={complaintBase} />
+				</Suspense>
+			)}
+		</div>
+	);
+}
+
+/** The filters card: waits only for the technician list. */
+async function TechnicianFormCard({ initial, years }: { initial: ReportFormValues; years: number[] }) {
+	const technicians = await listTechnicians();
+	return (
+		<Card className='p-4'>
+			<TechnicianReportForm technicians={technicians} initial={initial} years={years} />
+		</Card>
+	);
+}
+
+/** The compiled report (the slow part): runs in parallel with the form card. */
+async function TechnicianReportResult({ input, mode, searchParams, viewerName, employeesBase, complaintBase }: { input: Parameters<typeof compileTechnicianReport>[0]; mode: PeriodMode; searchParams: Params; viewerName: string | null; employeesBase: string; complaintBase: string | null }) {
+	const compiled = viewerName ? await compileTechnicianReport(input, viewerName) : null;
+	// What the download buttons send: only the parts the chosen period uses, so a stale value in the URL is never exported
+	const exportInput = compiled?.ok
+		? { technicianId: compiled.report.header.technicianId, mode, ...(mode === "DAY" || mode === "WEEK" ? { date: searchParams.date } : {}), ...(mode === "MONTH" ? { month: searchParams.month } : {}), ...(mode === "CUSTOM" ? { from: searchParams.from, to: searchParams.to } : {}), ...(mode === "YEAR" ? { year: searchParams.year } : {}) }
+		: null;
+
+	return (
+		<>
 			{compiled && !compiled.ok && <p className='text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2'>{compiled.message}</p>}
 			{compiled?.ok && (
 				<>
@@ -302,6 +329,6 @@ export async function TechnicianReportBody({ searchParams, employeesBase, compla
 					{compiled.report.kind === "detail" ? <Detail report={compiled.report} complaintBase={complaintBase} /> : <Year report={compiled.report} />}
 				</>
 			)}
-		</div>
+		</>
 	);
 }

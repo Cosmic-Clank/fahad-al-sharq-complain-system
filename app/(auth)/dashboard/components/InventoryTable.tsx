@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { AlertTriangle, Boxes, Plus } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
@@ -11,8 +11,39 @@ import { inventoryBasePath } from "@/lib/inventory-paths";
 import { isLowStock } from "@/lib/low-stock-shared";
 import { pathMap } from "@/lib/item-groups";
 import { getItemGroups } from "./item-group-actions";
+import { LoadingStatus, TableSkeleton, FiltersSkeleton } from "@/components/skeletons/parts";
 
-async function InventoryTable({ role = "inventory_manager", initialGroup, initialQuery }: { role?: string; /** ?group= from the URL: a group id, or "none" for ungrouped items */ initialGroup?: string; /** ?q= from the URL (already validated by parseItemSearch) */ initialQuery?: string }) {
+function InventoryTable({ role = "inventory_manager", initialGroup, initialQuery }: { role?: string; /** ?group= from the URL: a group id, or "none" for ungrouped items */ initialGroup?: string; /** ?q= from the URL (already validated by parseItemSearch) */ initialQuery?: string }) {
+	// The strip needs no data, so it shows at once; the items and groups are fetched together below it
+	return (
+		<div className='p-4 space-y-4'>
+			<PageHeader
+				icon={Boxes}
+				title='All Items'
+				description='Every item in the store with its stock level. Click a row to open the item.'
+				action={
+					<Button asChild className='gap-2'>
+						<Link href={`${inventoryBasePath(role)}/new`}>
+							<Plus className='h-4 w-4' />
+							New Item
+						</Link>
+					</Button>
+				}
+			/>
+			<Suspense
+				fallback={
+					<LoadingStatus className='space-y-4'>
+						<FiltersSkeleton fields={3} />
+						<TableSkeleton rows={8} cols={8} />
+					</LoadingStatus>
+				}>
+				<ItemsBody role={role} initialGroup={initialGroup} initialQuery={initialQuery} />
+			</Suspense>
+		</div>
+	);
+}
+
+async function ItemsBody({ role, initialGroup, initialQuery }: { role: string; initialGroup?: string; initialQuery?: string }) {
 	const [data, groups] = await Promise.all([
 		prismaClient.inventory.findMany({
 			include: { customUnit: { select: CUSTOM_UNIT_SELECT } },
@@ -51,20 +82,7 @@ async function InventoryTable({ role = "inventory_manager", initialGroup, initia
 	const lowCount = formattedData.filter((i) => i.low).length;
 
 	return (
-		<div className='p-4 space-y-4'>
-			<PageHeader
-				icon={Boxes}
-				title='All Items'
-				description='Every item in the store with its stock level. Click a row to open the item.'
-				action={
-					<Button asChild className='gap-2'>
-						<Link href={`${inventoryBasePath(role)}/new`}>
-							<Plus className='h-4 w-4' />
-							New Item
-						</Link>
-					</Button>
-				}
-			/>
+		<>
 			{lowCount > 0 && (
 				<div className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900'>
 					<span className='flex items-center gap-2 text-sm'>
@@ -79,7 +97,7 @@ async function InventoryTable({ role = "inventory_manager", initialGroup, initia
 				</div>
 			)}
 			<CustomInventoryDataTable data={formattedData} role={role} groups={groups} initialGroup={initialGroup} initialQuery={initialQuery ?? ""} />
-		</div>
+		</>
 	);
 }
 

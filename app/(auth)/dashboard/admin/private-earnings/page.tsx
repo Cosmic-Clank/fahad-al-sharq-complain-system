@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import PageHeader from "@/components/PageHeader";
 import DownloadPdfButton from "../hr/components/DownloadPdfButton";
 import type { ChargeTotals } from "@/lib/private-charge";
 import { exportPrivateEarningsXlsx, getPrivateEarnings } from "./actions";
+import { ReportBodySkeleton } from "@/components/skeletons/pages";
 
 const aed = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -41,8 +42,6 @@ function Breakdown({ totals }: { totals: ChargeTotals }) {
 async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
 	const sp = await searchParams;
 	const month = sp.month && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : currentMonthDubai();
-	const report = await getPrivateEarnings(month);
-	if (!report) return null;
 
 	return (
 		<div className='p-4 space-y-4'>
@@ -70,6 +69,20 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 				</form>
 			</Card>
 
+			{/* The strip and the month picker need no data; the figures stream in below them */}
+			<Suspense fallback={<ReportBodySkeleton tiles={3} rows={6} cols={8} />}>
+				<PrivateEarningsBody month={month} />
+			</Suspense>
+		</div>
+	);
+}
+
+async function PrivateEarningsBody({ month }: { month: string }) {
+	const report = await getPrivateEarnings(month);
+	if (!report) return null;
+
+	return (
+		<>
 			<div className='grid gap-3 sm:grid-cols-3'>
 				<Card className='p-4'>
 					<p className='text-xs text-gray-500'>Earned (with VAT) · {monthLabel(month)}</p>
@@ -215,7 +228,7 @@ async function PrivateEarningsPage({ searchParams }: { searchParams: Promise<{ m
 					</Table>
 				</Card>
 			)}
-		</div>
+		</>
 	);
 }
 

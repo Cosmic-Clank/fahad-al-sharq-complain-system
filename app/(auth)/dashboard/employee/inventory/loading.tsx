@@ -1,5 +1,5 @@
-import PageLoading from "@/components/PageLoading";
+import RouteSkeleton from "@/components/skeletons/RouteSkeleton";
 
 export default function Loading() {
-	return <PageLoading />;
+	return <RouteSkeleton />;
 }

@@ -64,6 +64,9 @@ export const WAREHOUSE_EDIT_MESSAGES = {
 	poFrozenLines: "Closed and cancelled orders can only change the supplier, dates, notes and prices.",
 	poReceivedLine: "Items that were already delivered can't be removed, and their quantity can't go below what was received.",
 	poSaved: "Purchase order saved.",
+	billFileRequired: "Choose the new bill file.",
+	billReplaced: "Bill replaced.",
+	billAttached: "Bill attached.",
 	failed: "Something went wrong. Please try again.",
 } as const;
 

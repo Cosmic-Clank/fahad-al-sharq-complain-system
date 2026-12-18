@@ -333,7 +333,12 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
   received / Received). `voidPurchaseOrderDelivery` voids all lines. A restock that is a PO delivery is edited on the PO page
   (the Restock Costs row links there).
 - **Bills**: a replaced bill is uploaded first and the old file deleted only after the save and only if no row refers to it any
-  more (voided rows keep theirs).
+  more (voided rows keep theirs). Besides the Edit dialogs, `replaceRestockBill` (admin; UI `ReplaceBillButton.tsx`, "Replace bill" /
+  "Attach bill") changes ONLY the bill: scope `restock` (a plain restock, button on Restock Costs) or `delivery` (button per delivery on the
+  PO page; every live line sharing the anchor's `billPath`, or with no bill the same `createdAt`). It locks the PO row (`FOR UPDATE`), claims
+  the rows with a conditional `updateMany` on the `billPath` it read (a save meanwhile gives "changed meanwhile"), sets `editedAt` /
+  `editedByName` and logs `RESTOCK_BILL_REPLACE` / `PO_DELIVERY_BILL_REPLACE` with the old and new path. Purchase returns and the order's
+  status don't block it (no quantity moves). There is deliberately no "remove bill without a replacement".
 - **PO edit after delivery** (`updatePurchaseOrder` → `updateAfterDelivery`, admin only, statuses Partly received / Received /
   Closed / Cancelled): supplier, expected date, notes, prices always; quantities not below what was received; no removing items
   with deliveries; new items only while the order is not Closed/Cancelled; status re-derived (e.g. Received → Partly received).

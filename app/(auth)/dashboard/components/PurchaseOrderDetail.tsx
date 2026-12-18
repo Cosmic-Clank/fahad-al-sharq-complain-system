@@ -16,6 +16,7 @@ import { getPurchaseOrderDetail } from "./purchase-order-actions";
 import PurchaseOrderButtons from "./PurchaseOrderButtons";
 import ReceiveDeliveryForm from "./ReceiveDeliveryForm";
 import DeliveryEditButtons from "./DeliveryEditButtons";
+import ReplaceBillButton from "./ReplaceBillButton";
 import { getPurchaseOrderReturnData } from "./purchase-return-actions";
 import { ReturnToSupplierButton, VoidPurchaseReturnButton } from "./PurchaseReturnButtons";
 
@@ -261,6 +262,11 @@ export default async function PurchaseOrderDetail({ id, role }: { id: number; ro
 												</a>
 											) : (
 												<span className='text-xs text-gray-400'>{d.hasBill ? "Unavailable" : "None"}</span>
+											)}
+											{role === "admin" && !d.voided && (
+												<div className='mt-1'>
+													<ReplaceBillButton target={{ scope: "delivery", id: d.anchorId, label: `${po.number}, delivery of ${d.date}`, hasBill: d.hasBill, billUrl: d.billUrl }} />
+												</div>
 											)}
 										</TableCell>
 										{role === "admin" && (

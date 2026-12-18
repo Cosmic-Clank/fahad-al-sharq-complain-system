@@ -7,7 +7,7 @@ One line per shipped feature; how it works goes in `docs/ARCHITECTURE.md`, test
 narratives in the commit message. This repo is public; no credentials, customer
 data or staff names here.
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-18_
 
 ## Snapshot
 
@@ -27,6 +27,7 @@ _Last updated: 2026-12-17_
 
 ## Recently shipped (newest first)
 
+- 2026-12-18: **Direct "Replace bill" button for restock bills** (client request: revised supplier invoices). On Restock Costs every plain restock has a small "Replace bill" ("Attach bill" when it has none) under its bill link; on a purchase order page every delivery has the same button, which replaces the bill of all lines of that delivery. A focused dialog shows the current bill and a file picker (same shrink/type/size checks as the restock form). Admin only (`replaceRestockBill`; the inventory manager gets no button); nothing but the bill changes; the old file is deleted once nothing refers to it; logged as `RESTOCK_BILL_REPLACE` / `PO_DELIVERY_BILL_REPLACE`. The Edit dialogs can still replace it too. Removing a bill without a replacement is not offered (owner's decision). Checked as admin with temporary data (all deleted): replace and attach on restocks, replace on a 2-line delivery, new bill opens from the row, old files gone from storage, quantities and stock unchanged. The inventory manager's page was not opened (no account to sign in with).
 - 2026-12-17: **Skeleton loading screens + streaming on the heavy pages** (perceived speed; no query changed). The 25 dashboard `loading.tsx` spinners are page-shaped skeletons (`components/skeletons/`; `RouteSkeleton` picks the shape from the URL; `PageLoading` is gone). The complaints lists, All Items, Restock Costs, Salary Summary, Technician Report, Private Earnings, Customers and Attendance render their header first and stream the data in a `<Suspense>` below it (header 2 to 4 times sooner on the dev server, e.g. Restock Costs 1.6 s to 0.4 s). Convention: ARCHITECTURE, "Loading states". Checked as admin only; the technician, HR manager and inventory manager pages were not opened.
 - 2026-12-17: **Click feedback on every save** (no query-speed change). Every button that calls a server action now shows a spinner and
   is disabled until the server answers, so it cannot be submitted twice, and a failure leaves the form as it was with the translated error toast

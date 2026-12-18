@@ -546,3 +546,106 @@ export async function voidPurchaseOrderDelivery(input: { anchorId: number; reaso
 		return { success: false, message: M.failed };
 	}
 }
+
+// ─────────────────────────── bill only ───────────────────────────
+
+/**
+ * Replaces (or attaches) the bill of a restock, or of a whole delivery on a purchase order, and changes nothing else.
+ * The quick "Replace bill" button on Restock Costs and on the order page; the Edit dialogs can still do it too.
+ * The new file is uploaded first; the old one is deleted after the save, and only if no row refers to it any more
+ * (voided lines of a delivery keep theirs). Unlike a full edit, purchase returns and the order's status don't block it:
+ * the bill is paperwork, no quantity moves.
+ * FormData: id (the restock, or any line of the delivery), scope ("restock" | "delivery"), bill (the file).
+ */
+export async function replaceRestockBill(formData: FormData): Promise<Result> {
+	const actor = await requireRole(["ADMIN"]);
+	if (!actor) return { success: false, message: M.notAuthorized };
+
+	const id = Number(formData.get("id"));
+	const scope = formData.get("scope");
+	if (!Number.isInteger(id) || id <= 0 || (scope !== "restock" && scope !== "delivery")) return { success: false, message: M.notFound };
+	const expectPo = scope === "delivery";
+	const file = formData.get("bill");
+	if (!(file instanceof File) || file.size === 0) return { success: false, message: M.billFileRequired };
+
+	// Cheap checks before uploading, so a wrong click leaves no file behind (repeated under the lock below)
+	const before = await prismaClient.inventoryTransaction.findUnique({ where: { id }, select: { transactionType: true, notes: true, voidedAt: true, purchaseOrderId: true } });
+	if (!before) return { success: false, message: M.notFound };
+	if (before.transactionType !== "ADD" || (before.notes !== null && NOT_RESTOCK_NOTES.includes(before.notes))) return { success: false, message: M.notRestock };
+	if (before.voidedAt) return { success: false, message: M.alreadyVoided };
+	if (expectPo && before.purchaseOrderId === null) return { success: false, message: M.notDelivery };
+	if (!expectPo && before.purchaseOrderId !== null) return { success: false, message: M.isDelivery };
+
+	const uploaded = await uploadBill(file);
+	if ("error" in uploaded) return { success: false, message: uploaded.error === "invalid" ? BILL_MESSAGES.invalidBill : BILL_MESSAGES.billUploadFailed };
+	let newBillPath: string | null = uploaded.path;
+
+	try {
+		const now = new Date();
+		const outcome = await prismaClient.$transaction(async (tx) => {
+			const anchor = await tx.inventoryTransaction.findUnique({ where: { id }, select: { ...ROW_SELECT, transactionType: true, voidedAt: true } });
+			if (!anchor) throw new EditError(M.notFound);
+			if (anchor.transactionType !== "ADD" || (anchor.notes !== null && NOT_RESTOCK_NOTES.includes(anchor.notes))) throw new EditError(M.notRestock);
+			if (anchor.voidedAt) throw new EditError(M.alreadyVoided);
+			if (expectPo && anchor.purchaseOrderId === null) throw new EditError(M.notDelivery);
+			if (!expectPo && anchor.purchaseOrderId !== null) throw new EditError(M.isDelivery);
+
+			let rows: Row[] = [anchor];
+			let po: { id: number; supplierName: string } | null = null;
+			if (anchor.purchaseOrderId !== null) {
+				// Lock the order row: receiving and editing deliveries on it wait for us (and we for them)
+				await tx.$queryRaw`SELECT id FROM "PurchaseOrder" WHERE id = ${anchor.purchaseOrderId} FOR UPDATE`;
+				const order = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: anchor.purchaseOrderId }, select: { id: true, supplier: { select: { name: true } } } });
+				po = { id: order.id, supplierName: order.supplier.name };
+				// The live lines of this delivery: they share one bill file (or, with none yet, the moment they were received)
+				rows = await tx.inventoryTransaction.findMany({
+					where: { purchaseOrderId: order.id, transactionType: "ADD", voidedAt: null, ...(anchor.billPath ? { billPath: anchor.billPath } : { createdAt: anchor.createdAt, billPath: null }) },
+					select: ROW_SELECT,
+					orderBy: { id: "asc" },
+				});
+				if (rows.length === 0) throw new EditError(M.changedMeanwhile);
+			}
+
+			// Only rows still pointing at the bill read here: a save of the same record meanwhile makes this one fail, not overwrite it
+			const claimed = await tx.inventoryTransaction.updateMany({
+				where: { id: { in: rows.map((r) => r.id) }, voidedAt: null, billPath: anchor.billPath },
+				data: { billPath: newBillPath, editedAt: now, editedByName: actor.name },
+			});
+			if (claimed.count !== rows.length) throw new EditError(M.changedMeanwhile);
+			return { anchor, rows, po, oldBill: anchor.billPath };
+		}, TX_OPTIONS);
+
+		// saved; the records point at the new file now, so the catch below must never delete it
+		const committedBill = newBillPath;
+		newBillPath = null;
+		await replaceBill([outcome.oldBill], committedBill);
+
+		const verb = outcome.oldBill ? "replaced" : "attached";
+		const bills = `old bill: ${outcome.oldBill ?? "none"}; new bill: ${committedBill}`;
+		if (outcome.po) {
+			const number = poNumber(outcome.po.id);
+			await logActivity({
+				actorId: actor.id,
+				action: "PO_DELIVERY_BILL_REPLACE",
+				entityType: "PurchaseOrder",
+				entityId: outcome.po.id,
+				details: `${actor.name} ${verb} the bill of a delivery on ${number} from "${outcome.po.supplierName}" (${outcome.rows.map((r) => r.inventory.itemName).join(", ")}; ${bills})`,
+			});
+		} else {
+			await logActivity({
+				actorId: actor.id,
+				action: "RESTOCK_BILL_REPLACE",
+				entityType: "InventoryTransaction",
+				entityId: outcome.anchor.id,
+				details: `${actor.name} ${verb} the bill of restock #${outcome.anchor.id} of "${outcome.anchor.inventory.itemName}" (${bills})`,
+			});
+		}
+		revalidateWarehouse();
+		return { success: true, message: outcome.oldBill ? M.billReplaced : M.billAttached };
+	} catch (error) {
+		if (newBillPath) await removeBill(newBillPath);
+		if (error instanceof EditError) return { success: false, message: error.message };
+		console.error("Error replacing restock bill:", error);
+		return { success: false, message: M.failed };
+	}
+}

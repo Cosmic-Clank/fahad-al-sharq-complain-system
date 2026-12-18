@@ -12,6 +12,7 @@ import { exportRestockCostsXlsx, getRestockCostReport, getVoidedRestocks, type R
 import { cleanRestockFilters } from "@/lib/restock-filters";
 import ListCapNotice from "./ListCapNotice";
 import RestockEditButtons from "./RestockEditButtons";
+import ReplaceBillButton from "./ReplaceBillButton";
 import InventoryExportButtons from "./InventoryExportButtons";
 import { formatQty } from "@/lib/inventory-units";
 import { currentMonthDubai, daysInMonth, monthLabel } from "@/lib/hr-dates";
@@ -274,6 +275,12 @@ async function RestockCostsBody({ filters, ignored, role }: { filters: RestockCo
 													</a>
 												) : (
 													<span className='text-xs text-gray-400'>{r.hasBill ? "Unavailable" : "None"}</span>
+												)}
+												{/* A plain restock's bill is replaced right here; a delivery's on its purchase order (one bill for all its lines) */}
+												{isAdmin && r.kind === "RESTOCK" && r.purchaseOrderId === null && (
+													<div className='mt-1'>
+														<ReplaceBillButton target={{ scope: "restock", id: r.id, label: r.itemName, hasBill: r.hasBill, billUrl: r.billUrl }} />
+													</div>
 												)}
 											</TableCell>
 											<TableCell className='text-sm text-gray-600 max-w-64'>{r.notes ?? ""}</TableCell>

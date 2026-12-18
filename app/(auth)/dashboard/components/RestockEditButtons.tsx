@@ -42,6 +42,8 @@ export interface EditableRestock {
 	userNote: string;
 	hasBill: boolean;
 	billUrl: string | null;
+	/** Live restocks (this one included) sharing the bill file: restocked together on one invoice. A new file replaces it on all of them. */
+	sharedBillCount?: number;
 	purchaseOrderId: number | null;
 	poNumber: string | null;
 }
@@ -357,6 +359,11 @@ function RestockEditDialog({ restock, open, onOpenChange }: { restock: EditableR
 								</p>
 							) : (
 								<p className='text-xs text-gray-600'>No bill is on file. You can attach one.</p>
+							)}
+							{restock.hasBill && (restock.sharedBillCount ?? 1) > 1 && (
+								<p className='text-xs text-amber-800' data-testid='shared-bill-note'>
+									This bill belongs to one invoice of {restock.sharedBillCount} items restocked together. A new file replaces it on all {restock.sharedBillCount} of them; the other changes here apply to this item only.
+								</p>
 							)}
 							<Input id={`restock-bill-${restock.id}`} type='file' accept='image/jpeg,image/png,application/pdf' onChange={(e) => onBillChange(e.target.files?.[0])} disabled={saving} className='cursor-pointer' />
 							{bill && (

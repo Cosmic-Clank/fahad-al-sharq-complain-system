@@ -49,6 +49,9 @@ export interface RestockCostRow extends RestockCostXlsxRow {
 	/** RETURN rows: "PRT-00012" and the reason given */
 	returnNumber?: string;
 	returnReason?: string;
+	/** Plain restocks only: how many live restocks (this one included) carry the same bill file, i.e. were restocked together on
+	 *  one invoice ("Restock several items"). 1 = a bill of its own (or no bill). Replacing the bill of one replaces it on all. */
+	sharedBillCount: number;
 }
 
 export interface RestockCostReport {
@@ -175,6 +178,18 @@ async function loadRestocks(range: { from?: Date; to?: Date }, cap: number, with
 		.slice(0, cap);
 	const links = withBillLinks ? await signedBillUrls(newest.map((n) => n.path)) : new Map<string, string>();
 
+	// Plain restocks that share a bill file = one invoice restocked together: count the live lines per file (also those outside the dates)
+	const plainBills = [...new Set(txs.filter((t) => t.purchaseOrderId === null && t.billPath).map((t) => t.billPath as string))];
+	const sharedCounts = new Map<string, number>();
+	if (plainBills.length > 0 && !voided) {
+		const grouped = await prismaClient.inventoryTransaction.groupBy({
+			by: ["billPath"],
+			where: { billPath: { in: plainBills }, purchaseOrderId: null, transactionType: "ADD", voidedAt: null, OR: [{ notes: null }, { notes: { notIn: NOT_RESTOCK_NOTES } }] },
+			_count: { _all: true },
+		});
+		for (const g of grouped) if (g.billPath) sharedCounts.set(g.billPath, g._count._all);
+	}
+
 	const returnRows: RestockCostRow[] = returnTxs.map((t) => {
 		const date = dubaiStamp(t.createdAt);
 		const gross = t.cost ?? 0;
@@ -208,6 +223,7 @@ async function loadRestocks(range: { from?: Date; to?: Date }, cap: number, with
 			kind: "RETURN" as const,
 			returnNumber: t.purchaseReturnId !== null ? purchaseReturnNumber(t.purchaseReturnId) : undefined,
 			returnReason: t.purchaseReturn?.reason,
+			sharedBillCount: 1,
 		};
 	});
 
@@ -241,6 +257,7 @@ async function loadRestocks(range: { from?: Date; to?: Date }, cap: number, with
 			hasBill: !!t.billPath,
 			billUrl: t.billPath ? (links.get(t.billPath) ?? null) : null,
 			kind: "RESTOCK" as const,
+			sharedBillCount: t.purchaseOrderId === null && t.billPath ? (sharedCounts.get(t.billPath) ?? 1) : 1,
 		};
 	});
 

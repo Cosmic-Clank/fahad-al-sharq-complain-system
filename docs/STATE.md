@@ -7,7 +7,7 @@ One line per shipped feature; how it works goes in `docs/ARCHITECTURE.md`, test
 narratives in the commit message. This repo is public; no credentials, customer
 data or staff names here.
 
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-19_
 
 ## Snapshot
 
@@ -27,6 +27,7 @@ _Last updated: 2026-12-18_
 
 ## Recently shipped (newest first)
 
+- 2026-12-19: **Restock several items on one invoice** (client request). New page `…/restock/multiple` ("Restock Several" in the admin and inventory manager sidebars, a "Restock several items" button on Restock Costs, a link on the single Restock page): a line per item (quantity checked against the item's unit, amount as printed on the invoice; an item may appear once, up to 30 lines), one VAT setting with a running Net / VAT / Total, one supplier, one note and ONE bill upload. `restockMultipleItems` uploads the bill once and writes one ADD restock per line in one transaction, all sharing the bill file (the file is deleted if the save fails); same logs and low-stock checks as the single restock, which is unchanged. Restock Costs still lists one row per item and marks rows of one invoice "Shared invoice · N items"; Replace bill and the Edit dialog's bill replacement now swap the bill on every live line of that invoice (and say so), the old file is deleted only when nothing refers to it, voiding a line keeps the file. Checked as admin with temporary items (all deleted): a 3-line restock with one PDF (stock up by each quantity incl. 7.5 m, 3 rows with the right Net / VAT / Total and the same bill), Replace bill on one row swapped all 3 and removed the old file, voiding one line kept the file, the Edit dialog replaced the bill on the 2 live lines and left the voided one on its file. The inventory manager's page was not opened (no account to sign in with).
 - 2026-12-18: **Direct "Replace bill" button for restock bills** (client request: revised supplier invoices). On Restock Costs every plain restock has a small "Replace bill" ("Attach bill" when it has none) under its bill link; on a purchase order page every delivery has the same button, which replaces the bill of all lines of that delivery. A focused dialog shows the current bill and a file picker (same shrink/type/size checks as the restock form). Admin only (`replaceRestockBill`; the inventory manager gets no button); nothing but the bill changes; the old file is deleted once nothing refers to it; logged as `RESTOCK_BILL_REPLACE` / `PO_DELIVERY_BILL_REPLACE`. The Edit dialogs can still replace it too. Removing a bill without a replacement is not offered (owner's decision). Checked as admin with temporary data (all deleted): replace and attach on restocks, replace on a 2-line delivery, new bill opens from the row, old files gone from storage, quantities and stock unchanged. The inventory manager's page was not opened (no account to sign in with).
 - 2026-12-17: **Skeleton loading screens + streaming on the heavy pages** (perceived speed; no query changed). The 25 dashboard `loading.tsx` spinners are page-shaped skeletons (`components/skeletons/`; `RouteSkeleton` picks the shape from the URL; `PageLoading` is gone). The complaints lists, All Items, Restock Costs, Salary Summary, Technician Report, Private Earnings, Customers and Attendance render their header first and stream the data in a `<Suspense>` below it (header 2 to 4 times sooner on the dev server, e.g. Restock Costs 1.6 s to 0.4 s). Convention: ARCHITECTURE, "Loading states". Checked as admin only; the technician, HR manager and inventory manager pages were not opened.
 - 2026-12-17: **Click feedback on every save** (no query-speed change). Every button that calls a server action now shows a spinner and
@@ -101,6 +102,7 @@ _Last updated: 2026-12-18_
 - Admin-only corrections of past restocks (`updateRestock`) validate the quantity's unit in the form schema and re-check it in the transaction only when the quantity changes.
 - The Requests / Returns status-tab counts and date filter work on the loaded rows (newest 2,000 + all pending); older rows need the Excel download (also capped, with a note).
 - Notification titles/messages are stored in English and not run through `translateMessage` (only the Google-Translate toggle translates them).
+- `InventoryTransaction.billPath` has no index: the Restock Costs "Shared invoice" count and the "is the old bill still used" check scan the table (fine at today's few thousand rows; add an index by hand-written migration if it grows).
 
 ## Open questions / waiting on the client
 

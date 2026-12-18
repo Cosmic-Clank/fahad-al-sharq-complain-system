@@ -18,7 +18,9 @@ import { logActivity } from "@/lib/activity-log";
 import { getActor, requireRole } from "@/lib/authz";
 import { BILL_MESSAGES, MAX_RESTOCK_COST } from "@/lib/inventory-bill-rules";
 import { removeBill, uploadBill } from "@/lib/inventory-bills";
-import { computeVat, vatModeField, vatRateField } from "@/lib/vat";
+import { computeVat, sumVat, vatModeField, vatRateField } from "@/lib/vat";
+import { MULTI_RESTOCK_MESSAGES, multiRestockLinesSchema, multiRestockSavedMessage } from "@/lib/multi-restock";
+import { DEFAULT_RESTOCK_NOTE, MAX_SUPPLIER_NAME, WAREHOUSE_EDIT_MESSAGES } from "@/lib/warehouse-edit";
 import { checkLowStock } from "@/lib/low-stock";
 import { groupPath, ITEM_GROUP_MESSAGES } from "@/lib/item-groups";
 
@@ -486,6 +488,128 @@ export async function restockInventoryItem(formData: FormData) {
 			success: false,
 			message: "Failed to restock item. Please try again.",
 		};
+	}
+}
+
+/**
+ * Restocks several items bought on ONE supplier invoice: one bill file, one VAT setting, one supplier, one note.
+ * Each line becomes its own ADD transaction (cost = that line's VAT-inclusive total, worked out here in fils from the amount
+ * as printed with the invoice's VAT setting), all with the same `billPath` and the same moment. The bill is uploaded once,
+ * then every line is checked and written in ONE transaction (all or nothing); if it fails the uploaded file is deleted.
+ * FormData: lines (JSON `[{ itemId, quantity, amount }]`), vatRate, vatMode, supplierName, notes, bill.
+ */
+export async function restockMultipleItems(formData: FormData) {
+	const actor = await requireRole(["ADMIN", "INVENTORY_MANAGER"]);
+	if (!actor) {
+		return { success: false, message: "Unauthorized. Please log in." };
+	}
+
+	let rawLines: unknown;
+	try {
+		rawLines = JSON.parse(String(formData.get("lines") ?? "[]"));
+	} catch {
+		return { success: false, message: MULTI_RESTOCK_MESSAGES.linesInvalid };
+	}
+	const parsedLines = multiRestockLinesSchema.safeParse(rawLines);
+	if (!parsedLines.success) return { success: false, message: parsedLines.error.errors[0]?.message ?? MULTI_RESTOCK_MESSAGES.linesInvalid };
+	const vatRate = vatRateField.safeParse(formData.get("vatRate"));
+	if (!vatRate.success) return { success: false, message: vatRate.error.errors[0].message };
+	const vatMode = vatModeField.safeParse(formData.get("vatMode"));
+	if (!vatMode.success) return { success: false, message: vatMode.error.errors[0].message };
+	const extras = z
+		.object({
+			notes: z.string().max(1000, "Notes are too long (1000 characters at most).").optional().or(z.literal("")),
+			supplierName: z.string().trim().max(MAX_SUPPLIER_NAME, WAREHOUSE_EDIT_MESSAGES.supplierTooLong).optional().or(z.literal("")),
+		})
+		.safeParse({ notes: formData.get("notes") ?? "", supplierName: formData.get("supplierName") ?? "" });
+	if (!extras.success) return { success: false, message: extras.error.errors[0].message };
+	const notes = extras.data.notes?.trim() || DEFAULT_RESTOCK_NOTE;
+	const supplierName = extras.data.supplierName || null;
+
+	// Net / VAT / total of every line, worked out here (never taken from the browser); `cost` = the VAT-inclusive total
+	const priced = parsedLines.data.map((l) => ({ ...l, vat: computeVat(l.amount, vatMode.data, vatRate.data) }));
+	const invoice = sumVat(priced.map((l) => l.vat));
+	if (priced.some((l) => l.vat.gross > MAX_RESTOCK_COST) || invoice.gross > MAX_RESTOCK_COST) return { success: false, message: MULTI_RESTOCK_MESSAGES.totalTooHigh };
+
+	// Cheap checks before uploading the bill (repeated under the item locks below)
+	const itemIds = priced.map((l) => l.itemId);
+	const items = new Map((await prismaClient.inventory.findMany({ where: { id: { in: itemIds } }, select: { id: true, itemName: true, ...UNIT_SELECT } })).map((i) => [i.id, i]));
+	for (const l of priced) {
+		const item = items.get(l.itemId);
+		if (!item) return { success: false, message: MULTI_RESTOCK_MESSAGES.itemMissing };
+		if (!isValidQtyForUnit(l.quantity, item)) return { success: false, message: `${item.itemName}: ${QTY_WHOLE_MESSAGE}` };
+	}
+
+	// The bill is mandatory and uploaded once for the whole invoice
+	const bill = formData.get("bill");
+	if (!(bill instanceof File) || bill.size === 0) return { success: false, message: BILL_MESSAGES.billRequired };
+	const uploaded = await uploadBill(bill);
+	if ("error" in uploaded) return { success: false, message: uploaded.error === "invalid" ? BILL_MESSAGES.invalidBill : BILL_MESSAGES.billUploadFailed };
+	let billPath: string | null = uploaded.path;
+
+	try {
+		const now = new Date();
+		const saved = await prismaClient.$transaction(
+			async (tx) => {
+				// Items locked (ascending ids) and their units re-read here, so a unit switch at the same moment can't let a part quantity in
+				await lockInventoryItems(tx, itemIds);
+				const fresh = new Map((await tx.inventory.findMany({ where: { id: { in: itemIds } }, select: { id: true, itemName: true, ...UNIT_SELECT } })).map((i) => [i.id, i]));
+				for (const l of priced) {
+					const item = fresh.get(l.itemId);
+					if (!item) throw new RestockRuleError(MULTI_RESTOCK_MESSAGES.itemMissing);
+					if (!isValidQtyForUnit(l.quantity, item)) throw new RestockRuleError(`${item.itemName}: ${QTY_WHOLE_MESSAGE}`);
+				}
+				const after: { itemId: number; itemName: string; unit: string; quantity: number; cost: number; net: number; vat: number; newQuantity: number }[] = [];
+				for (const l of priced) {
+					const item = fresh.get(l.itemId)!;
+					const updated = await tx.inventory.update({ where: { id: l.itemId }, data: { quantity: { increment: l.quantity } }, select: { quantity: true } });
+					after.push({ itemId: l.itemId, itemName: item.itemName, unit: unitLabel(item), quantity: l.quantity, cost: l.vat.gross, net: l.vat.net, vat: l.vat.vat, newQuantity: Number(updated.quantity.toFixed(3)) });
+				}
+				await tx.inventoryTransaction.createMany({
+					data: priced.map((l) => ({
+						inventoryId: l.itemId,
+						quantity: l.quantity,
+						transactionType: "ADD" as const,
+						notes,
+						cost: l.vat.gross,
+						vatRate: l.vat.rate,
+						vatAmount: l.vat.vat,
+						billPath,
+						supplierName,
+						recordedByName: actor.name,
+						createdAt: now,
+					})),
+				});
+				return after;
+			},
+			{ maxWait: 5000, timeout: 15000 }
+		);
+		billPath = null; // saved; keep the file
+
+		// One log entry per item (so each item's activity shows its restock), each naming the shared invoice
+		const shared = saved.length > 1 ? ` (one of ${saved.length} items on one invoice, invoice total ${invoice.gross} AED incl. VAT)` : "";
+		for (const s of saved) {
+			await logActivity({
+				actorId: actor.id,
+				action: "INVENTORY_RESTOCK",
+				entityType: "Inventory",
+				entityId: s.itemId,
+				details: `${actor.name} restocked "${s.itemName}" by ${s.quantity} ${s.unit} for ${s.cost} AED incl. VAT (net ${s.net} + VAT ${vatRate.data}% ${s.vat}; new total ${s.newQuantity})${shared}`,
+			});
+		}
+		await checkLowStock(itemIds);
+
+		revalidatePath("/dashboard/inventory_manager");
+		revalidatePath("/dashboard/admin/inventory");
+		revalidatePath("/dashboard/inventory_manager/restock-costs");
+		revalidatePath("/dashboard/admin/inventory/restock-costs");
+
+		return { success: true, message: multiRestockSavedMessage(saved.length, invoice.gross) };
+	} catch (error) {
+		if (billPath) await removeBill(billPath);
+		if (error instanceof RestockRuleError) return { success: false, message: error.message };
+		console.error("Error restocking several items:", error);
+		return { success: false, message: MULTI_RESTOCK_MESSAGES.failed };
 	}
 }
 

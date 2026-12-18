@@ -27,7 +27,8 @@ export function ItemsCombobox({ options, value, onChange, placeholder, className
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
 				<Button variant='outline' role='combobox' aria-expanded={open} className={cn("w-full justify-between", className)}>
-					{value ? options.find((opt) => opt.value === value)?.label : placeholder || "Select an item..."}
+					{/* a long item name is cut with an ellipsis instead of spilling over the fields next to it */}
+					<span className='min-w-0 truncate'>{value ? options.find((opt) => opt.value === value)?.label : placeholder || "Select an item..."}</span>
 					<ChevronsUpDownIcon className='ml-2 h-4 w-4 shrink-0 opacity-50' />
 				</Button>
 			</PopoverTrigger>

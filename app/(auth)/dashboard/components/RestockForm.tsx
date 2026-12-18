@@ -223,7 +223,19 @@ function RestockForm({ initialItemId, role = "inventory_manager" }: RestockFormP
 					if (!bill) setBillError(translateMessage(BILL_MESSAGES.billRequired));
 				})}
 				className='max-w-2xl mx-auto space-y-3 p-4'>
-				<PageHeader icon={Plus} title='Restock Inventory' description='Add quantity to an existing inventory item.' />
+				<PageHeader
+					icon={Plus}
+					title='Restock Inventory'
+					description={
+						<>
+							Add quantity to an existing inventory item. Several items on one invoice?{" "}
+							<Link href={`${inventoryBasePath(role)}/restock/multiple`} className='underline text-primary'>
+								Restock several items
+							</Link>{" "}
+							with one bill upload.
+						</>
+					}
+				/>
 
 				{/* Item Selection */}
 				<FormField

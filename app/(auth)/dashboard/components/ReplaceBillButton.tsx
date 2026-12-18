@@ -24,6 +24,8 @@ export interface ReplaceBillTarget {
 	label: string;
 	hasBill: boolean;
 	billUrl: string | null;
+	/** scope "restock": live restocks (this one included) sharing the bill file, i.e. restocked together on one invoice; all get the new file */
+	sharedCount?: number;
 }
 
 /**
@@ -104,7 +106,11 @@ function ReplaceBillDialog({ target, open, onOpenChange }: { target: ReplaceBill
 					</DialogTitle>
 					<DialogDescription>
 						<strong>{target.label}</strong>
-						{target.scope === "delivery" ? ": the new file becomes the bill of every item in this delivery. " : ": "}
+						{target.scope === "delivery"
+							? ": the new file becomes the bill of every item in this delivery. "
+							: (target.sharedCount ?? 1) > 1
+								? `: this bill belongs to one invoice of ${target.sharedCount} items restocked together. The new file becomes the bill of all ${target.sharedCount} of them. `
+								: ": "}
 						Only the bill changes; quantities, costs and stock stay as they are.
 					</DialogDescription>
 				</DialogHeader>

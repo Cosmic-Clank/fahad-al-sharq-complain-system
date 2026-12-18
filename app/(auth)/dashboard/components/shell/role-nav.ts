@@ -5,6 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import {
 	AlertCircle,
 	ArrowUpCircle,
+	Layers,
 	BadgeDollarSign,
 	Banknote,
 	BellRing,
@@ -104,6 +105,7 @@ export const ROLE_SHELLS: Record<Role, RoleShellConfig> = {
 					{ title: "Transactions", url: `${ADMIN}/inventory/transactions`, icon: List },
 					{ title: "Usage by Building", url: `${ADMIN}/inventory/usage-report`, icon: Building },
 					{ title: "Restock", url: `${ADMIN}/inventory/restock/0`, icon: ArrowUpCircle },
+					{ title: "Restock Several", url: `${ADMIN}/inventory/restock/multiple`, icon: Layers },
 					{ title: "Restock Costs", url: `${ADMIN}/inventory/restock-costs`, icon: Receipt },
 					{ title: "Purchase Orders", url: `${ADMIN}/inventory/purchase-orders`, icon: ClipboardList },
 					{ title: "Purchase Returns", url: `${ADMIN}/inventory/purchase-returns`, icon: PackageX },
@@ -151,6 +153,7 @@ export const ROLE_SHELLS: Record<Role, RoleShellConfig> = {
 					{ title: "Transactions", url: `${INVENTORY_MANAGER}/transactions`, icon: List },
 					{ title: "Usage by Building", url: `${INVENTORY_MANAGER}/usage-report`, icon: Building },
 					{ title: "Restock", url: `${INVENTORY_MANAGER}/restock/0`, icon: ArrowUpCircle },
+					{ title: "Restock Several", url: `${INVENTORY_MANAGER}/restock/multiple`, icon: Layers },
 					{ title: "Restock Costs", url: `${INVENTORY_MANAGER}/restock-costs`, icon: Receipt },
 					{ title: "Purchase Orders", url: `${INVENTORY_MANAGER}/purchase-orders`, icon: ClipboardList },
 					{ title: "Purchase Returns", url: `${INVENTORY_MANAGER}/purchase-returns`, icon: PackageX },

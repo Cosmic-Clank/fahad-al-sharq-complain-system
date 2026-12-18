@@ -25,6 +25,7 @@ import {
 	NOT_RESTOCK_NOTES,
 	restockDateField,
 	restockEditSchema,
+	sharedBillReplacedMessage,
 	voidReasonSchema,
 	WAREHOUSE_EDIT_MESSAGES as M,
 } from "@/lib/warehouse-edit";
@@ -156,6 +157,14 @@ async function voidRow(tx: Tx, row: Row, reason: string, actorName: string, now:
 	await moveStock(tx, row, -row.quantity);
 }
 
+/**
+ * The live plain restocks (no purchase order) that carry this bill file: the lines of one invoice restocked together
+ * ("Restock several items"). A bill replaced on one of them is replaced on all of them; voided lines keep the old file.
+ */
+function sharedInvoiceWhere(billPath: string): Prisma.InventoryTransactionWhereInput {
+	return { billPath, purchaseOrderId: null, transactionType: "ADD", voidedAt: null, OR: [{ notes: null }, { notes: { notIn: NOT_RESTOCK_NOTES } }] };
+}
+
 async function replaceBill(oldPaths: (string | null)[], newPath: string | null): Promise<void> {
 	if (!newPath) return;
 	for (const old of new Set(oldPaths.filter((p): p is string => !!p && p !== newPath))) {
@@ -249,7 +258,9 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 			if (date.getTime() !== row.createdAt.getTime()) changes.push(`date ${dubaiDayOf(row.createdAt)} → ${input.date}`);
 			if (supplierName !== row.supplierName) changes.push(`supplier "${row.supplierName ?? ""}" → "${supplierName ?? ""}"`);
 			if (notes !== (row.notes ?? DEFAULT_RESTOCK_NOTE)) changes.push(`note "${row.notes ?? ""}" → "${notes}"`);
-			if (newBillPath) changes.push("bill replaced");
+			// The bill of an invoice restocked together is one file for all its lines: a new file replaces it on all of them
+			const otherLines = newBillPath && row.billPath ? await tx.inventoryTransaction.findMany({ where: { ...sharedInvoiceWhere(row.billPath), id: { not: row.id } }, select: { id: true }, orderBy: { id: "asc" } }) : [];
+			if (newBillPath) changes.push(otherLines.length > 0 ? `bill replaced (also on restocks ${otherLines.map((o) => `#${o.id}`).join(", ")} of the same invoice)` : "bill replaced");
 			if (changes.length === 0) return { kind: "same" as const };
 
 			const claimed = await tx.inventoryTransaction.updateMany({
@@ -269,6 +280,14 @@ export async function updateRestock(formData: FormData): Promise<Result> {
 				},
 			});
 			if (claimed.count === 0) throw new EditError(M.changedMeanwhile);
+			if (otherLines.length > 0 && newBillPath) {
+				// Only lines still on the old file: one replaced or voided meanwhile makes this save fail instead of mixing bills
+				const moved = await tx.inventoryTransaction.updateMany({
+					where: { id: { in: otherLines.map((o) => o.id) }, voidedAt: null, billPath: row.billPath },
+					data: { billPath: newBillPath, editedAt: now, editedByName: actor.name },
+				});
+				if (moved.count !== otherLines.length) throw new EditError(M.changedMeanwhile);
+			}
 			if (quantityChanged) await moveStock(tx, row, quantity - row.quantity);
 			const stock = await tx.inventory.findUniqueOrThrow({ where: { id: row.inventoryId }, select: { quantity: true } });
 			return { kind: "done" as const, row, changes, stock: stock.quantity, oldBill: row.billPath };
@@ -553,7 +572,9 @@ export async function voidPurchaseOrderDelivery(input: { anchorId: number; reaso
  * Replaces (or attaches) the bill of a restock, or of a whole delivery on a purchase order, and changes nothing else.
  * The quick "Replace bill" button on Restock Costs and on the order page; the Edit dialogs can still do it too.
  * The new file is uploaded first; the old one is deleted after the save, and only if no row refers to it any more
- * (voided lines of a delivery keep theirs). Unlike a full edit, purchase returns and the order's status don't block it:
+ * (voided lines keep theirs). A plain restock whose invoice was restocked together with other items ("Restock several
+ * items") shares its bill file with those lines: the new file replaces it on every live line of that invoice.
+ * Unlike a full edit, purchase returns and the order's status don't block it:
  * the bill is paperwork, no quantity moves.
  * FormData: id (the restock, or any line of the delivery), scope ("restock" | "delivery"), bill (the file).
  */
@@ -604,6 +625,10 @@ export async function replaceRestockBill(formData: FormData): Promise<Result> {
 					orderBy: { id: "asc" },
 				});
 				if (rows.length === 0) throw new EditError(M.changedMeanwhile);
+			} else if (anchor.billPath) {
+				// A plain restock whose invoice was restocked together with other items: the one file is the bill of every live line
+				rows = await tx.inventoryTransaction.findMany({ where: sharedInvoiceWhere(anchor.billPath), select: ROW_SELECT, orderBy: { id: "asc" } });
+				if (!rows.some((r) => r.id === anchor.id)) throw new EditError(M.changedMeanwhile);
 			}
 
 			// Only rows still pointing at the bill read here: a save of the same record meanwhile makes this one fail, not overwrite it
@@ -637,10 +662,14 @@ export async function replaceRestockBill(formData: FormData): Promise<Result> {
 				action: "RESTOCK_BILL_REPLACE",
 				entityType: "InventoryTransaction",
 				entityId: outcome.anchor.id,
-				details: `${actor.name} ${verb} the bill of restock #${outcome.anchor.id} of "${outcome.anchor.inventory.itemName}" (${bills})`,
+				details:
+					outcome.rows.length > 1
+						? `${actor.name} ${verb} the bill of an invoice restocked together, on restocks ${outcome.rows.map((r) => `#${r.id} "${r.inventory.itemName}"`).join(", ")} (${bills})`
+						: `${actor.name} ${verb} the bill of restock #${outcome.anchor.id} of "${outcome.anchor.inventory.itemName}" (${bills})`,
 			});
 		}
 		revalidateWarehouse();
+		if (!outcome.po && outcome.rows.length > 1) return { success: true, message: sharedBillReplacedMessage(outcome.rows.length) };
 		return { success: true, message: outcome.oldBill ? M.billReplaced : M.billAttached };
 	} catch (error) {
 		if (newBillPath) await removeBill(newBillPath);

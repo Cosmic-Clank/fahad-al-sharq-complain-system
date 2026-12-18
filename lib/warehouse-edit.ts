@@ -70,6 +70,11 @@ export const WAREHOUSE_EDIT_MESSAGES = {
 	failed: "Something went wrong. Please try again.",
 } as const;
 
+/** After replacing the one bill of an invoice restocked together (Arabic via a pattern in lib/messages-ar.ts). */
+export function sharedBillReplacedMessage(lines: number): string {
+	return `Bill replaced on all ${lines} items of this invoice.`;
+}
+
 /** Single restock (not on a purchase order): the form the admin fills in. Values are the input's text. */
 export function restockEditSchema(unit: UnitRef, opts: { costOptional: boolean; vatOptional: boolean }) {
 	const M = WAREHOUSE_EDIT_MESSAGES;

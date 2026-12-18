@@ -6,7 +6,7 @@ import EmptyState from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LinkRow } from "@/components/ui/link-row";
-import { ExternalLink, Receipt } from "lucide-react";
+import { ExternalLink, Layers, Receipt } from "lucide-react";
 import DownloadPdfButton from "@/app/(auth)/dashboard/admin/hr/components/DownloadPdfButton";
 import { exportRestockCostsXlsx, getRestockCostReport, getVoidedRestocks, type RestockCostFilters, type RestockCostRow } from "./restock-cost-actions";
 import { cleanRestockFilters } from "@/lib/restock-filters";
@@ -57,6 +57,14 @@ export default function RestockCostsReport({ filters: rawFilters, role }: { filt
 						</Link>
 						) appear as negative rows, so the totals are net of returns.
 					</>
+				}
+				action={
+					<Button asChild className='gap-2'>
+						<Link href={`${inventoryBasePath(role)}/restock/multiple`} data-testid='restock-several'>
+							<Layers className='h-4 w-4' />
+							Restock several items
+						</Link>
+					</Button>
 				}
 			/>
 
@@ -276,10 +284,15 @@ async function RestockCostsBody({ filters, ignored, role }: { filters: RestockCo
 												) : (
 													<span className='text-xs text-gray-400'>{r.hasBill ? "Unavailable" : "None"}</span>
 												)}
+												{r.sharedBillCount > 1 && (
+													<span className='mt-0.5 block whitespace-nowrap text-xs text-gray-500' title='These items were restocked together on one invoice and share this bill' data-testid='shared-bill'>
+														Shared invoice · {r.sharedBillCount} items
+													</span>
+												)}
 												{/* A plain restock's bill is replaced right here; a delivery's on its purchase order (one bill for all its lines) */}
 												{isAdmin && r.kind === "RESTOCK" && r.purchaseOrderId === null && (
 													<div className='mt-1'>
-														<ReplaceBillButton target={{ scope: "restock", id: r.id, label: r.itemName, hasBill: r.hasBill, billUrl: r.billUrl }} />
+														<ReplaceBillButton target={{ scope: "restock", id: r.id, label: r.itemName, hasBill: r.hasBill, billUrl: r.billUrl, sharedCount: r.sharedBillCount }} />
 													</div>
 												)}
 											</TableCell>
@@ -307,6 +320,7 @@ async function RestockCostsBody({ filters, ignored, role }: { filters: RestockCo
 															userNote: r.userNote,
 															hasBill: r.hasBill,
 															billUrl: r.billUrl,
+															sharedBillCount: r.sharedBillCount,
 															purchaseOrderId: r.purchaseOrderId,
 															poNumber: r.poNumber,
 														}}

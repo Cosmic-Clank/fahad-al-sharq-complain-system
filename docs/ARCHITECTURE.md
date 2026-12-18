@@ -139,6 +139,16 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
   `lib/shrink-image.ts`). Bills go to the PRIVATE bucket `inventory-bills`, shown
   only via 1-hour signed links (`lib/inventory-bills.ts`). **Restock Costs**
   report lists them; restocks before 2026-11-07 have no cost/bill.
+- **Restock several items on one invoice** (`lib/multi-restock.ts` = line schema, max 30 lines, messages, client-safe; UI `MultiRestockForm.tsx`, pages
+  `admin/inventory/restock/multiple` and `inventory_manager/restock/multiple`, a static segment next to `restock/[id]`; "Restock Several" in both
+  sidebars, a button on Restock Costs, a link on the single Restock page). Lines = item + quantity (`isValidQtyForUnit` with the item row) + amount as
+  printed; an item may be on one line only; one VAT setting (rate + incl/excl), supplier, note and bill for the whole invoice. `restockMultipleItems`
+  (`inventory-actions.ts`, ADMIN / INVENTORY_MANAGER like `restockInventoryItem`): prices every line with `computeVat` in fils (like a PO delivery),
+  uploads the bill ONCE, then one transaction (`lockInventoryItems` on all ids, units re-read, `increment` each stock, `createMany` one ADD row per line
+  with the same `billPath`, `supplierName`, notes and `createdAt`, `purchaseOrderId` null); a failure deletes the uploaded file. Afterwards one
+  `INVENTORY_RESTOCK` log per item (naming the invoice total) and `checkLowStock` for all. So these are ordinary restocks everywhere (Restock Costs,
+  totals, item history, Edit/Void per row); **plain restock rows sharing a `billPath` = one invoice** (`sharedBillCount` on Restock Costs rows,
+  "Shared invoice · N items").
 - **Restock VAT** (`lib/vat.ts` = rates, maths, messages, Zod fields, client-safe; UI `VatFields.tsx` = the VAT select +
   Net/VAT/Total preview): `InventoryTransaction.cost` is, and always was, the **VAT-inclusive total**; `vatRate` (5 or 0,
   percent) and `vatAmount` (AED) are nullable and set together; net = cost − vatAmount (never stored). Rows recorded
@@ -333,7 +343,9 @@ actions in `dashboard/components/warehouse-edit-actions.ts`; UI `RestockEditButt
   received / Received). `voidPurchaseOrderDelivery` voids all lines. A restock that is a PO delivery is edited on the PO page
   (the Restock Costs row links there).
 - **Bills**: a replaced bill is uploaded first and the old file deleted only after the save and only if no row refers to it any
-  more (voided rows keep theirs). Besides the Edit dialogs, `replaceRestockBill` (admin; UI `ReplaceBillButton.tsx`, "Replace bill" /
+  more (voided rows keep theirs). A plain restock that shares its bill with other live plain restocks (one invoice, see "Restock several items";
+  `sharedInvoiceWhere` in `warehouse-edit-actions.ts`) gets the new file on ALL of them, from `replaceRestockBill` and from the Edit dialog's file
+  (claimed with a conditional `updateMany` on the old `billPath`; both dialogs say so). Voiding one line never deletes a file. Besides the Edit dialogs, `replaceRestockBill` (admin; UI `ReplaceBillButton.tsx`, "Replace bill" /
   "Attach bill") changes ONLY the bill: scope `restock` (a plain restock, button on Restock Costs) or `delivery` (button per delivery on the
   PO page; every live line sharing the anchor's `billPath`, or with no bill the same `createdAt`). It locks the PO row (`FOR UPDATE`), claims
   the rows with a conditional `updateMany` on the `billPath` it read (a save meanwhile gives "changed meanwhile"), sets `editedAt` /

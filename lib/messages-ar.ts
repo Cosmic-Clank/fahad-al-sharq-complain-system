@@ -492,6 +492,25 @@ const MESSAGES_AR: Record<string, string> = {
 	"Failed to create handover.": "فشل إنشاء عملية التسليم.",
 	"Failed to record signatures.": "فشل تسجيل التوقيعات.",
 
+	// ── Employee inquiries and suggestions (lib/inquiries.ts INQUIRY_MESSAGES + schemas) ──
+	"Your message was sent. You will be notified when it is answered.": "تم إرسال رسالتك. سيصلك إشعار عند الرد عليها.",
+	"Message deleted.": "تم حذف الرسالة.",
+	"Reply saved.": "تم حفظ الرد.",
+	"Status updated.": "تم تحديث الحالة.",
+	"Nothing changed.": "لم يتغير شيء.",
+	"This message no longer exists.": "هذه الرسالة لم تعد موجودة.",
+	"Only an open message without a reply can be deleted.": "لا يمكن حذف إلا رسالة مفتوحة لم يُرد عليها.",
+	"Someone else changed this message while you had it open. Reload the page and try again.": "قام شخص آخر بتعديل هذه الرسالة أثناء فتحك لها. أعد تحميل الصفحة وحاول مرة أخرى.",
+	"Write a reply before marking the message Answered.": "اكتب رداً قبل تعيين حالة الرسالة إلى تم الرد.",
+	"A reply cannot be removed, only edited.": "لا يمكن حذف الرد، يمكن تعديله فقط.",
+	"Choose Inquiry or Suggestion.": "اختر استفسار أو اقتراح.",
+	"Subject must be at least 3 characters.": "يجب أن يتكون الموضوع من 3 أحرف على الأقل.",
+	"Subject must be at most 150 characters.": "يجب ألا يزيد الموضوع عن 150 حرفاً.",
+	"Message must be at least 5 characters.": "يجب أن تتكون الرسالة من 5 أحرف على الأقل.",
+	"Message must be at most 2000 characters.": "يجب ألا تزيد الرسالة عن 2000 حرف.",
+	"Reply must be at most 2000 characters.": "يجب ألا يزيد الرد عن 2000 حرف.",
+	"Choose a status.": "اختر الحالة.",
+
 	// ── Inventory: purchase orders (lib/purchase-orders.ts PO_MESSAGES) ──
 	"Only admins and the inventory manager can manage purchase orders.": "يمكن للمسؤولين ومدير المخزون فقط إدارة أوامر الشراء.",
 	"Purchase order not found.": "أمر الشراء غير موجود.",

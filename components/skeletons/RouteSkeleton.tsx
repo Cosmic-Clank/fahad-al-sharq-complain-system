@@ -30,6 +30,9 @@ export function variantFor(pathname: string): Variant {
 	}
 	if (/^\/employees\/\d+(\/.*)?$/.test(rel)) return <ProfilePageSkeleton />;
 	if (rel === "/employees/create") return <FormPageSkeleton fields={6} />;
+	// Inquiries: the senders (technician, inventory manager) have their own list and form
+	if ((role === "employee" || role === "inventory_manager") && rel === "/inquiries") return <CardListPageSkeleton action cards={3} />;
+	if ((role === "employee" || role === "inventory_manager") && rel === "/inquiries/new") return <FormPageSkeleton fields={3} />;
 
 	// Admin only
 	if (role === "admin") {
@@ -71,6 +74,8 @@ function hrVariant(rel: string): Variant {
 	if (rel === "/salary-summary") return <ListPageSkeleton lines={3} filters={1} cols={13} footer={false} />;
 	if (rel === "/technician-report") return <ListPageSkeleton lines={2} filters={5} cols={5} rows={0} footer={false} />;
 	if (rel === "/employees") return <ListPageSkeleton filters={1} cols={4} />;
+	if (rel === "/inquiries") return <ListPageSkeleton filters={2} chips cols={7} footer={false} />;
+	if (/^\/inquiries\/[^/]+$/.test(rel)) return <DetailPageSkeleton rows={3} />;
 	return <ListPageSkeleton />;
 }
 

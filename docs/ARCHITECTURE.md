@@ -13,9 +13,9 @@ inventory, and HR runs attendance/payroll paperwork. Live at `fahadalsharq.com`.
 | Role | Dashboard | Can do |
 |---|---|---|
 | `ADMIN` | `/dashboard/admin` | Everything: complaints, employees, customers, buildings, reports, inventory, HR, private-job earnings |
-| `EMPLOYEE` (technician) | `/dashboard/employee` | Work complaints, reports, request stock, own stock, own leave, own passport request |
-| `INVENTORY_MANAGER` | `/dashboard/inventory_manager` | Items, restock (+costs), transactions, usage report, approve requests |
-| `HR_MANAGER` | `/dashboard/hr_manager` | HR only: employee profiles (read-only list), attendance, alerts, salary summary, leave, technician report |
+| `EMPLOYEE` (technician) | `/dashboard/employee` | Work complaints, reports, request stock, own stock, own leave, own passport request, send inquiries / suggestions |
+| `INVENTORY_MANAGER` | `/dashboard/inventory_manager` | Items, restock (+costs), transactions, usage report, approve requests, send inquiries / suggestions |
+| `HR_MANAGER` | `/dashboard/hr_manager` | HR only: employee profiles (read-only list), attendance, alerts, salary summary, leave, technician report, inquiries inbox |
 
 `/dashboard` (and `/login` when already signed in) redirects by role (`lib/role-home.ts`). Every role's `layout.tsx` is one line,
 `<RoleLayout role=...>` (`dashboard/components/shell/`): the role check, sidebar, top bar (title, notification bell, initials
@@ -641,11 +641,41 @@ the latest 8; full list at `/dashboard/<role>/notifications` (`NotificationsPage
 - **Senders so far:** `LOW_STOCK` (`lib/low-stock.ts`) and `INVENTORY_REQUEST` (end of
   `createInventoryRequestBatch`, after the transaction and activity log: ADMIN + INVENTORY_MANAGER get
   one "New inventory request" per submission, item name for one line, "N items" for several,
-  linked via `inventoryRequestsPathForRole`; no dedupe key, so it is never resolved).
+  linked via `inventoryRequestsPathForRole`; no dedupe key, so it is never resolved), `EMPLOYEE_INQUIRY` and
+  `INQUIRY_REPLY` (see "Employee inquiries").
 - Reads: `notification-actions.ts` (any signed-in role, always filtered by the
   caller's own `userId`). The bell polls every 60 s while the tab is visible and
   refreshes on focus and when the page marks things read. Read rows older than 180
   days are pruned whenever new ones are sent.
+
+## Employee inquiries
+
+Client request (2026-12-19): staff can send the office an inquiry or a suggestion. Model `EmployeeInquiry` (migration
+`20261219120000_employee_inquiries`): `userId` (sender, cascade), `type` INQUIRY / SUGGESTION, `subject` (max 150), `message` (max 2000),
+`status` OPEN (default) / ANSWERED / CLOSED, ONE `reply` (max 2000, editable) with `repliedById` (set null on user delete), a `repliedByName`
+snapshot and `repliedAt`. DB CHECKs mirror the length limits. Indexes on `userId`, `status`, `createdAt`.
+- **Who:** senders = EMPLOYEE + INVENTORY_MANAGER (`INQUIRY_SENDER_ROLES`), always named (no anonymous option); recipients = ADMIN +
+  HR_MANAGER (`INQUIRY_RECIPIENT_ROLES`, i.e. `requireHrAccess`). A sender only ever reads or deletes their own rows.
+- **Code:** `lib/inquiries.ts` (client-safe labels, badge colours, limits, the Zod schemas both sides use, `inquiriesPathForRole`, fixed
+  messages), `lib/inquiries-server.ts` (the actions' core: `createInquiryAs`, `deleteInquiryAs`, `saveInquiryReplyAs`, each taking an
+  already-checked `Actor`, so a script can run them with a real user), `dashboard/components/inquiries/actions.ts` (the `"use server"`
+  wrappers: `requireRole(senders)` / `requireHrAccess()` then the core, then `revalidatePath`), and the views beside it.
+- **Pages:** senders: "My Inquiries" in the sidebar (technician next to My Passport / My Leave, inventory manager under Employees) at
+  `/dashboard/employee/inquiries` and `/dashboard/inventory_manager/inquiries` (cards, newest first, reply under each, anchor
+  `#inquiry-<id>`) + `/new` (form page: type, subject, message with counters). Recipients: "Inquiries" (admin under HR, HR manager in
+  theirs) at `/dashboard/admin/hr/inquiries` and `/dashboard/hr_manager/inquiries`: plain table (newest 500, LinkRow), GET filters status
+  and type, status chips; `/[id]` shows the message and the reply form. Each folder has a `loading.tsx` (`RouteSkeleton` rules added).
+- **Reply rules** (`saveInquiryReplyAs`): status and reply are saved together; an empty reply is allowed only while there is none (status-only
+  change, e.g. Close without replying); a saved reply can be edited, never removed; ANSWERED needs a reply. The form suggests ANSWERED when a
+  first reply is typed on an OPEN message. `repliedBy*` / `repliedAt` change only when the reply text changes. The form sends the row's
+  `updatedAt`; the save is a compare-and-set `updateMany` on it, so a second recipient (or a delete) in between is refused with "Someone
+  else changed this message...". Saving with nothing changed says so and notifies nobody.
+- **Delete:** the sender may delete their own message only while OPEN with no reply (conditional `deleteMany`); its "new message"
+  notifications (dedupe key `EMPLOYEE_INQUIRY-<id>`) are deleted with it. Recipients cannot delete.
+- **Notifications:** a new message notifies every ADMIN + HR_MANAGER (`EMPLOYEE_INQUIRY`, linked to their `/[id]` page, not the sender); a
+  reply, an edited reply or a status change notifies the sender (`INQUIRY_REPLY`, linked to their list at `#inquiry-<id>`).
+- **Activity log:** `INQUIRY_CREATE`, `INQUIRY_DELETE`, `INQUIRY_REPLY`, `INQUIRY_REPLY_EDIT`, `INQUIRY_STATUS` (entity `EmployeeInquiry`,
+  sender and actor names in `details`).
 
 ## Navigation and loading
 

@@ -50,6 +50,8 @@ model User {
   activityLogsAuthored ActivityLog[] @relation("ActivityLogsAuthored")
   activityLogsAbout ActivityLog[] @relation("ActivityLogsAbout")
   notifications Notification[]
+  inquiriesSent EmployeeInquiry[] @relation("EmployeeInquirySender")
+  inquiriesReplied EmployeeInquiry[] @relation("EmployeeInquiryReplier")
 }
 
 /// One notification for one user (an event is copied to every user who may see it,
@@ -963,4 +965,40 @@ model LeaveSalaryInstalment {
 
   @@index([paymentId])
   @@index([paidOn])
+}
+
+enum EmployeeInquiryType {
+  INQUIRY
+  SUGGESTION
+}
+
+enum EmployeeInquiryStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+/// An inquiry or suggestion from a technician or the inventory manager to ADMIN + HR_MANAGER.
+/// The sender sees only their own; one reply per message (editable). See docs/ARCHITECTURE.md, "Employee inquiries".
+model EmployeeInquiry {
+  id            Int                   @id @default(autoincrement())
+  userId        Int
+  type          EmployeeInquiryType
+  subject       String
+  message       String
+  status        EmployeeInquiryStatus @default(OPEN)
+  reply         String?
+  repliedById   Int?
+  /// Name snapshot of whoever saved the reply, so it survives that user's deletion
+  repliedByName String?
+  repliedAt     DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  user      User  @relation("EmployeeInquirySender", fields: [userId], references: [id], onDelete: Cascade)
+  repliedBy User? @relation("EmployeeInquiryReplier", fields: [repliedById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
 }

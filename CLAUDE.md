@@ -83,19 +83,20 @@ app/
         *IsPrivate/         # "Private Complaints" nav pages (open on Type = Private; type=all shows everything)
         private-earnings/   # Amounts charged on private jobs, per month
         inventory/          # Items, restock (+costs), requests, transactions, usage report
-        hr/                 # Attendance, alerts, leave, salary summary, technician report (+ hrReportActions PDFs)
+        hr/                 # Attendance, alerts, leave, salary summary, technician report, inquiries inbox (+ hrReportActions PDFs)
         employees/[slug]/   # HR profile tabs: hr, documents, penalties, handovers, letters, activity…
-      employee/             # EMPLOYEE role only (+ inventory, leave, passport)
+      employee/             # EMPLOYEE role only (+ inventory, leave, passport, My Inquiries)
         complaint/[slug]/   # View/respond to a complaint
         complete/
         incomplete/
         pending/
         reports/
-      inventory_manager/    # INVENTORY_MANAGER role only
-      hr_manager/           # HR_MANAGER role only
+      inventory_manager/    # INVENTORY_MANAGER role only (+ My Inquiries)
+      hr_manager/           # HR_MANAGER role only (+ inquiries inbox)
       components/           # Shared dashboard components + most server actions (complaints, inventory, reports;
                             #   reportActions.ts is ~65 KB: grep, never read whole; its letterhead PNG is lib/pdf-assets/)
         shell/              # Every role's layout: RoleLayout + sidebar + header; role-nav.ts = each role's sidebar (the nav map)
+        inquiries/          # Employee inquiries: sender list + form, admin/HR inbox + detail + reply form, actions.ts (thin auth wrappers)
   (landing)/page.tsx        # Public marketing home page
   complain/                 # Public complaint submission form
   private-complain/         # Private complaint submission form (isPrivate = true)
@@ -118,6 +119,7 @@ lib/
   notify.ts                 # toast / showAlert / askConfirm, translated; use instead of sonner/alert
   activity-log.ts           # logActivity; call after every successful write
   notifications.ts          # notify(), in-app notifications to roles/users (bell in every header)
+  inquiries.ts              # Employee inquiries: labels, limits, Zod schemas, paths (client-safe); inquiries-server.ts = the actions' core
   signature-server.ts       # isValidSignature for base64 PNG signatures
   xlsx-reports.ts           # Excel workbook builders (exceljs)
   utils.ts                  # cn() utility
@@ -139,6 +141,7 @@ components/ui/              # shadcn/ui components
 - **Inventory / InventoryTransaction / InventoryRequest / EmployeeInventory / ComplaintInventoryUsage**: stock, restocks, requests, technicians' own stock, usage per complaint
 - **HR:** EmployeeProfile, AttendanceRecord, EmployeeDocument, AirlineTicket, Penalty, Bonus (`kind` BONUS/INCENTIVE/OVERTIME), EmployeeAllowance,
   PassportHandover, LeaveRequest, LeaveSalaryPayment, JointLetter, ActivityLog; see docs/ARCHITECTURE.md
+- **EmployeeInquiry**: inquiry or suggestion from a technician / the inventory manager to ADMIN + HR_MANAGER (`type`, `status` OPEN/ANSWERED/CLOSED, one editable `reply` + `repliedById`/`repliedByName`/`repliedAt`); see ARCHITECTURE, "Employee inquiries"
 - Complaint **status is computed** from WorkTimes, never stored
 
 ## Auth & Role Guarding

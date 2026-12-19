@@ -7,6 +7,10 @@
 //      the backfill is re-run, and old rows the backfill could not link yet; it is the same exact-name match the app used
 //      before the link existed, so nothing that matched before stops matching;
 //   3. otherwise no building: the row is shown and grouped under its own text.
+// A PRIVATE complaint's text never takes step 2: since 2026-12-19 it is the building the outside customer typed (the private form
+// has no building list), so it is shown and grouped under its own text even when it happens to equal a building's name. The same
+// rule is written in SQL in lib/complaints-list-server.ts and admin/customers/page.tsx. (No private complaint was unlinked with a
+// name when this was added, so nothing that matched before stopped matching.)
 import prismaClient from "./prisma";
 import type { Prisma } from "@/app/generated/prisma";
 import type { BuildingKey } from "./building-link";
@@ -33,19 +37,24 @@ export async function loadBuildingIndex(): Promise<BuildingIndex> {
 	return { byId, idByName };
 }
 
-/** The building a row belongs to (see the top of this file), or null. */
-export function effectiveBuildingId(row: { buildingId: number | null; buildingName: string | null }, index: BuildingIndex): number | null {
+/** The building a row belongs to (see the top of this file), or null. Pass a complaint's isPrivate (requests have none). */
+export function effectiveBuildingId(row: { buildingId: number | null; buildingName: string | null; isPrivate?: boolean | null }, index: BuildingIndex): number | null {
 	if (row.buildingId !== null) return row.buildingId;
-	if (!row.buildingName) return null;
+	if (!row.buildingName || row.isPrivate === true) return null;
 	return index.idByName.get(row.buildingName) ?? null;
 }
 
 /** Complaints belonging to a building key ("b:<id>" / "t:<text>", see lib/building-link.ts). */
 export function complaintBuildingWhere(key: BuildingKey, index: BuildingIndex): Prisma.ComplaintWhereInput {
-	if (key.kind === "text") return { buildingId: null, buildingName: key.text };
+	// A text that is exactly one building's name: its non-private rows belong to that building ("b:<id>"), so the text key is only
+	// the private complaints that typed it
+	if (key.kind === "text") return index.idByName.has(key.text) ? { buildingId: null, buildingName: key.text, isPrivate: true } : { buildingId: null, buildingName: key.text };
 	const building = index.byId.get(key.id);
 	const fallbackName = building && index.idByName.get(building.buildingName) === key.id ? building.buildingName : null;
-	return fallbackName === null ? { buildingId: key.id } : { OR: [{ buildingId: key.id }, { buildingId: null, buildingName: fallbackName }] };
+	// isPrivate is NULL on public complaints: compare as "false or null", never "not true" (SQL would drop the NULLs)
+	return fallbackName === null
+		? { buildingId: key.id }
+		: { OR: [{ buildingId: key.id }, { buildingId: null, buildingName: fallbackName, OR: [{ isPrivate: false }, { isPrivate: null }] }] };
 }
 
 /**

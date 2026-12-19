@@ -3,10 +3,16 @@ import { EVIDENCE_MESSAGES, videoContentType } from "./complaint-evidence";
 export class VideoUploadError extends Error {}
 
 /**
+ * Where the complaint is, so the server can refuse a duplicate before the upload:
+ * the normal form sends the listed building's id; the private form sends its typed building name ("" = none) and phone.
+ */
+export type VideoUploadLocation = { buildingId: string; apartmentNumber: string } | { isPrivate: true; buildingName: string; phoneNumber: string; apartmentNumber: string };
+
+/**
  * Uploads the complaint video straight to Supabase Storage and returns its
  * stored path. Uses XHR (not fetch) so large uploads can report progress.
  */
-export async function uploadComplaintVideo(file: File, location: { buildingId: string; apartmentNumber: string }, onProgress?: (percent: number) => void): Promise<string> {
+export async function uploadComplaintVideo(file: File, location: VideoUploadLocation, onProgress?: (percent: number) => void): Promise<string> {
 	const contentType = videoContentType(file);
 	if (!contentType) throw new VideoUploadError(EVIDENCE_MESSAGES.invalidVideo);
 

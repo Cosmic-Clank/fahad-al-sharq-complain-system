@@ -11,12 +11,16 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRouter } from "next/navigation";
-import { BuildingsCombobox } from "../../../components/BuildingsCombobox";
 import { formSchema } from "@/lib/constants";
 import ComplaintEvidenceUpload from "@/components/ComplaintEvidenceUpload";
 import { uploadComplaintVideo, VideoUploadError } from "@/lib/upload-complaint-video";
 
-// Client-side copy of the validation in app/api/complaints/route.ts (keep the two in step)
+// Client-side copy of the validation in app/api/complaints/route.ts (keep the two in step).
+// Private jobs are for outside customers whose buildings are not in the company's list: the building is typed, optional, never picked.
+const privateFormSchema = formSchema.omit({ buildingId: true }).extend({
+	buildingName: z.string().trim().max(200, { message: "Building name must be at most 200 characters long" }).optional(),
+});
+type PrivateFormValues = z.infer<typeof privateFormSchema>;
 
 const problemCategories = {
 	"HVAC": ["HVAC UNIT NOT COOLING", "HVAC UNIT NOT WORKING", "HVAC UNIT in is producing excessive noise", "WATER LEAKAGE FROM HVAC UNIT", "HVAC UNIT SHUTTING DOWN AUTOMATICALLY", "Unusual smell coming from HVAC unit", "HVAC DUCT ISSUES", "Thermostat issues or not responding", "High energy bills or inefficiency", "Ice buildup is occurring on the HVAC unit", "The HVAC unit is over-cooling"],
@@ -30,7 +34,7 @@ const problemCategories = {
 	"Computer Maintenance": ["Desktop computer troubleshooting", "Laptop troubleshooting", "Operating system installation (Windows / macOS / Linux)", "OS formatting & reinstallation", "Software installation & updates", "Virus & malware removal", "Hardware diagnosis", "RAM installation or replacement", "Hard disk / SSD installation or upgrade", "Power supply replacement", "Motherboard diagnosis", "Screen replacement (laptop)", "Keyboard replacement (laptop / desktop)", "Fan & cooling system cleaning", "Overheating issue fixing", "Data backup & recovery", "Network & internet configuration", "Printer installation & troubleshooting", "Driver installation & updates", "General computer preventive maintenance"],
 };
 
-function ComplaintForm({ buildings }: { buildings: { id: string; name: string }[] }) {
+function ComplaintForm() {
 	const [images, setImages] = React.useState<File[]>([]);
 	const [video, setVideo] = React.useState<File | null>(null);
 	const [videoProgress, setVideoProgress] = React.useState<number | null>(null);
@@ -40,21 +44,21 @@ function ComplaintForm({ buildings }: { buildings: { id: string; name: string }[
 	const [selectedProblem, setSelectedProblem] = React.useState<string | null>(null);
 	const router = useRouter();
 
-	const form = useForm<z.infer<typeof formSchema>>({
-		resolver: zodResolver(formSchema),
+	const form = useForm<PrivateFormValues>({
+		resolver: zodResolver(privateFormSchema),
 		defaultValues: {
 			fullname: "",
 			email: "",
 			phoneNumber: "",
 			address: "",
-			buildingId: "",
+			buildingName: "",
 			apartmentNumber: "",
 			convenientTime: "EIGHT_AM_TO_TEN_AM", // Default value for convenient time
 			description: "",
 		},
 	});
 
-	const onSubmit = async (values: z.infer<typeof formSchema>) => {
+	const onSubmit = async (values: PrivateFormValues) => {
 		setSubmitError(null); // Clear previous errors
 
 		// Private complaints: building, photos and video are all optional
@@ -77,7 +81,7 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 			let videoPath: string | null = null;
 			if (video) {
 				setVideoProgress(0);
-				videoPath = await uploadComplaintVideo(video, { buildingId: values.buildingId ?? "", apartmentNumber: values.apartmentNumber }, setVideoProgress);
+				videoPath = await uploadComplaintVideo(video, { isPrivate: true, buildingName: values.buildingName ?? "", phoneNumber: values.phoneNumber, apartmentNumber: values.apartmentNumber }, setVideoProgress);
 			}
 
 			const formData = new FormData();
@@ -85,7 +89,7 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 			formData.append("email", values.email || ""); // Handle optional email
 			formData.append("phoneNumber", values.phoneNumber);
 			formData.append("address", values.address);
-			formData.append("buildingId", values.buildingId ?? "");
+			formData.append("buildingName", values.buildingName ?? "");
 			formData.append("apartmentNumber", values.apartmentNumber);
 			formData.append("convenientTime", values.convenientTime);
 			formData.append("isPrivate", "true");
@@ -186,14 +190,14 @@ ${values.description ?? ""}` : values.description ?? "").trim();
 				{/* Building Name */}
 				<FormField
 					control={form.control}
-					name='buildingId' // This name must match the schema and formData key
+					name='buildingName' // This name must match the schema and formData key
 					render={({ field }) => (
 						<FormItem className='p-6 bg-white rounded-sm border-l-4 focus-within:border-orange-500'>
 							<FormLabel>
 								Building Name <span className='text-gray-400 font-normal'>(optional)</span>
 							</FormLabel>
 							<FormControl>
-								<BuildingsCombobox options={buildings.map((b) => ({ value: b.id, label: b.name }))} value={field.value} onChange={field.onChange} placeholder='Select Building' />
+								<Input placeholder='Enter your building name' maxLength={200} autoComplete='off' {...field} />
 							</FormControl>
 							<FormMessage />
 						</FormItem>

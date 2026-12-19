@@ -5,7 +5,8 @@
 // - only complaints created on/after COMPLAINTS_LIST_CUTOFF;
 // - status from the LATEST work time (by date, then id): none → Incomplete, ended → Completed, else In Progress;
 // - emirate / building filters match the complaint's EFFECTIVE building (its buildingId, else the one building whose
-//   current name is exactly its text; see lib/building-link-server.ts), emirate compared case-insensitively;
+//   current name is exactly its text, never for a private complaint's typed name; see lib/building-link-server.ts),
+//   emirate compared case-insensitively;
 // - default order: complaints assigned to the viewer first, then newest first. A column sort replaces that order and
 //   keeps it only as the tie-break. Empty values sort last both ways.
 import prismaClient from "./prisma";
@@ -85,7 +86,7 @@ function baseCte(p: ComplaintListParams): Prisma.Sql {
 				CASE WHEN lw."complaintId" IS NULL THEN 'Incomplete' WHEN lw."endTime" IS NOT NULL THEN 'Completed' ELSE 'In Progress' END AS status
 			FROM "Complaint" c
 			LEFT JOIN "Buildings" b ON b.id = c."buildingId"
-			LEFT JOIN unique_names un ON c."buildingId" IS NULL AND un."buildingName" = c."buildingName"
+			LEFT JOIN unique_names un ON c."buildingId" IS NULL AND c."isPrivate" IS NOT TRUE AND un."buildingName" = c."buildingName"
 			LEFT JOIN "Buildings" eb ON eb.id = COALESCE(c."buildingId", un.id)
 			LEFT JOIN "User" au ON au.id = c."assignedToId"
 			LEFT JOIN lw ON lw."complaintId" = c.id

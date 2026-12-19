@@ -4,7 +4,7 @@ import prismaClient from "@/lib/prisma";
 import path from "path";
 import { nanoid } from "nanoid";
 import supabaseAdminClient from "@/lib/supabaseAdmin";
-import { findActiveBuilding, loadBuildingIndex, complaintBuildingWhere } from "@/lib/building-link-server";
+import { findRecentDuplicate, PRIVATE_BUILDING_NAME_MAX, resolveIntakeBuilding } from "@/lib/complaint-intake-server";
 import { EVIDENCE_MESSAGES, IMAGE_BUCKET, IMAGE_TYPES, isEvidenceRequired, MAX_IMAGE_BYTES, MAX_IMAGES, MIN_IMAGES, VIDEO_BUCKET, VIDEO_PATH_PATTERN } from "@/lib/complaint-evidence";
 
 // IMPORTANT: Re-define your Zod schema on the server for validation!
@@ -20,10 +20,11 @@ const serverFormSchema = z.object({
 			message: "Enter a valid UAE mobile (e.g., 0501234567 or +971501234567)",
 		}),
 	address: z.string({ required_error: "Address is required" }).min(5, { message: "Address must be at least 5 characters long" }).max(100, { message: "Address must be at most 100 characters long" }),
-	// The building's id (current forms) or, from a form opened before buildings were linked by id, its name.
-	// Both may be empty on private complaints only (checked below, once isPrivate is known)
+	// Normal form: the building's id (or, from a form opened before buildings were linked by id, its exact name).
+	// Private form: the building name as typed (optional), or the id from a private form opened before that change.
+	// The rules depend on isPrivate: lib/complaint-intake-server.ts (resolveIntakeBuilding)
 	buildingId: z.string().trim().max(20).optional(),
-	buildingName: z.string().trim().max(200).optional(),
+	buildingName: z.string().trim().max(PRIVATE_BUILDING_NAME_MAX, { message: "Building name must be at most 200 characters long" }).optional(),
 	// trimmed so "101" and "101 " count as the same apartment in the 24h duplicate check
 	apartmentNumber: z.string({ required_error: "Apartment Number is required" }).trim().min(1, { message: "Minimum 1 character" }),
 	convenientTime: z.enum(["EIGHT_AM_TO_TEN_AM", "TEN_AM_TO_TWELVE_PM", "TWELVE_PM_TO_TWO_PM", "TWO_PM_TO_FOUR_PM", "FOUR_PM_TO_SIX_PM", "SIX_PM_TO_EIGHT_PM", "EIGHT_PM_TO_TEN_PM", "TEN_PM_TO_TWELVE_AM", "TWELVE_AM_TO_TWO_AM", "TWO_AM_TO_FOUR_AM", "FOUR_AM_TO_SIX_AM", "SIX_AM_TO_EIGHT_AM"], {
@@ -79,41 +80,20 @@ export async function POST(req: NextRequest) {
 	}
 
 	const { fullname, email, phoneNumber, address, apartmentNumber, convenientTime, description } = validatedFields.data;
-	const buildingGiven = Boolean(validatedFields.data.buildingId || validatedFields.data.buildingName);
-
-	// Normal complaints must name a building; private ones may leave it empty
-	if (!buildingGiven && !isPrivate) {
+	// Normal complaints: an active building from the list (required). Private complaints: the building name as typed
+	// (optional, not linked), or a listed building from a private form opened before the switch to free text
+	const resolved = await resolveIntakeBuilding({ isPrivate: isPrivate === true, buildingId: validatedFields.data.buildingId, buildingName: validatedFields.data.buildingName });
+	if ("error" in resolved) {
 		await discardVideo();
-		return NextResponse.json({ errors: { buildingName: ["Building name is required"] }, message: "Building name is required" }, { status: 400 });
+		return NextResponse.json({ errors: { buildingName: [resolved.error] }, message: resolved.error }, { status: 400 });
 	}
+	const building = resolved.building;
 
-	// The building must be an active one (it may have been deactivated or renamed after the form was opened)
-	const building = buildingGiven ? await findActiveBuilding({ id: validatedFields.data.buildingId, name: validatedFields.data.buildingName }) : null;
-	if (buildingGiven && !building) {
+	// 3. One complaint per building + apartment per 24 hours (private without a listed building: per phone number + apartment)
+	const duplicate = await findRecentDuplicate(building, apartmentNumber, phoneNumber);
+	if (duplicate) {
 		await discardVideo();
-		return NextResponse.json({ message: "This building is no longer available. Please reload the page and choose again." }, { status: 400 });
-	}
-
-	// 3. Check for duplicate complaint from same building + apartment within 24 hours
-	// (no building given: same phone number instead, so different customers don't block each other)
-	const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-	const existing = await prismaClient.complaint.findFirst({
-		where: building
-			? { AND: [complaintBuildingWhere({ kind: "id", id: building.id }, await loadBuildingIndex()), { apartmentNumber, createdAt: { gte: since } }] }
-			: { buildingId: null, buildingName: "", customerPhone: phoneNumber, createdAt: { gte: since } },
-		select: { id: true },
-	});
-
-	if (existing) {
-		await discardVideo();
-		return NextResponse.json(
-			{
-				message: building
-					? "A complaint for this building and apartment was already submitted in the last 24 hours. Please wait before submitting another one."
-					: "A complaint with this phone number was already submitted in the last 24 hours. Please wait before submitting another one.",
-			},
-			{ status: 429 }
-		);
+		return NextResponse.json({ message: duplicate }, { status: 429 });
 	}
 
 	// --- Start Image Upload to Supabase ---
@@ -196,9 +176,10 @@ export async function POST(req: NextRequest) {
 				isPrivate,
 				customerPhone: phoneNumber,
 				customerAddress: address,
-				// The link, plus the name at filing time as a text snapshot ("" = no building)
-				buildingId: building?.id ?? null,
-				buildingName: building?.buildingName ?? "",
+				// A listed building: the link, plus its name at filing time as a text snapshot.
+				// A private complaint's typed name: the text only, never linked ("" = no building)
+				buildingId: building.kind === "linked" ? building.id : null,
+				buildingName: building.kind === "linked" ? building.buildingName : building.text,
 				apartmentNumber: apartmentNumber,
 				convenientTime: convenientTime,
 				description: description,

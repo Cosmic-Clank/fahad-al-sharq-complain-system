@@ -69,7 +69,6 @@ export async function setBuildingActive(id: number, isActive: boolean): Promise<
 
 	revalidatePath("/dashboard/admin/buildings");
 	revalidatePath("/complain");
-	revalidatePath("/private-complain");
 	revalidatePath("/dashboard/employee/inventory/request");
 	return { success: true, message: isActive ? "Building reactivated." : "Building deactivated." };
 }
@@ -120,7 +119,6 @@ export async function renameBuilding(input: { id: number; buildingName: string }
 
 	revalidatePath("/dashboard/admin/buildings");
 	revalidatePath("/complain");
-	revalidatePath("/private-complain");
 	revalidatePath("/dashboard/employee/inventory/request");
 	return { success: true, message: "Building renamed." };
 }

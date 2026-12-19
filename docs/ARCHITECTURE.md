@@ -37,15 +37,23 @@ forms) and `login/actions.ts`.
 **Intake (public, no login):**
 - `/complain` (normal) and `/private-complain` (private job, sets `isPrivate=true`)
   post to `app/api/complaints/route.ts`; an API route, not a server action.
-- Validation: Zod, UAE phone regex, inactive buildings refused, one complaint per
-  building+apartment per 24h (429). The forms post `buildingId` (the picker shows names; `BuildingsCombobox` searches the
-  name through cmdk `keywords`); the API also accepts a bare `buildingName` from a form opened before that change (resolved
-  to the one active building with exactly that name, else refused). It stores `buildingId` + the name as a text snapshot.
-- **Private complaints may leave out the building, photos and video** (since
-  2026-11-29). With no building, `buildingId` is null and `buildingName` is stored as `""` (shown as "-"),
-  and the 24h duplicate check uses the phone number instead. Anything a private
-  complaint does attach is validated the same way. `isPrivate` comes from the form
-  itself, so anyone posting to the API with `isPrivate=true` gets the relaxed rules.
+- Validation: Zod, UAE phone regex, then the building and 24h duplicate rules of `lib/complaint-intake-server.ts`
+  (`resolveIntakeBuilding`, `findRecentDuplicate`; `/api/complaints/video-upload-url` runs the same two before handing out the
+  upload URL, so nobody uploads a large video only to be refused).
+- **Normal form (`/complain`): a building from the list is required and linked.** It posts `buildingId` (the picker shows names;
+  `BuildingsCombobox` searches the name through cmdk `keywords`); the API also accepts a bare `buildingName` from a form opened before
+  that change (resolved to the one active building with exactly that name, else refused). Inactive buildings are refused. It stores
+  `buildingId` + the name as a text snapshot. One complaint per building+apartment per 24h (429). Free text is never accepted here.
+- **Private form (`/private-complain`): the building is typed, optional, never linked** (since 2026-12-19; private jobs are for
+  outside customers whose buildings are not in the company's list). A plain text input "Building Name" (trimmed, max 200) posts
+  `buildingName`; stored as `buildingId = null`, `buildingName = <text>` (`""` = none, shown as "-"), with no lookup. A `buildingId`
+  still posted by a private form opened before that change (it picked from the list) is linked as before (inactive refused, the
+  building+apartment duplicate rule). 24h duplicate rule for typed / no building: same phone number + apartment among private complaints
+  without a listed building, and, when a building name was typed, the same name ignoring case. The video-upload step gets
+  `isPrivate`, the typed name and the phone so it can check the same; an old form that sends neither id nor name is let through there.
+- **Private complaints may leave out the building, photos and video** (since 2026-11-29). Anything a private complaint does attach is
+  validated the same way. `isPrivate` comes from the form itself, so anyone posting to the API with `isPrivate=true` gets the relaxed
+  rules (typed building, no evidence); without it the list building is required.
 - Evidence rules (`lib/complaint-evidence.ts`, `isEvidenceRequired`): normal
   complaints need ≥1 photo + exactly 1 video. Photos
   go through the API to bucket `complaint-images`. The video goes browser →
@@ -175,6 +183,12 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
   **Effective building** of a row (all filters/reports): its `buildingId`; else, for a row not linked yet, the building whose CURRENT name is
   exactly its text if only one building has that name (the old exact-name match, so rows written by the previous app version until the
   backfill re-runs still count); else none, shown and grouped under its own text (e.g. buildings deleted before deactivation existed).
+  **A private complaint's typed name never takes the exact-name step**: it is the outside customer's own building, so it stays under its
+  own text (`t:<text>`) even when it equals a building's name (`effectiveBuildingId` with `isPrivate`; `complaintBuildingWhere`, where a
+  `t:` key whose text is a building's name means only the private rows; the `unique_names` joins in `lib/complaints-list-server.ts` and
+  Customers; the rename dialog's "stored only by name" count). Usage by Building labels such a group "<name> (private job)". In the
+  complaint lists the emirate/building buttons cover listed buildings only: a typed name is found with the search box (it matches the
+  building text). The complaint report's building choices skip private complaints anyway.
   Where it is used: complaint lists (emirate/building buttons filter on ids), complaint detail, complaint report (building choices are keys:
   every building by current name + leftover unlinked texts; preview, apartments and all PDFs), Customers (raw SQL, same rule), Private
   Earnings + Excel, delete-complaint log, inventory request cards/lists/exports, transaction → request link, Usage by Building (grouped and
@@ -188,6 +202,9 @@ image transformations were evaluated and rejected: Pro includes 100 origin image
   of 500 each in a transaction, guarded by `buildingId IS NULL AND buildingName = <text>`, and saves the `[rowId, buildingId]` pairs to
   `scripts/backfill-output/` (gitignored) after each batch; `--undo <file> [--apply]` nulls exactly those (skipping rows relinked since).
   `--verify` is read-only. Idempotent: re-run it after each deploy of a version that changes how buildings are written.
+  **It never links private complaints** (`"isPrivate" IS NOT TRUE` on every Complaint query, plan mode included): their text is the
+  customer's typed building, kept as typed (linking would also replace it on screen with a company building's current name). The dry run
+  counts them separately. (On 2026-12-19 no private complaint was unlinked with a name, so this changed nothing that existed.)
   Legacy inventory requests with `buildingName` null (building only in `reason`) are never touched.
 - **Legacy requests (text in `reason` only) follow renames, by id, in code.** `legacyBuildingId` (`lib/inventory-request-building.ts`) maps the name the
   `reason` text resolves to onto a building id: the one building whose CURRENT name it is (a current name wins), else the one still-existing building that

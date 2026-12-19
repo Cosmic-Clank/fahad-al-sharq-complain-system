@@ -17,7 +17,8 @@ async function BuildingsPage() {
 	// Old inventory requests with no stored building at all (only the storekeeper's text) are matched to their building in code (by id,
 	// see lib/inventory-request-building.ts); they have no stored link either, so they are counted here too
 	const [complaints, requests, legacyByBuilding] = await Promise.all([
-		prisma.complaint.groupBy({ by: ["buildingName"], where: { buildingId: null, buildingName: { in: names } }, _count: true }),
+		// (a private complaint's typed building name is not counted: it is the customer's own building, never matched by name)
+		prisma.complaint.groupBy({ by: ["buildingName"], where: { buildingId: null, buildingName: { in: names }, OR: [{ isPrivate: false }, { isPrivate: null }] }, _count: true }),
 		prisma.inventoryRequest.groupBy({ by: ["buildingName"], where: { buildingId: null, buildingName: { in: names } }, _count: true }),
 		loadBuildingIndex().then(countLegacyRequestsByBuilding),
 	]);

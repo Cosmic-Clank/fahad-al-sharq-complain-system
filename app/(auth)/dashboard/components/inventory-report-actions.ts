@@ -63,11 +63,13 @@ function compareBuildings(a: string, b: string): number {
  * Callers must check access.
  */
 /** Key + name for a building: the linked one (or the one whose current name is exactly the text), else the text itself. */
-function buildingOf(row: { buildingId: number | null; buildingName: string }, index: BuildingIndex): { buildingKey: string; building: string } {
+function buildingOf(row: { buildingId: number | null; buildingName: string; isPrivate?: boolean | null }, index: BuildingIndex): { buildingKey: string; building: string } {
 	const id = effectiveBuildingId(row, index);
 	const linked = id !== null ? index.byId.get(id) : undefined;
 	if (linked) return { buildingKey: buildingIdKey(linked.id), building: linked.buildingName };
 	if (!row.buildingName.trim()) return { buildingKey: NO_BUILDING_KEY, building: NO_BUILDING_LABEL };
+	// A private job's typed building name that happens to equal one of the company's buildings is kept apart from it: say so
+	if (row.isPrivate === true && index.idByName.has(row.buildingName)) return { buildingKey: buildingTextKey(row.buildingName), building: `${row.buildingName} (private job)` };
 	return { buildingKey: buildingTextKey(row.buildingName), building: row.buildingName };
 }
 
@@ -94,7 +96,8 @@ async function loadUsageEntries(filters: UsageReportFilters, index: BuildingInde
 				notes: true,
 				createdAt: true,
 				employee: { select: { fullName: true } },
-				complaint: { select: { id: true, buildingId: true, buildingName: true, apartmentNumber: true, customerName: true } },
+				// isPrivate: a private complaint's typed building name is never matched to a building by name (effectiveBuildingId)
+				complaint: { select: { id: true, isPrivate: true, buildingId: true, buildingName: true, apartmentNumber: true, customerName: true } },
 				inventory: { select: INVENTORY_SELECT },
 			},
 		}),

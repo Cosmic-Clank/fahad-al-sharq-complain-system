@@ -30,6 +30,8 @@
 // ("Complaint", "InventoryRequest"; default both) where buildingId IS NULL and buildingName is EXACTLY that text; nothing else is
 // ever written, the same raw-SQL, batched, transactional UPDATE as above. Idempotent (a second run finds nothing to do). The undo
 // file lists the buildings created and the [rowId, buildingId] pairs linked. Names in the plan that are not listed are untouched.
+// PRIVATE COMPLAINTS are never linked, in any mode: their buildingName is the building the outside customer typed (the private form
+// has no building list since 2026-12-19), so it stays exactly as typed. Only Complaint rows with "isPrivate" IS NOT TRUE are matched.
 // Uses DIRECT_URL (the non-pooled database URL) from .env, which it loads itself.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -41,6 +43,11 @@ const OUTPUT_DIR = path.join("scripts", "backfill-output");
 
 type Table = "Complaint" | "InventoryRequest";
 const TABLES: Table[] = ["Complaint", "InventoryRequest"];
+
+/** Extra WHERE condition for rows this script may link: never a private complaint (its building name is typed by the customer). */
+function linkable(table: Table, alias = ""): string {
+	return table === "Complaint" ? ` AND ${alias}"isPrivate" IS NOT TRUE` : "";
+}
 
 function loadEnv() {
 	if (!existsSync(".env")) throw new Error("Run this from the project folder (no .env here).");
@@ -72,12 +79,13 @@ function matchName(text: string, rows: number, buildings: Building[]): NameResul
 async function analyse(prisma: PrismaClient, table: Table, buildings: Building[], onlyNames: Set<string> | null) {
 	// Distinct names of unlinked rows with a non-empty name, with their row counts
 	const names = await prisma.$queryRawUnsafe<{ name: string; rows: number }[]>(
-		`SELECT "buildingName" AS name, COUNT(*)::int AS rows FROM "${table}" WHERE "buildingId" IS NULL AND TRIM(COALESCE("buildingName", '')) <> '' GROUP BY "buildingName" ORDER BY COUNT(*) DESC, "buildingName"`
+		`SELECT "buildingName" AS name, COUNT(*)::int AS rows FROM "${table}" WHERE "buildingId" IS NULL AND TRIM(COALESCE("buildingName", '')) <> ''${linkable(table)} GROUP BY "buildingName" ORDER BY COUNT(*) DESC, "buildingName"`
 	);
-	const [totals] = await prisma.$queryRawUnsafe<{ total: number; linked: number; empty: number; nulls: number }[]>(
+	const [totals] = await prisma.$queryRawUnsafe<{ total: number; linked: number; empty: number; nulls: number; typed: number }[]>(
 		`SELECT COUNT(*)::int AS total, COUNT("buildingId")::int AS linked,
 		        COUNT(*) FILTER (WHERE "buildingId" IS NULL AND "buildingName" IS NOT NULL AND TRIM("buildingName") = '')::int AS empty,
-		        COUNT(*) FILTER (WHERE "buildingId" IS NULL AND "buildingName" IS NULL)::int AS nulls
+		        COUNT(*) FILTER (WHERE "buildingId" IS NULL AND "buildingName" IS NULL)::int AS nulls,
+		        ${table === "Complaint" ? `COUNT(*) FILTER (WHERE "buildingId" IS NULL AND TRIM("buildingName") <> '' AND "isPrivate" IS TRUE)::int` : "0"} AS typed
 		 FROM "${table}"`
 	);
 	const wanted = onlyNames ? names.filter((n) => onlyNames.has(n.name)) : names;
@@ -93,7 +101,7 @@ function printSummary(table: Table, a: Awaited<ReturnType<typeof analyse>>) {
 	const { totals, results } = a;
 	const s = (k: NameResult["kind"]) => sum(results, k);
 	console.log(`\n=== ${table} ===`);
-	console.log(`rows: ${totals.total} | already linked: ${totals.linked} | no building (empty text): ${totals.empty}${table === "InventoryRequest" ? ` | legacy (null text, building only in "reason", not touched): ${totals.nulls}` : ""}`);
+	console.log(`rows: ${totals.total} | already linked: ${totals.linked} | no building (empty text): ${totals.empty}${table === "Complaint" ? ` | private, building typed by the customer (never linked): ${totals.typed}` : ""}${table === "InventoryRequest" ? ` | legacy (null text, building only in "reason", not touched): ${totals.nulls}` : ""}`);
 	console.log(`to link: exact ${s("exact").rows} rows (${s("exact").names} names), normalized ${s("normalized").rows} rows (${s("normalized").names} names)`);
 	console.log(`left unlinked: ambiguous ${s("ambiguous").rows} rows (${s("ambiguous").names} names), unmatched ${s("unmatched").rows} rows (${s("unmatched").names} names)`);
 	for (const r of results.filter((x) => x.kind === "normalized")) console.log(`  normalized: "${r.text}" -> building #${(r as { building: Building }).building.id} "${(r as { building: Building }).building.buildingName}" (${r.rows} rows)`);
@@ -107,13 +115,13 @@ function printSummary(table: Table, a: Awaited<ReturnType<typeof analyse>>) {
 /** Set buildingId on the rows of `table` that are still unlinked and carry exactly `text`. Returns how many it linked. */
 async function linkText(prisma: PrismaClient, table: Table, text: string, buildingId: number, record: (table: Table, pairs: [number, number][]) => void) {
 	let linked = 0;
-	const ids = (await prisma.$queryRawUnsafe<{ id: number }[]>(`SELECT id FROM "${table}" WHERE "buildingId" IS NULL AND "buildingName" = $1 ORDER BY id`, text)).map((x) => x.id);
+	const ids = (await prisma.$queryRawUnsafe<{ id: number }[]>(`SELECT id FROM "${table}" WHERE "buildingId" IS NULL AND "buildingName" = $1${linkable(table)} ORDER BY id`, text)).map((x) => x.id);
 	for (let i = 0; i < ids.length; i += BATCH) {
 		const batch = ids.slice(i, i + BATCH);
 		// Only rows still unlinked and still carrying this exact text (a row changed meanwhile is skipped, never overwritten)
 		const done = await prisma.$transaction(async (tx) => {
 			const updated = await tx.$queryRawUnsafe<{ id: number }[]>(
-				`UPDATE "${table}" SET "buildingId" = $1 WHERE id = ANY($2::int[]) AND "buildingId" IS NULL AND "buildingName" = $3 RETURNING id`,
+				`UPDATE "${table}" SET "buildingId" = $1 WHERE id = ANY($2::int[]) AND "buildingId" IS NULL AND "buildingName" = $3${linkable(table)} RETURNING id`,
 				buildingId,
 				batch,
 				text
@@ -196,7 +204,7 @@ function resolvePlan(plan: Plan, buildings: Building[]) {
 }
 
 async function countUnlinked(prisma: PrismaClient, table: Table, text: string) {
-	const [r] = await prisma.$queryRawUnsafe<{ n: number }[]>(`SELECT COUNT(*)::int AS n FROM "${table}" WHERE "buildingId" IS NULL AND "buildingName" = $1`, text);
+	const [r] = await prisma.$queryRawUnsafe<{ n: number }[]>(`SELECT COUNT(*)::int AS n FROM "${table}" WHERE "buildingId" IS NULL AND "buildingName" = $1${linkable(table)}`, text);
 	return r.n;
 }
 
@@ -228,7 +236,7 @@ async function planMode(prisma: PrismaClient, file: string, apply: boolean) {
 	console.log(`\nWould link: ${perTable.Complaint} complaints, ${perTable.InventoryRequest} inventory requests (${noRows} listed text/table pair(s) have no unlinked rows now - already linked or never existed)`);
 	for (const t of TABLES) {
 		const left = await prisma.$queryRawUnsafe<{ name: string; rows: number }[]>(
-			`SELECT "buildingName" AS name, COUNT(*)::int AS rows FROM "${t}" WHERE "buildingId" IS NULL AND TRIM(COALESCE("buildingName", '')) <> '' GROUP BY 1 ORDER BY 2 DESC, 1`
+			`SELECT "buildingName" AS name, COUNT(*)::int AS rows FROM "${t}" WHERE "buildingId" IS NULL AND TRIM(COALESCE("buildingName", '')) <> ''${linkable(t)} GROUP BY 1 ORDER BY 2 DESC, 1`
 		);
 		const rest = left.filter((x) => !links.some((l) => l.tables.includes(t) && l.text === x.name));
 		console.log(`${t}: after the plan ${rest.reduce((s, x) => s + x.rows, 0)} rows with a name stay unlinked (${rest.length} names)`);
@@ -292,7 +300,7 @@ async function verifyPlan(prisma: PrismaClient, file: string) {
 		const id = l.targetInfo.key ? idOf.get(l.targetInfo.key) : l.targetInfo.id;
 		for (const t of l.tables) {
 			const [r] = await prisma.$queryRawUnsafe<{ right: number; unlinked: number; elsewhere: number }[]>(
-				`SELECT COUNT(*) FILTER (WHERE "buildingId" = $2)::int AS "right", COUNT(*) FILTER (WHERE "buildingId" IS NULL)::int AS unlinked, COUNT(*) FILTER (WHERE "buildingId" IS NOT NULL AND "buildingId" IS DISTINCT FROM $2)::int AS elsewhere FROM "${t}" WHERE "buildingName" = $1`,
+				`SELECT COUNT(*) FILTER (WHERE "buildingId" = $2)::int AS "right", COUNT(*) FILTER (WHERE "buildingId" IS NULL)::int AS unlinked, COUNT(*) FILTER (WHERE "buildingId" IS NOT NULL AND "buildingId" IS DISTINCT FROM $2)::int AS elsewhere FROM "${t}" WHERE "buildingName" = $1${linkable(t)}`,
 				l.text,
 				id ?? -1
 			);
@@ -317,10 +325,10 @@ async function verify(prisma: PrismaClient) {
 			        COUNT(*) FILTER (WHERE b."buildingName" = t."buildingName")::int AS same,
 			        COUNT(*) FILTER (WHERE b.id IS NOT NULL AND LOWER(REGEXP_REPLACE(TRIM(b."buildingName"), '\\s+', ' ', 'g')) = LOWER(REGEXP_REPLACE(TRIM(t."buildingName"), '\\s+', ' ', 'g')))::int AS samenorm,
 			        COUNT(*) FILTER (WHERE b.id IS NOT NULL AND LOWER(REGEXP_REPLACE(TRIM(b."buildingName"), '\\s+', ' ', 'g')) <> LOWER(REGEXP_REPLACE(TRIM(COALESCE(t."buildingName", '')), '\\s+', ' ', 'g')))::int AS renamed,
-			        COUNT(*) FILTER (WHERE t."buildingId" IS NULL AND TRIM(COALESCE(t."buildingName", '')) <> '')::int AS "unlinkedNamed"
+			        COUNT(*) FILTER (WHERE t."buildingId" IS NULL AND TRIM(COALESCE(t."buildingName", '')) <> ''${linkable(table, "t.")})::int AS "unlinkedNamed"
 			 FROM "${table}" t LEFT JOIN "Buildings" b ON b.id = t."buildingId"`
 		);
-		console.log(`${table}: linked ${v.linked} (text = building name: ${v.same}, equal ignoring case/spaces: ${v.samenorm}, differs - e.g. renamed since: ${v.renamed}); unlinked with a name: ${v.unlinkedNamed}`);
+		console.log(`${table}: linked ${v.linked} (text = building name: ${v.same}, equal ignoring case/spaces: ${v.samenorm}, differs - e.g. renamed since: ${v.renamed}); unlinked with a name: ${v.unlinkedNamed}${table === "Complaint" ? " (private complaints' typed names not counted: never linked)" : ""}`);
 	}
 }
 

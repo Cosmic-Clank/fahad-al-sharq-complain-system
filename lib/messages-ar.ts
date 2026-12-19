@@ -98,6 +98,12 @@ const MESSAGES_AR: Record<string, string> = {
 	"Failed to save complaint to the database. Please try again.": "فشل حفظ الشكوى. يرجى المحاولة مرة أخرى.",
 	"A complaint for this building and apartment was already submitted in the last 24 hours. Please wait before submitting another one.":
 		"تم تقديم شكوى لهذا المبنى والشقة خلال آخر 24 ساعة. يرجى الانتظار قبل تقديم شكوى أخرى.",
+	"A complaint with this phone number and apartment was already submitted in the last 24 hours. Please wait before submitting another one.":
+		"تم تقديم شكوى برقم الهاتف هذا ولهذه الشقة خلال آخر 24 ساعة. يرجى الانتظار قبل تقديم شكوى أخرى.",
+	// Private complaint form: the building is typed, not picked
+	"Building Name": "اسم المبنى",
+	"Enter your building name": "أدخل اسم المبنى",
+	"Building name must be at most 200 characters long": "يجب ألا يزيد اسم المبنى عن 200 حرف",
 	"A complaint with this phone number was already submitted in the last 24 hours. Please wait before submitting another one.":
 		"تم تقديم شكوى برقم الهاتف هذا خلال آخر 24 ساعة. يرجى الانتظار قبل تقديم شكوى أخرى.",
 	"Complaint ID and response text are required.": "رقم الشكوى ونص الرد مطلوبان.",

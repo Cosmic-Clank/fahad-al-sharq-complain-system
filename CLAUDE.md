@@ -134,7 +134,8 @@ components/ui/              # shadcn/ui components
 - **ComplaintResponse**: employee/admin replies to a complaint
 - **WorkTimes**: tracks when employees work on complaints; stores digital signatures (base64)
 - **Buildings**: list of buildings with emirate; complaints and inventory requests point to them by `buildingId` (show the CURRENT name
-  with `lib/building-link.ts`, filter with `lib/building-link-server.ts`; never by the stored `buildingName` text alone)
+  with `lib/building-link.ts`, filter with `lib/building-link-server.ts`; never by the stored `buildingName` text alone). Exception: a **private** complaint's building
+  is typed by the customer (`buildingId` null, text kept as typed): never link it or match it to a building by name
 - **Inventory / InventoryTransaction / InventoryRequest / EmployeeInventory / ComplaintInventoryUsage**: stock, restocks, requests, technicians' own stock, usage per complaint
 - **HR:** EmployeeProfile, AttendanceRecord, EmployeeDocument, AirlineTicket, Penalty, Bonus (`kind` BONUS/INCENTIVE/OVERTIME), EmployeeAllowance,
   PassportHandover, LeaveRequest, LeaveSalaryPayment, JointLetter, ActivityLog; see docs/ARCHITECTURE.md

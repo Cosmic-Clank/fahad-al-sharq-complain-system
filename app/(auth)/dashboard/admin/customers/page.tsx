@@ -39,7 +39,8 @@ async function CustomersBody() {
 
 	// One row per building + apartment. The building is the complaint's linked building (shown by its CURRENT name); a complaint
 	// not linked yet counts under the building whose current name is exactly its text (only if one building has that name),
-	// else under its own text; the same "effective building" rule as lib/building-link-server.ts.
+	// else under its own text; the same "effective building" rule as lib/building-link-server.ts (a private complaint's typed
+	// building name is never matched to a building: it is the outside customer's own building).
 	const rawData = await prismaClient.$queryRaw<RawDataRow[]>`
     WITH unique_names AS (
       SELECT "buildingName", MIN(id) AS id FROM "Buildings" GROUP BY "buildingName" HAVING COUNT(*) = 1
@@ -47,7 +48,7 @@ async function CustomersBody() {
     c AS (
       SELECT cm.*, COALESCE(cm."buildingId", un.id) AS "effBuildingId"
       FROM "Complaint" cm
-      LEFT JOIN unique_names un ON cm."buildingId" IS NULL AND un."buildingName" = cm."buildingName"
+      LEFT JOIN unique_names un ON cm."buildingId" IS NULL AND cm."isPrivate" IS NOT TRUE AND un."buildingName" = cm."buildingName"
     )
     SELECT
       MAX(COALESCE(b."buildingName", c."buildingName")) AS "buildingName",
